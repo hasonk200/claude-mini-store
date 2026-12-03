@@ -24,6 +24,13 @@ let applyingRemote = false;
 let lastPushed = '';
 let pushing = false;
 let pushAgain = false;
+// 失敗後自動再試：5 秒、15 秒、30 秒、1 分、2 分，之後每 5 分鐘，直到成功。
+const RETRY_STEPS = [5, 15, 30, 60, 120, 300].map((s) => s * 1000);
+let retryTimer = null;
+let retryN = 0;
+let relistenTimer = null;
+let relistenN = 0;
+let lastResume = 0;
 const uploadedPhotos = new Map();
 const listeners = new Set();
 const state = { status: 'off', user: null, lastSync: null, message: '' };
@@ -90,27 +97,50 @@ function withLocalPhotos(remote, local) {
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    // 之前載入失敗（訊號差）留低嘅舊標籤要拎走，唔係就會當咗已經載好，之後點試都唔得。
+    document.querySelector(`script[src="${src}"]`)?.remove();
     const s = document.createElement('script');
     s.src = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('load'));
+    s.onerror = () => { s.remove(); reject(new Error('load')); };
     document.head.appendChild(s);
   });
 }
 
-async function ensureFirebase() {
-  if (fb) return;
+// 載入同步程式：同時只會有一次；全部準備好先當完成，中途失敗下次會由頭再試。
+let starting = null;
+function ensureFirebase() {
+  if (fb) return Promise.resolve();
+  if (!starting) starting = startFirebase().finally(() => { starting = null; });
+  return starting;
+}
+async function startFirebase() {
   const base = `https://www.gstatic.com/firebasejs/${SDK}`;
-  await loadScript(`${base}/firebase-app-compat.js`);
-  await loadScript(`${base}/firebase-auth-compat.js`);
-  await loadScript(`${base}/firebase-firestore-compat.js`);
-  fb = window.firebase;
-  const app = fb.apps.find((a) => a.name === 'ontime') || fb.initializeApp(FIREBASE_CONFIG, 'ontime');
-  auth = app.auth();
-  db = app.firestore();
-  await auth.setPersistence(fb.auth.Auth.Persistence.LOCAL);
-  auth.onAuthStateChanged(onUser);
+  if (!window.firebase?.apps) await loadScript(`${base}/firebase-app-compat.js`);
+  if (!window.firebase?.auth) await loadScript(`${base}/firebase-auth-compat.js`);
+  if (!window.firebase?.firestore) await loadScript(`${base}/firebase-firestore-compat.js`);
+  const f = window.firebase;
+  const app = f.apps.find((a) => a.name === 'ontime') || f.initializeApp(FIREBASE_CONFIG, 'ontime');
+  const a = app.auth();
+  const d = app.firestore();
+  await a.setPersistence(f.auth.Auth.Persistence.LOCAL);
+  auth = a; db = d; fb = f;
+  a.onAuthStateChanged(onUser);
+}
+
+// 開 App 時連唔到 Google 伺服器：按同一個節奏自動再試，唔使重新整理。
+let syncWanted = false;
+let bootTimer = null;
+let bootN = 0;
+function boot() {
+  clearTimeout(bootTimer);
+  if (!syncWanted || fb) return;
+  ensureFirebase().then(() => { bootN = 0; }).catch(() => {
+    if (!syncWanted || fb) return;
+    const offline = navigator.onLine === false;
+    set({ status: offline ? 'offline' : 'error', message: offline ? '離線中，連線後會自動同步' : '連不上 Google 伺服器，稍後會自動再試' });
+    bootTimer = setTimeout(boot, RETRY_STEPS[Math.min(bootN++, RETRY_STEPS.length - 1)]);
+  });
 }
 
 const mainDoc = () => db.collection('users').doc(user.uid).collection('apps').doc('ontime');
@@ -149,6 +179,56 @@ async function fetchMissingPhotos(data) {
   }
 }
 
+// 即時收另一部裝置嘅改動。斷咗（例如手機瞓咗、網絡一閃）會自動重新連線，唔使重新整理。
+function listen(u) {
+  if (user !== u || !db) return;
+  if (unsub) { unsub(); unsub = null; }
+  clearTimeout(relistenTimer);
+  const ref = mainDoc();
+  unsub = ref.onSnapshot((s) => {
+    relistenN = 0;
+    if (user!==u || !s.exists || s.metadata.hasPendingWrites || s.metadata.fromCache) return;
+    const body = s.data() || {};
+    if (body.json === lastPushed) return;
+    const remote = parseRemote(s);
+    if (remote) {
+      applyRemote(remote);
+      acknowledge(remote);
+      set({ status: 'cloud', message: '' });
+      // 雲端少了本機較新的紀錄時，把合併結果寫回去
+      if (JSON.stringify(stripPhotos(store.getRaw())) !== JSON.stringify(stripPhotos(remote))) push();
+    }
+  }, (e) => {
+    if (user !== u) return;
+    unsub = null;
+    set({ status: 'error', message: e?.code === 'permission-denied' ? '雲端拒絕存取，請確認 Firestore 規則' : '暫時連不上雲端，稍後會自動再連' });
+    if (e?.code === 'permission-denied') return;
+    clearTimeout(relistenTimer);
+    relistenTimer = setTimeout(() => { listen(u); push(true); }, RETRY_STEPS[Math.min(relistenN++, RETRY_STEPS.length - 1)]);
+  });
+}
+
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  if (!user) return;
+  retryTimer = setTimeout(() => push(true), RETRY_STEPS[Math.min(retryN++, RETRY_STEPS.length - 1)]);
+}
+function stopRetry() {
+  clearTimeout(retryTimer); retryTimer = null; retryN = 0;
+  clearTimeout(relistenTimer); relistenTimer = null; relistenN = 0;
+}
+
+// App 由背景返嚟、重新連線：即刻同雲端對一次（讀最新、合併、有需要先寫），監聽斷咗就重新連。
+function resume() {
+  if (!fb) { bootN = 0; boot(); return; }
+  if (!user || !db) return;
+  const now = Date.now();
+  if (now - lastResume < 15000) return;
+  lastResume = now;
+  if (!unsub) listen(user);
+  return push(true);
+}
+
 async function onUser(u) {
   if (u?.uid !== user?.uid) {
     acknowledged=new Map(); state.lastSync=null; lastPushed=''; uploadedPhotos.clear();
@@ -158,6 +238,7 @@ async function onUser(u) {
     } catch {}
   }
   user = u || null;
+  stopRetry();
   if (unsub) { unsub(); unsub = null; }
   if (!user) {
     set({ status: 'signin', user: null });
@@ -177,21 +258,11 @@ async function onUser(u) {
     }
     await push(true);
     if (user!==u) return;
-    unsub = ref.onSnapshot((s) => {
-      if (user!==u || !s.exists || s.metadata.hasPendingWrites || s.metadata.fromCache) return;
-      const body = s.data() || {};
-      if (body.json === lastPushed) return;
-      const remote = parseRemote(s);
-      if (remote) {
-        applyRemote(remote);
-        acknowledge(remote);
-        set({ status: 'cloud' });
-        // 雲端少了本機較新的紀錄時，把合併結果寫回去
-        if (JSON.stringify(stripPhotos(store.getRaw())) !== JSON.stringify(stripPhotos(remote))) push();
-      }
-    }, () => set({ status: 'error', message: '暫時連不上雲端' }));
+    listen(u);
   } catch (e) {
-    set({ status: 'error', message: e?.code === 'permission-denied' ? '雲端拒絕存取，請確認 Firestore 規則' : '暫時連不上雲端' });
+    if (user !== u) return;
+    set({ status: 'error', message: e?.code === 'permission-denied' ? '雲端拒絕存取，請確認 Firestore 規則' : '暫時連不上雲端，稍後會自動再試' });
+    if (e?.code !== 'permission-denied') { clearTimeout(relistenTimer); relistenTimer = setTimeout(() => onUser(u), RETRY_STEPS[Math.min(relistenN++, RETRY_STEPS.length - 1)]); }
   }
 }
 
@@ -226,6 +297,7 @@ async function push(force = false) {
       const json = JSON.stringify(stripPhotos(merged));
       if (json.length > 950000) throw Object.assign(new Error('full'), { code: 'full' });
       lastPushed = json;
+      if (snap.exists && (snap.data() || {}).json === json) return; // 雲端已經一樣，唔使寫
       tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() });
     });
     if (user!==owner) return;
@@ -233,13 +305,15 @@ async function push(force = false) {
     await uploadPhotos(merged,owner);
     if (user!==owner) return;
     acknowledge(merged);
+    clearTimeout(retryTimer); retryTimer = null; retryN = 0;
     set({ status: 'cloud', message: '' });
 
   } catch (e) {
     if (user!==owner) return;
     lastPushed = '';
     if (e?.code === 'full') { set({ status: 'full', message: '雲端空間不足：請匯出備份，再刪除舊紀錄' }); return; }
-    set({ status: navigator.onLine ? 'error' : 'offline', message: navigator.onLine ? '同步失敗，稍後會再試' : '離線中，連線後會自動上傳' });
+    set({ status: navigator.onLine ? 'error' : 'offline', message: navigator.onLine ? '同步失敗，稍後會自動再試' : '離線中，連線後會自動上傳' });
+    if (e?.code !== 'permission-denied') scheduleRetry();
   } finally {
     pushing = false;
     if (pushAgain) { pushAgain = false; push(); }
@@ -249,6 +323,8 @@ async function push(force = false) {
 export async function signIn() {
   try {
     set({ status: 'loading' });
+    syncWanted = true;
+    clearTimeout(bootTimer);
     await ensureFirebase();
     localStorage.setItem(FLAG, '1');
     const provider = new fb.auth.GoogleAuthProvider();
@@ -269,14 +345,17 @@ export async function signIn() {
 
 // 同步狀態面板的「再試一次」：已登入就立即上傳一次；未登入就走登入流程。
 export function retrySync() {
-  if (user) return push(true);
+  if (user) { lastResume = 0; retryN = 0; relistenN = 0; return resume(); }
   return signIn();
 }
 
 export async function signOut() {
   try { await auth?.signOut(); } catch { /* 忽略 */ }
   try { localStorage.removeItem(FLAG); } catch { /* 忽略 */ }
+  syncWanted = false;
+  clearTimeout(bootTimer);
   lastPushed = '';
+  stopRetry();
   set({ status: 'off', user: null });
 }
 
@@ -286,11 +365,12 @@ export function initSync() {
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => push(), 800);
   });
-  let on = false;
   window.addEventListener('online', () => {
-    if (user) push(true);
-    else if (on && !fb) ensureFirebase().catch(() => {});
+    lastResume = 0;
+    resume();
   });
-  try { on = localStorage.getItem(FLAG) === '1'; } catch { /* 忽略 */ }
-  if (on && navigator.onLine !== false) ensureFirebase().catch(() => set({ status: 'offline', message: '離線中，連線後會自動同步' }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) resume(); });
+  try { syncWanted = localStorage.getItem(FLAG) === '1'; } catch { /* 忽略 */ }
+  boot();
 }
