@@ -25,7 +25,7 @@ test('模擬 Firestore 確認、離線修改、相片失敗和重試，只有成
   const auth={setPersistence:async()=>{},onAuthStateChanged:cb=>{authChanged=cb;}};
   const app={name:'ontime',auth:()=>auth,firestore:()=>db};
   const globals={
-    document:{querySelector:()=>true}, window:{addEventListener:()=>{},firebase:{apps:[app],auth:{Auth:{Persistence:{LOCAL:'local'}}},firestore:{FieldValue:{serverTimestamp:()=>1}}}},
+    document:{querySelector:()=>true,addEventListener:()=>{},visibilityState:'visible'}, window:{addEventListener:()=>{},firebase:{apps:[app],auth:{Auth:{Persistence:{LOCAL:'local'}}},firestore:{FieldValue:{serverTimestamp:()=>1}}}},
     navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
   };
   const previous=new Map();
@@ -35,7 +35,7 @@ test('模擬 Firestore 確認、離線修改、相片失敗和重試，只有成
     assert.equal(syncState().status,'cloud');assert.equal(syncState().pending,0);
     store.update(d=>d.meals.push({id:'meal',photo:'data:image/png;base64,YQ=='}));
     assert.equal(syncState().pending,1);
-    failPhoto=true;await retrySync();assert.equal(syncState().status,'error');assert.equal(syncState().pending,1);
+    failPhoto=true;await retrySync();assert.equal(syncState().status,'error');assert.equal(syncState().pending,1);assert.equal(syncState().message,'同步失敗，稍後會自動再試');
     failPhoto=false;await retrySync();assert.equal(syncState().status,'cloud');assert.equal(syncState().pending,0);
     assert.equal(cloud.get('ontime-photo-meal').data,'data:image/png;base64,YQ==');
     assert.ok(syncState().lastSync);assert.equal(JSON.parse(cloud.get('ontime').json).meals[0].hasPhoto,true);
