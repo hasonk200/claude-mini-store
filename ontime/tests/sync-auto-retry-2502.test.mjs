@@ -42,3 +42,16 @@ test('提示講真話：「稍後會自動再試」而家真係會再試', () =>
   assert.match(src, /同步失敗，稍後會自動再試/);
   assert.doesNotMatch(src, /'同步失敗，稍後會再試'/);
 });
+
+test('開 App 時下載同步程式失敗：會自動再試，返嚟 App 或者重新上線都會即刻再試', () => {
+  const load = fn('loadScript');
+  assert.match(load, /document\.querySelector\(`script\[src="\$\{src\}"\]`\)\?\.remove\(\);/, '失敗留低嘅舊標籤要拎走，唔係會當咗已載好');
+  assert.match(load, /onerror = \(\) => \{ s\.remove\(\); reject/);
+  const start = fn('startFirebase');
+  assert.match(start, /auth = a; db = d; fb = f;\s*a\.onAuthStateChanged\(onUser\);/, '全部準備好先當完成，中途失敗下次由頭試');
+  assert.match(fn('boot'), /bootTimer = setTimeout\(boot, RETRY_STEPS/);
+  assert.match(fn('resume'), /if \(!fb\) \{ bootN = 0; boot\(\); return; \}/);
+  assert.match(src, /addEventListener\('online', \(\) => \{\s*lastResume = 0;\s*resume\(\);/);
+  assert.match(src, /syncWanted = localStorage\.getItem\(FLAG\) === '1'; \} catch \{ \/\* 忽略 \*\/ \}\s*boot\(\);/);
+  assert.doesNotMatch(src, /navigator\.onLine !== false\) ensureFirebase\(\)/, '舊寫法：失敗一次就永遠唔再試');
+});

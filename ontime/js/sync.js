@@ -97,27 +97,50 @@ function withLocalPhotos(remote, local) {
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    // 之前載入失敗（訊號差）留低嘅舊標籤要拎走，唔係就會當咗已經載好，之後點試都唔得。
+    document.querySelector(`script[src="${src}"]`)?.remove();
     const s = document.createElement('script');
     s.src = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('load'));
+    s.onerror = () => { s.remove(); reject(new Error('load')); };
     document.head.appendChild(s);
   });
 }
 
-async function ensureFirebase() {
-  if (fb) return;
+// 載入同步程式：同時只會有一次；全部準備好先當完成，中途失敗下次會由頭再試。
+let starting = null;
+function ensureFirebase() {
+  if (fb) return Promise.resolve();
+  if (!starting) starting = startFirebase().finally(() => { starting = null; });
+  return starting;
+}
+async function startFirebase() {
   const base = `https://www.gstatic.com/firebasejs/${SDK}`;
-  await loadScript(`${base}/firebase-app-compat.js`);
-  await loadScript(`${base}/firebase-auth-compat.js`);
-  await loadScript(`${base}/firebase-firestore-compat.js`);
-  fb = window.firebase;
-  const app = fb.apps.find((a) => a.name === 'ontime') || fb.initializeApp(FIREBASE_CONFIG, 'ontime');
-  auth = app.auth();
-  db = app.firestore();
-  await auth.setPersistence(fb.auth.Auth.Persistence.LOCAL);
-  auth.onAuthStateChanged(onUser);
+  if (!window.firebase?.apps) await loadScript(`${base}/firebase-app-compat.js`);
+  if (!window.firebase?.auth) await loadScript(`${base}/firebase-auth-compat.js`);
+  if (!window.firebase?.firestore) await loadScript(`${base}/firebase-firestore-compat.js`);
+  const f = window.firebase;
+  const app = f.apps.find((a) => a.name === 'ontime') || f.initializeApp(FIREBASE_CONFIG, 'ontime');
+  const a = app.auth();
+  const d = app.firestore();
+  await a.setPersistence(f.auth.Auth.Persistence.LOCAL);
+  auth = a; db = d; fb = f;
+  a.onAuthStateChanged(onUser);
+}
+
+// 開 App 時連唔到 Google 伺服器：按同一個節奏自動再試，唔使重新整理。
+let syncWanted = false;
+let bootTimer = null;
+let bootN = 0;
+function boot() {
+  clearTimeout(bootTimer);
+  if (!syncWanted || fb) return;
+  ensureFirebase().then(() => { bootN = 0; }).catch(() => {
+    if (!syncWanted || fb) return;
+    const offline = navigator.onLine === false;
+    set({ status: offline ? 'offline' : 'error', message: offline ? '離線中，連線後會自動同步' : '連不上 Google 伺服器，稍後會自動再試' });
+    bootTimer = setTimeout(boot, RETRY_STEPS[Math.min(bootN++, RETRY_STEPS.length - 1)]);
+  });
 }
 
 const mainDoc = () => db.collection('users').doc(user.uid).collection('apps').doc('ontime');
@@ -197,6 +220,7 @@ function stopRetry() {
 
 // App 由背景返嚟、重新連線：即刻同雲端對一次（讀最新、合併、有需要先寫），監聽斷咗就重新連。
 function resume() {
+  if (!fb) { bootN = 0; boot(); return; }
   if (!user || !db) return;
   const now = Date.now();
   if (now - lastResume < 15000) return;
@@ -299,6 +323,8 @@ async function push(force = false) {
 export async function signIn() {
   try {
     set({ status: 'loading' });
+    syncWanted = true;
+    clearTimeout(bootTimer);
     await ensureFirebase();
     localStorage.setItem(FLAG, '1');
     const provider = new fb.auth.GoogleAuthProvider();
@@ -326,6 +352,8 @@ export function retrySync() {
 export async function signOut() {
   try { await auth?.signOut(); } catch { /* 忽略 */ }
   try { localStorage.removeItem(FLAG); } catch { /* 忽略 */ }
+  syncWanted = false;
+  clearTimeout(bootTimer);
   lastPushed = '';
   stopRetry();
   set({ status: 'off', user: null });
@@ -337,14 +365,12 @@ export function initSync() {
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => push(), 800);
   });
-  let on = false;
   window.addEventListener('online', () => {
     lastResume = 0;
-    if (user) resume();
-    else if (on && !fb) ensureFirebase().catch(() => {});
+    resume();
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) resume(); });
-  try { on = localStorage.getItem(FLAG) === '1'; } catch { /* 忽略 */ }
-  if (on && navigator.onLine !== false) ensureFirebase().catch(() => set({ status: 'offline', message: '離線中，連線後會自動同步' }));
+  try { syncWanted = localStorage.getItem(FLAG) === '1'; } catch { /* 忽略 */ }
+  boot();
 }
