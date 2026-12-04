@@ -255,6 +255,32 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
 .ocard-line{font-size:13.5px;line-height:1.5}
 .ocard-foot{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:9px;margin-top:auto}
 @media (max-width:560px){.ov-sum{grid-template-columns:1fr}.cmp-row{grid-template-columns:1fr;gap:10px}.ocard-big{font-size:56px}}
+.glance{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px 14px;margin:0 0 18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.glance-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.glance-title{font-size:13.5px;color:var(--muted);font-weight:500}
+.glance-toggle{background:none;border:0;color:var(--use);font-size:13.5px;cursor:pointer;padding:4px 6px;min-height:32px;font-weight:500}
+.glance-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.glance.collapsed .glance-grid{display:none}
+.glance-mini{display:none;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.glance.collapsed .glance-mini{display:flex}
+.gmini{cursor:pointer;white-space:nowrap;color:var(--muted)}
+.gmini b{color:var(--ink);margin-right:6px}
+.gmini .gv{font-family:var(--num);font-stretch:80%;font-weight:700;color:var(--ink);font-size:15px}
+.gcard{border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px 12px;background:var(--bg);cursor:pointer;min-width:0;transition:border-color .15s}
+.gcard:hover{border-color:var(--muted)}
+.gcard-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gcard-name{font-weight:700;font-size:16px;overflow-wrap:anywhere;min-width:0}
+.gcard-name small{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+.gtag{font-size:12.5px;font-weight:500;white-space:nowrap}
+.grow{margin-top:10px}
+.grow-top{display:flex;align-items:baseline;gap:8px;font-size:13.5px}
+.grow-top .gl{font-weight:500;white-space:nowrap}
+.grow-top .gr{margin-left:auto;color:var(--muted);font-size:12.5px;text-align:right;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow-top .gp{font-family:var(--num);font-stretch:80%;font-weight:700;font-size:16px;min-width:3em;text-align:right;font-variant-numeric:tabular-nums}
+.gbar{position:relative;height:6px;border-radius:3px;background:var(--line-soft);margin-top:6px}
+.gbar .gf{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--use);transition:width .5s ease}
+.gbar .gf.hot{background:var(--danger)}
+.gbar .gk{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--pace);border-radius:1px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -283,6 +309,15 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
       <button class="btn ghost" id="openSettings" type="button">設定</button>
     </div>
   </header>
+
+  <section class="glance" id="glance" aria-label="用量一覽">
+    <div class="glance-head">
+      <span class="glance-title">用量一覽</span>
+      <button type="button" class="glance-toggle" id="glanceToggle" aria-expanded="true">收起</button>
+    </div>
+    <div class="glance-grid" id="glanceGrid"></div>
+    <div class="glance-mini" id="glanceMini"></div>
+  </section>
 
   <nav class="vtabs" id="vtabs" role="group" aria-label="揀畫面">
     <button type="button" data-view="overview" aria-pressed="true">總覽</button>
@@ -712,6 +747,7 @@ function render(){
   renderHeader(t,s);renderAlert(t,s);renderHero(t,s,now);renderSession(t,s,now);
   renderChart();renderDays();renderLog();renderHistory();
   renderOverview(now);
+  renderGlance(now);
 }
 function renderHeader(t){
   const sel=$('trackerSel');
@@ -1292,6 +1328,70 @@ function renderOverview(now){
 $('vtabs').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b)setView(b.dataset.view);});
 $('ovBody').addEventListener('click',e=>{const el=e.target.closest('[data-go]');if(el)goTo(el.dataset.go);});
 $('ovBody').addEventListener('keydown',e=>{
+  const el=e.target.closest&&e.target.closest('[data-go]');
+  if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goTo(el.dataset.go);}
+});
+
+/* ---------- glance (用量一覽) ---------- */
+function fmtClock(t){const d=new Date(t),hh=d.getHours();return (hh<12?'上午':'下午')+(hh%12||12)+':'+pad(d.getMinutes());}
+function fmtResetAt(t,now){
+  const d=new Date(t).toDateString();
+  const day=d===new Date(now).toDateString()?'今日':d===new Date(now+D).toDateString()?'聽日':'週'+WD[new Date(t).getDay()];
+  return day+fmtClock(t)+' 重設';
+}
+function fmtShort(ms){
+  ms=Math.max(0,ms);const d=Math.floor(ms/D),hh=Math.floor(ms%D/H),mm=Math.floor(ms%H/M);
+  if(d)return d+'日'+hh+'小時';if(hh)return hh+'小時'+mm+'分';return Math.max(1,mm)+'分鐘';
+}
+function agoTxt(ms){
+  if(ms<M)return '啱啱更新';
+  if(ms<H)return Math.floor(ms/M)+' 分鐘前';
+  if(ms<D)return Math.floor(ms/H)+' 小時前';
+  return Math.floor(ms/D)+' 日前';
+}
+function gRow(label,v,pace,warn,resetTxt,title){
+  const hot=v!==null&&v>=warn;
+  return '<div class="grow"'+(title?' title="'+esc(title)+'"':'')+'>'+
+    '<div class="grow-top"><span class="gl">'+esc(label)+'</span><span class="gr">'+esc(resetTxt)+'</span>'+
+    '<span class="gp'+(hot?' c-danger':'')+'">'+(v===null?'—':f1(v)+'%')+'</span></div>'+
+    '<div class="gbar"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
+    (pace!==null?'<div class="gk" style="left:'+clamp(pace,0,100)+'%"></div>':'')+'</div></div>';
+}
+function glanceCollapsed(){try{return localStorage.getItem('quota-tracker-glance')==='0';}catch(e){return false;}}
+function renderGlance(now){
+  const collapsed=glanceCollapsed();
+  $('glance').classList.toggle('collapsed',collapsed);
+  $('glanceToggle').textContent=collapsed?'展開':'收起';
+  $('glanceToggle').setAttribute('aria-expanded',String(!collapsed));
+  const cards=[],minis=[];
+  for(const t of state.trackers){
+    const s=snapshot(t,now),st=ovStatus(t,s),se=ovSession(s,now);
+    const last=t.logs.length?t.logs[t.logs.length-1]:null;
+    let sTxt,sTitle='';
+    if(s.sState==='active'){sTxt=fmtShort(s.r-now)+'後重設';sTitle=fmtResetAt(s.r,now)+(se.pace!==null?'，應到 '+f1(se.pace)+'%':'');}
+    else if(s.sState==='reset')sTxt='已經重設';
+    else if(se.val!==null)sTxt='唔知幾時重設';
+    else sTxt='未有記錄';
+    const hrs=t.sessionHours+' 小時';
+    cards.push('<article class="gcard" tabindex="0" role="button" data-go="'+esc(t.id)+'" aria-label="'+esc(t.name)+'，撳睇詳細">'+
+      '<div class="gcard-top"><span class="gcard-name">'+esc(t.name)+(last?'<small>'+agoTxt(now-last.t)+'</small>':'')+'</span>'+
+      '<span class="gtag '+st.cls+'">'+st.txt+'</span></div>'+
+      gRow(hrs,se.val,se.pace,t.warnAt,sTxt,sTitle)+
+      gRow('每週',s.has?s.cur:null,s.pace,t.warnAt,fmtResetAt(s.we,now),'應到 '+f1(s.pace)+'%，仲有 '+fmtDur(s.left)+' 重設')+
+    '</article>');
+    minis.push('<span class="gmini" tabindex="0" role="button" data-go="'+esc(t.id)+'"><b>'+esc(t.name)+'</b>'+
+      hrs+' <span class="gv">'+(se.val===null?'—':f1(se.val)+'%')+'</span> · 每週 <span class="gv">'+(s.has?f1(s.cur)+'%':'—')+'</span></span>');
+  }
+  $('glanceGrid').innerHTML=cards.join('');
+  $('glanceMini').innerHTML=minis.join('');
+}
+$('glanceToggle').addEventListener('click',()=>{
+  const next=!glanceCollapsed();
+  try{localStorage.setItem('quota-tracker-glance',next?'0':'1');}catch(e){}
+  renderGlance(Date.now());
+});
+$('glance').addEventListener('click',e=>{const el=e.target.closest('[data-go]');if(el)goTo(el.dataset.go);});
+$('glance').addEventListener('keydown',e=>{
   const el=e.target.closest&&e.target.closest('[data-go]');
   if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goTo(el.dataset.go);}
 });
