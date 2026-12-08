@@ -74,6 +74,9 @@ function listView(q) {
     <div class="filter-row">
       ${chip('我的最愛', { link: href('/recipes', keep(q, { fav: q.fav === '1' ? '' : '1' })), pressed: q.fav === '1', iconName: q.fav === '1' ? 'heartFill' : 'heart' })}
       ${chip('30 分鐘內', { link: href('/recipes', keep(q, { quick: q.quick === '1' ? '' : '1' })), pressed: q.quick === '1', iconName: 'clock' })}
+    </div>
+    <div class="result-bar">
+      <p class="result-count" role="status">${filtered ? `搵到 ${results.length} 個食譜` : `共 ${results.length} 個食譜`}</p>
       <label class="sort">
         <span class="sr-only">排序</span>
         <select data-change="lib-sort">
@@ -81,7 +84,6 @@ function listView(q) {
         </select>
       </label>
     </div>
-    <p class="result-count" role="status">${filtered ? `搵到 ${results.length} 個食譜` : `共 ${results.length} 個食譜`}</p>
     ${results.length
       ? html`<div class="grid cards">${results.map(({ recipe }, i) => recipeCard(recipe, { eager: i < 2 }))}</div>`
       : state.recipes.length

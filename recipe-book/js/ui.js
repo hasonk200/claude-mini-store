@@ -57,7 +57,7 @@ export function confirmDialog({ title, body = '', confirmLabel = '確定', cance
       return;
     }
     dlg.innerHTML = `<form method="dialog" class="confirm-box">
-      <h2 class="confirm-title">${escapeHtml(title)}</h2>
+      <h2 class="confirm-title" id="confirm-title">${escapeHtml(title)}</h2>
       ${body ? `<p class="confirm-body">${escapeHtml(body)}</p>` : ''}
       <div class="confirm-actions">
         <button type="submit" value="cancel" class="btn btn-ghost">${escapeHtml(cancelLabel)}</button>

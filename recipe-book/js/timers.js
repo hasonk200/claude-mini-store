@@ -276,7 +276,14 @@ function draw() {
           })}`
       : '',
   );
+  // 計時條有幾高：等內容、浮動按鈕同提示可以讓位
+  const h = timers.length ? `${host.offsetHeight + 10}px` : '0px';
+  if (h !== lastHeight) {
+    lastHeight = h;
+    document.documentElement.style.setProperty('--timers-h', h);
+  }
 }
+let lastHeight = '';
 
 export function initTimers() {
   // 關咗 App 期間完咗嘅：十分鐘內完嘅照響，好耐之前嘅就靜靜雞標示完成。

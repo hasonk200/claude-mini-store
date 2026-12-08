@@ -2,12 +2,12 @@
 import { html, cls } from '../dom.js';
 import { icon } from '../icons.js';
 import { ui, rerender, go } from '../ctx.js';
-import { state, getRecipe, updateSettings, markCooked, addRecipeToShopping, photoInfo, today } from '../store.js';
+import { state, getRecipe, updateSettings, markCooked, addRecipeToShopping, photoInfo, today, tomorrow } from '../store.js';
 import { categoryLabel, recipeToText } from '../lib/recipe.js';
 import { parseIngredients, scaleItem, convertItem, formatAmount, formatItemLine, ingredientItems } from '../lib/ingredients.js';
 import { segmentStep } from '../lib/steps.js';
 import { guideForName } from '../lib/guides.js';
-import { relativeDay, mealForTime } from '../lib/dates.js';
+import { relativeDay } from '../lib/dates.js';
 import { encodeRecipe } from '../lib/share.js';
 import { startTimer, timerFor } from '../timers.js';
 import { photo, metaRow, favButton, emptyState } from './parts.js';
@@ -35,21 +35,38 @@ export function timerLabel(stepText, seg) {
   return `${clause ? `${clause} ` : ''}${seg.text}`.trim();
 }
 
-/** 一步嘅內容：時間變成計時按鈕，提到嘅材料顯示份量。 */
+// 材料名後面跟住呢啲字（薑「片」、蔥「絲」）係同一個詞，份量要放喺成個詞後面。
+const CUT_SUFFIX = /^[片絲粒碎蓉末段塊條頭汁粉丁]/u;
+const squash = (v) => String(v).replace(/\s+/g, '');
+
+/** 一步嘅內容：時間變成計時按鈕，提到嘅材料顯示份量（原文已經寫咗份量、或者「少許」就唔重複）。 */
 export function stepContent(r, text, items, { big = false } = {}) {
-  return segmentStep(text, items).map((seg) => {
+  const segs = segmentStep(text, items).map((x) => ({ ...x }));
+  const out = [];
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
     if (seg.kind === 'time') {
       const label = timerLabel(text, seg);
       const t = timerFor(r.id, label);
       const running = t && t.state !== 'done';
-      return html`<button type="button" class=${cls('time-chip', running && 'running', big && 'big')} data-act="timer" data-seconds=${seg.duration.seconds} data-label=${label} data-id=${r.id} aria-label=${running ? `${label}：計緊` : `開始計時 ${seg.text}`}>${icon('timer')}<span>${seg.text}</span>${running ? html`<span class="time-chip-state">計緊</span>` : ''}</button>`;
+      out.push(html`<button type="button" class=${cls('time-chip', running && 'running', big && 'big')} data-act="timer" data-seconds=${seg.duration.seconds} data-label=${label} data-id=${r.id} aria-label=${running ? `${label}：計緊` : `開始計時 ${seg.text}`}>${icon('timer')}<span>${seg.text}</span>${running ? html`<span class="time-chip-state">計緊</span>` : ''}</button>`);
+    } else if (seg.kind === 'ing') {
+      let word = seg.text;
+      const next = segs[i + 1];
+      const suffix = next?.kind === 'text' ? next.text.match(CUT_SUFFIX) : null;
+      if (suffix) {
+        word += suffix[0];
+        next.text = next.text.slice(suffix[0].length);
+      }
+      const amount = seg.item.qty != null ? formatAmount(seg.item) : '';
+      const prev = segs[i - 1];
+      const dup = amount && prev?.kind === 'text' && squash(prev.text).endsWith(squash(amount));
+      out.push(html`<span class="ing-ref">${word}${amount && !dup ? html`<span class="ing-ref-amt">${amount}</span>` : ''}</span>`);
+    } else if (seg.text) {
+      out.push(seg.text);
     }
-    if (seg.kind === 'ing') {
-      const amount = formatAmount(seg.item);
-      return html`<span class="ing-ref">${seg.text}${amount ? html`<span class="ing-ref-amt">${amount}</span>` : ''}</span>`;
-    }
-    return seg.text;
-  });
+  }
+  return out;
 }
 
 function ingredientList(r, items) {
@@ -120,7 +137,7 @@ export default {
             <button type="button" class="btn btn-ghost desktop-only" data-act="recipe-more" data-id=${r.id}>${icon('more')}<span>更多</span></button>
           </div>
           <p class="cooked-line">
-            ${cooked.length ? html`<span>煮過 ${cooked.length} 次，上次${relativeDay(last, today())}</span>` : html`<span>未煮過</span>`}
+            ${cooked.length ? html`<span>煮過 ${cooked.length} 次・上次：${relativeDay(last, today())}</span>` : html`<span>未煮過</span>`}
             ${cookedToday
               ? html`<span class="cooked-today">${icon('check')}今日煮咗</span>`
               : html`<button type="button" class="link-btn" data-act="cooked" data-id=${r.id}>今日煮咗</button>`}
@@ -186,8 +203,8 @@ export default {
     'plan-sheet'({ id }) {
       const r = getRecipe(id);
       if (!r) return;
-      const hour = new Date().getHours();
-      ui.sheet = { kind: 'add-plan', recipeId: id, date: hour >= 21 ? addOneDay(today()) : today(), meal: hour >= 21 ? 'dinner' : mealForTime(new Date()) === 'supper' ? 'dinner' : mealForTime(new Date()), servings: servingsOf(r) };
+      // 晚上 8 點之後，預設排聽日晚餐。
+      ui.sheet = { kind: 'add-plan', recipeId: id, date: new Date().getHours() >= 20 ? tomorrow() : today(), meal: 'dinner', servings: servingsOf(r) };
       rerender();
     },
     async 'to-shopping'({ id }) {
@@ -227,11 +244,5 @@ export default {
     },
   },
 };
-
-function addOneDay(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(y, m - 1, d + 1);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
 
 export { ingredientItems };
