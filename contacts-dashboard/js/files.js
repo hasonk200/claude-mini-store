@@ -18,16 +18,31 @@ export function pickFile(accept) {
 
 const inClaude = () => typeof globalThis.claude?.use === 'function';
 
-// 回傳 'saved'、'declined'（使用者唔要）或者 'failed'。
+// 喺 Claude 預覽頁：一開頁就問定 downloads 得唔得，撳掣嗰陣唔使等
+let downloadsReady = null;
+const getDownloads = () => (downloadsReady ??= Promise.resolve(globalThis.claude.use('downloads')).catch(() => null));
+if (inClaude()) getDownloads();
+
+// 回傳：
+//   'saved'     已經交咗俾瀏覽器下載
+//   'declined'  使用者揀咗唔要
+//   'type'      呢度唔准下載呢種檔案（例如 Claude 預覽唔收 .vcf）
+//   'busy'      已經有個下載確認開緊
+//   'failed'    其他原因下載唔到
 export async function saveFile(filename, text, mime = 'text/plain') {
   if (inClaude()) {
+    const downloads = await getDownloads();
+    if (!downloads) return 'failed';
     try {
-      const downloads = await globalThis.claude.use('downloads');
       await downloads.save({ filename, data: text });
       return 'saved';
     } catch (e) {
-      const why = `${e?.code || ''} ${e?.name || ''} ${e?.message || e}`;
-      return /declin|cancel|abort|denied|reject/i.test(why) ? 'declined' : 'failed';
+      switch (e?.code) {
+        case 'declined': return 'declined';
+        case 'rejected_extension': case 'extension_not_enabled': return 'type';
+        case 'rate_limited': return 'busy';
+        default: return 'failed';
+      }
     }
   }
   try {

@@ -523,15 +523,39 @@ export function openExport(ctx, kind, { onSaved } = {}) {
     foot: `<button type="button" class="btn btn-ghost" data-copy>${icon('copy', 18)}複製內容</button><button type="button" class="btn btn-primary" data-save>${icon('download', 18)}下載</button>`,
     initialFocus: '[data-save]',
   });
-  s.el.querySelector('[data-copy]').addEventListener('click', async () => {
+  const note = s.el.querySelector('.fine');
+  const copyBtn = s.el.querySelector('[data-copy]');
+  const saveBtn = s.el.querySelector('[data-save]');
+  copyBtn.addEventListener('click', async () => {
     const ok = await copyText(x.text, kind === 'json' ? '備份內容' : '檔案內容');
-    if (ok) { s.close('ok'); if (kind === 'json') onSaved?.(); }
+    if (ok) { s.close('ok'); if (kind === 'json') onSaved?.(); return; }
+    // 連複製都唔得：直接擺內容出嚟，俾人自己揀晒再複製
+    if (!s.el.querySelector('.raw-out')) {
+      const ta = document.createElement('textarea');
+      ta.className = 'raw-out';
+      ta.readOnly = true;
+      ta.rows = 6;
+      ta.value = x.text;
+      ta.setAttribute('aria-label', '檔案內容');
+      note.after(ta);
+      ta.focus();
+      ta.select();
+    }
   });
-  s.el.querySelector('[data-save]').addEventListener('click', async () => {
+  saveBtn.addEventListener('click', async () => {
     const r = await saveFile(x.filename, x.text, x.mime);
-    if (r === 'saved') { s.close('ok'); toast(`已下載 ${x.filename}`); onSaved?.(); }
-    else if (r === 'declined') toast('冇下載。想要嘅話可以再撳一次，或者用「複製內容」。');
-    else toast('呢度下載唔到檔案，可以改用「複製內容」，再貼入記事本儲存。', { tone: 'bad', ms: 8000 });
+    if (r === 'saved') { s.close('ok'); toast(`已下載 ${x.filename}`); onSaved?.(); return; }
+    if (r === 'declined') { toast('冇下載。想要嘅話可以再撳一次，或者用「複製內容」。'); return; }
+    if (r === 'busy') { toast('已經有個下載確認開緊，處理咗先再試。'); return; }
+    // 呢度下載唔到：收埋「下載」，教人用「複製內容」
+    const ext = x.filename.split('.').pop();
+    saveBtn.hidden = true;
+    copyBtn.classList.replace('btn-ghost', 'btn-primary');
+    copyBtn.focus();
+    note.classList.add('note-warn');
+    note.textContent = r === 'type'
+      ? `呢度唔可以下載 .${ext} 檔。撳「複製內容」，貼入記事本，儲存做「${x.filename}」就得；或者喺自己部機打開呢個 App 再下載。`
+      : `呢度下載唔到檔案。撳「複製內容」，貼入記事本，儲存做「${x.filename}」就得。`;
   });
 }
 
@@ -556,6 +580,8 @@ export function shareContact(ctx, c, anchor) {
   items.push({ label: '下載名片（.vcf）', icon: 'download', run: async () => {
     const r = await saveFile(fname, vcf, 'text/vcard');
     if (r === 'saved') toast(`已下載 ${fname}`);
+    else if (r === 'busy') toast('已經有個下載確認開緊，處理咗先再試。');
+    else if (r === 'type') toast('呢度唔可以下載 .vcf 名片，可以改用「複製資料」。', { tone: 'bad', ms: 7000 });
     else if (r === 'failed') toast('呢度下載唔到，可以改用「複製資料」。', { tone: 'bad' });
   } });
   items.push({ label: '複製資料（文字）', icon: 'copy', run: () => copyText(contactText(ctx, c), `${c.name} 嘅資料`) });

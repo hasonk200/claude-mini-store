@@ -109,6 +109,8 @@ h1[tabindex="-1"]:focus, .main:focus { outline: none; }
 .h3 { font-size: 14px; font-weight: 700; margin: 20px 0 8px; }
 .muted { color: var(--muted); }
 .fine { font-size: 13px; color: var(--muted); line-height: 1.55; }
+.fine.note-warn { padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); color: var(--ink); }
+textarea.raw-out { margin-top: 10px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
 .nowrap { white-space: nowrap; }
 .num, .fig-v, .imp-sum dd { font-stretch: 82%; font-variant-numeric: tabular-nums; }
 .count { font-size: 13px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
