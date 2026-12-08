@@ -1,0 +1,21 @@
+{
+  "name": "聯絡人儀表板",
+  "short_name": "聯絡人",
+  "description": "睇邊個好耐冇聯絡、設定保持聯絡提醒、記低每次聯絡、記住生日。資料只存喺你部機。",
+  "lang": "zh-Hant",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "記一筆", "short_name": "記一筆", "url": "./?do=log#home", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "新增聯絡人", "short_name": "新增", "url": "./?do=new#people", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
