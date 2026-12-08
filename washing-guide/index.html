@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洗衣指南</title>
+<meta name="claude:search" content="溫暖的洗衣指南 App：17 種衣物的洗、烘、晾方法，每種都有真實相片和洗標符號。可以搜尋衣物、按可烘或要手洗篩選、用「今天洗什麼」把衣服自動分缸，還有洗標圖鑑、北美洗衣機設定對照、污漬急救和洗衣小提示。藍天晾衣繩主題，桌面和手機各有版面。Laundry care guide, care label decoder, stain removal tips.">
+<meta name="theme-color" content="#8DCDF3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1F45" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="洗衣指南">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  everyday and warm: a friend who knows fabrics, short plain sentences
+   IDEA   a sunny laundry day: browse a clothesline, and every garment wears its own woven care label
+   PICTURE sky band with a sagging rope and real garment photos pinned by wooden pegs; each photo opens its guide
+   COLOUR sky #8DCDF3 field, white linen cards, sunshine #FFC23B accent, peg wood #C4874B, ink #1F2437; night = indigo sky with a moon
+   TYPE   Huninn (rounded, soft like towelling) for titles + Noto Sans TC for reading
+   LAYOUT laptop: title and search above a full-width line, group bands with 3-col label cards; phone: title, swipeable line, chips, 1-col cards, bottom tabs */
+:root{
+  color-scheme:light dark;
+  --sky:light-dark(#8DCDF3,#1A1F45);--sky2:light-dark(#D4EEFD,#2B2E60);
+  --sun:light-dark(#FFC23B,#FFE6A1);--wood:light-dark(#C4874B,#C99563);--wood2:light-dark(#A06A35,#A97843);
+  --bg:light-dark(#FFFFFF,#13162C);--tint:light-dark(#EEF7FE,#181C38);--warm:light-dark(#FFF0C4,#262138);
+  --card:light-dark(#FFFFFF,#1D2142);--lab:light-dark(#FFFEFA,#22274B);
+  --ink:light-dark(#1F2437,#F1F0FA);--mute:light-dark(#596079,#AAB0CC);--line:light-dark(#DCE5EE,#323962);
+  --yes:light-dark(#145F9E,#93CCFF);--yes-bg:light-dark(#DDEFFC,#1C3256);
+  --mid:light-dark(#7D5200,#FFD27A);--mid-bg:light-dark(#FFEFC0,#3A3120);
+  --no:light-dark(#B93A26,#FF9480);--no-bg:light-dark(#FDE3DC,#43262B);
+  --daily:light-dark(#2A83CB,#7FC0F7);--func:light-dark(#C77C00,#FFC75A);--deli:light-dark(#8460C6,#C3A9F3);--spec:light-dark(#9F6230,#E2B07E);
+  --star:light-dark(transparent,rgba(255,255,255,.75));--halo:light-dark(#D6EEFC,#2F336E);--cloud:light-dark(rgba(255,255,255,.8),transparent);
+  --hf:"Huninn","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --bf:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+  --hdr:60px;--ibg:var(--card);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:calc(var(--hdr) + env(safe-area-inset-top,0px) + 14px);-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--bf);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+h1,h2,h3,h4{font-family:var(--hf);font-weight:400;line-height:1.12;margin:0;text-wrap:balance}
+p{margin:0}
+b{font-weight:700}
+:focus-visible{outline:3px solid var(--daily);outline-offset:2px}
+.skip{position:absolute;left:12px;top:-80px;z-index:99;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px}
+.skip:focus{top:12px}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(40px,5vw,76px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hf{fill:var(--ibg)}
+svg text{font-family:var(--bf)}
+
+/* header */
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;min-height:calc(var(--hdr) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(5vw,16px,env(safe-area-inset-right,0px)) 0 max(5vw,16px,env(safe-area-inset-left,0px));background:var(--sky);border-bottom:1px solid transparent;transition:border-color .2s}
+.top.scrolled{border-bottom-color:color-mix(in srgb,var(--ink) 14%,transparent)}
+.brand{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font:400 22px/1 var(--hf)}
+.brand svg{width:13px;height:34px;transform:rotate(-14deg)}
+.nav{display:flex;gap:2px;margin-left:auto}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;text-decoration:none;font-weight:500;font-size:15.5px}
+.nav a:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+.nav a[aria-current=true]{background:var(--bg)}
+.sbtn{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.sbtn svg{width:20px;height:20px}
+
+/* hero */
+.hero{position:relative;overflow-x:clip;background:linear-gradient(var(--sky),var(--sky2));padding-top:clamp(18px,4vw,56px)}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(circle at 58% 3%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 67% 10%,var(--star) 1.2px,transparent 2px),
+  radial-gradient(circle at 81% 4%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 96% 37%,var(--star) 1px,transparent 1.8px),
+  radial-gradient(circle at 2% 41%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 49% 31%,var(--star) 1px,transparent 1.8px)}
+@media (min-width:901px){.hero::before{background:
+  radial-gradient(circle at 58% 3%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 67% 10%,var(--star) 1.2px,transparent 2px),
+  radial-gradient(circle at 81% 4%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 96% 37%,var(--star) 1px,transparent 1.8px),
+  radial-gradient(circle at 2% 41%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 49% 31%,var(--star) 1px,transparent 1.8px),
+  radial-gradient(circle at 12% 4%,var(--star) 1px,transparent 1.8px),radial-gradient(circle at 30% 5%,var(--star) 1.2px,transparent 2px),
+  radial-gradient(circle at 40% 9%,var(--star) 1px,transparent 1.8px)}}
+.cloud{position:absolute;pointer-events:none;color:var(--cloud)}
+.c1{left:30%;top:8px;width:110px}
+.c2{left:58%;top:44px;width:76px}
+.sun{position:absolute;right:max(1.5vw,8px);top:0;width:clamp(84px,11vw,150px);aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(circle closest-side,var(--sun) 0 40%,var(--halo) 42% 60%,transparent 100%)}
+.hi{position:relative;box-sizing:content-box;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);gap:14px 48px;align-items:end;max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
+.hero h1{font-size:clamp(42px,5.2vw,58px);line-height:1.05;letter-spacing:.02em}
+.lead{margin-top:10px;font-size:17.5px;max-width:27em}
+.finder{position:relative;z-index:6}
+.search{display:flex;align-items:center;gap:10px;height:56px;padding:0 10px 0 18px;background:var(--bg);border-radius:999px;border:2px solid transparent;box-shadow:0 6px 0 -2px color-mix(in srgb,var(--ink) 10%,transparent)}
+.search:focus-within{border-color:var(--ink)}
+.search svg{width:22px;height:22px;flex:none;color:var(--mute)}
+.search input{flex:1;height:100%;border:0;background:transparent;font-size:17px;outline:none}
+.search input::placeholder{color:var(--mute)}
+.search input::-webkit-search-cancel-button{display:none}
+.hint{margin:10px 4px 0;font-size:14px}
+.sugg{position:absolute;left:0;right:0;top:62px;margin:0;padding:6px;list-style:none;background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 40px -18px rgba(20,30,60,.35)}
+.sugg li{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 10px 6px 6px;border-radius:12px;cursor:pointer}
+.sugg li[aria-selected=true]{background:var(--tint)}
+.sugg img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
+.sugg span{display:grid;line-height:1.35}
+.sugg small{color:var(--mute);font-size:13.5px}
+.sugg .none{cursor:default;color:var(--mute);padding:12px}
+.line{position:relative;margin-top:clamp(14px,2.6vw,30px)}
+.scroller{overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;outline-offset:-4px}
+.scroller::-webkit-scrollbar{display:none}
+.track{position:relative;display:flex;justify-content:center;gap:clamp(10px,1.2vw,18px);width:max-content;min-width:100%;padding:0 max(5vw,16px) 30px}
+.rope{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.rope .rs{fill:none;stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:2.4}
+.rope .rc{fill:none;stroke:light-dark(#FFFFFF,#D9D4E8);stroke-width:2.4}
+.hang{flex:none;display:block;scroll-snap-align:center;margin-top:var(--y,22px);text-decoration:none;color:#1F2437}
+.pc{position:relative;display:block;width:clamp(108px,8.6vw,132px);padding:7px 7px 0;background:light-dark(#FFFFFF,#ECE9F3);border-radius:3px;transform-origin:50% -10px;transform:rotate(var(--r,0deg));box-shadow:0 10px 0 -5px color-mix(in srgb,#0E2A50 16%,transparent);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.pc img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px}
+.pc b{display:block;padding:8px 2px 10px;text-align:center;font:400 15px/1.1 var(--hf)}
+.hang:hover .pc,.hang:focus-visible .pc{transform:rotate(0deg)}
+.peg{position:absolute;left:50%;top:-23px;width:12px;height:34px;margin-left:-6px;z-index:2}
+.lbtn{position:absolute;top:50%;z-index:3;display:grid;place-items:center;width:44px;height:44px;margin-top:-8px;border:0;border-radius:50%;background:var(--bg);color:var(--ink);box-shadow:0 4px 0 -1px color-mix(in srgb,var(--ink) 14%,transparent)}
+.lbtn[hidden]{display:none}
+.lbtn:disabled{opacity:0;pointer-events:none}
+.lbtn svg{width:20px;height:20px}
+#lprev{left:max(2vw,8px)}
+#lnext{right:max(2vw,8px)}
+@media (prefers-reduced-motion:no-preference){
+  .pc{animation:swing 2.1s cubic-bezier(.33,.1,.3,1) both;animation-delay:calc(var(--i)*70ms)}
+  @keyframes swing{0%{transform:rotate(calc(var(--r) + 10deg))}24%{transform:rotate(calc(var(--r) - 6deg))}48%{transform:rotate(calc(var(--r) + 3deg))}72%{transform:rotate(calc(var(--r) - 1.2deg))}100%{transform:rotate(var(--r))}}
+}
+
+/* section heads */
+.sh{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 28px;margin-bottom:22px}
+.sh h2{font-size:clamp(32px,3.8vw,44px)}
+.sh p{color:var(--mute);max-width:38em}
+.addn{display:inline-block;padding:1px 8px;margin-right:6px;border-radius:6px;background:var(--tint);color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+
+/* guide */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:500;font-size:15px}
+.chip:hover{border-color:var(--mute)}
+.chip small{font-size:13px;color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.8}
+.count{min-height:26px;margin:12px 0 4px;color:var(--mute);font-size:14.5px}
+.grp{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;padding:30px 0;border-top:1px solid var(--line)}
+.grp[hidden]{display:none}
+.gh{position:sticky;top:calc(var(--hdr) + 28px);align-self:start}
+.gico{display:block;width:62px;height:57px;margin-bottom:12px;color:var(--g);--ibg:var(--bg)}
+.gico svg{width:100%;height:100%}
+.gh h3{font-size:28px}
+.gh p{margin-top:6px;color:var(--mute)}
+.gh .gn{margin-top:10px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
+.g{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.g[hidden]{display:none}
+.g:target{box-shadow:0 0 0 4px var(--sun)}
+.ph{aspect-ratio:4/3;background:var(--tint);overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover}
+.lab{position:relative;flex:1 1 auto;margin:-20px 10px 10px;padding:17px 16px 15px;border-radius:7px;--ibg:var(--lab);background:var(--lab) repeating-linear-gradient(0deg,transparent 0 2px,color-mix(in srgb,var(--ink) 3%,transparent) 2px 3px);box-shadow:0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
+.lab::before{content:"";position:absolute;inset:5px;border:1.5px dashed color-mix(in srgb,var(--g) 75%,transparent);border-radius:4px;pointer-events:none}
+.lt{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.lt h4{font-size:21px;line-height:1.25;word-break:keep-all;overflow-wrap:break-word}
+.dry{flex:none;display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:700;line-height:1.5;white-space:nowrap}
+.dry.yes{background:var(--yes-bg);color:var(--yes)}
+.dry.mid{background:var(--mid-bg);color:var(--mid)}
+.dry.no{background:var(--no-bg);color:var(--no)}
+.sy{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:12px 0;padding:10px 0;list-style:none;border-block:1px solid var(--line)}
+.sy li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13px;line-height:1.3;color:var(--mute)}
+.sy svg{width:40px;height:37px;color:var(--ink)}
+.how{display:grid;gap:9px;margin:0}
+.how div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.how dt{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--tint);font:400 15px/1 var(--hf)}
+.how dd{margin:0;padding-top:1px;font-size:15.5px;line-height:1.6}
+.tip{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--warm);font-size:15px}
+.more{margin-top:10px;font-size:14.5px;color:var(--mute)}
+
+/* chart */
+.chartb{background:var(--tint)}
+.tw{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:14px;font-weight:700;color:var(--mute);white-space:nowrap;background:var(--card)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:color-mix(in srgb,var(--tint) 60%,transparent)}
+.nm a{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;min-width:14em}
+#tbody td:nth-child(3){white-space:nowrap}
+.nm img{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none}
+.nm a:hover span{text-decoration:underline}
+td .dry{margin-right:4px}
+.chart-note{margin-top:12px;color:var(--mute);font-size:14.5px}
+
+/* planner */
+.sortb{background:var(--warm)}
+.pl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,52px);align-items:start}
+.pl h2{font-size:clamp(32px,3.8vw,44px)}
+.pl .intro{margin-top:8px;max-width:32em}
+@media (min-width:901px){.pl>div:first-child{position:sticky;top:calc(var(--hdr) + 24px)}}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:20px 0 14px}
+.pk{position:relative;display:flex;align-items:center;gap:10px;min-height:58px;padding:6px 10px 6px 6px;border-radius:14px;border:2px solid transparent;background:var(--card);text-align:left;font-size:15px;line-height:1.3}
+.pk img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+.pk::after{content:"";position:absolute;left:37px;top:2px;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:var(--card)}
+.pk[aria-pressed=true]{border-color:var(--ink)}
+.pk[aria-pressed=true]::after{border-color:var(--ink);background:var(--ink);box-shadow:inset 0 0 0 3px var(--card)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font-weight:500;font-size:15px}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-left:auto;font-size:15px;cursor:pointer}
+.sw input{appearance:none;width:46px;height:28px;margin:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked{background:var(--yes)}
+.sw input:checked::after{transform:translateX(18px)}
+.out{background:var(--card);border-radius:20px;padding:clamp(18px,2.4vw,26px)}
+.rh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.rh h3{font-size:26px}
+.rh p{color:var(--mute);font-size:14.5px}
+.loads{display:grid;gap:12px;margin:16px 0 22px;padding:0;list-style:none}
+.load{display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;padding:14px;border-radius:14px;background:var(--tint);--ibg:var(--tint)}
+.load .ic{display:grid;justify-items:center;gap:2px;font-size:13px;color:var(--mute);text-align:center;line-height:1.2}
+.load .ic svg{width:48px;height:44px;color:var(--ink)}
+.load h4{font-size:19px}
+.na{font-size:13.5px;color:var(--mute);margin-top:3px}
+.its{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.its li{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:999px;background:var(--card);font-size:14px;line-height:1.3}
+.its img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.its small{color:var(--mute);font-size:13px}
+.ln{margin-top:8px;font-size:14px}
+.after{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.af{padding:12px 14px;border-radius:14px;border:1px solid var(--line);--ibg:var(--card)}
+.af header{display:flex;align-items:center;gap:8px}
+.af svg{width:34px;height:31px;flex:none}
+.af h4{font-size:17px}
+.af ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14.5px}
+.af small{color:var(--mute);font-size:13.5px}
+.warn{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
+.warn li{position:relative;padding-left:24px}
+.warn li::before{content:"";position:absolute;left:3px;top:.55em;width:11px;height:11px;border-radius:50%;background:var(--sun)}
+.empty{padding:18px 4px;text-align:center}
+.empty h3{font-size:24px;margin-bottom:6px}
+.empty p{color:var(--mute)}
+.plbar{display:none}
+
+/* symbols */
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:12px}
+.rule{display:grid;gap:10px;align-content:start;padding:20px;border-radius:18px;background:var(--tint);--ibg:var(--tint)}
+.rule .ex{display:flex;gap:6px;color:var(--ink)}
+.rule .ex svg{width:56px;height:52px}
+.rule h3{font-size:23px}
+.rule p{color:var(--mute);font-size:15px}
+.cat{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid var(--line)}
+.cat h3{font-size:23px}
+.cat p{margin-top:6px;color:var(--mute);font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.tile{display:grid;justify-items:center;align-content:start;gap:5px;padding:14px 8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);text-align:center}
+.tile svg{width:54px;height:50px}
+.tile b{font-size:15px;line-height:1.3}
+.tile span{font-size:13px;line-height:1.35;color:var(--mute)}
+.label-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:center;margin:28px 0 8px;padding:18px;border-radius:20px;background:var(--warm)}
+.label-photo img{border-radius:14px;aspect-ratio:4/3;object-fit:cover;width:100%}
+.label-photo h3{font-size:24px;margin-bottom:8px}
+.label-photo ol{margin:10px 0 0;padding-left:1.3em;display:grid;gap:4px}
+.na-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}
+.na-wrap h3{font-size:23px;margin-bottom:10px}
+.na-wrap td:nth-child(2){font-weight:700;white-space:nowrap}
+.na-wrap td:nth-child(3){color:var(--mute);white-space:nowrap}
+.winter{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--tint);font-size:15px}
+
+/* tips */
+.tipsb{background:var(--tint)}
+.tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tc{display:flex;flex-direction:column;background:var(--card);border-radius:18px;overflow:hidden}
+.tc img{width:100%;aspect-ratio:3/2;object-fit:cover}
+.tc h3{padding:16px 18px 4px;font-size:23px}
+.tc ul{display:grid;gap:10px;margin:0;padding:8px 18px 18px;list-style:none}
+.bub li{position:relative;padding-left:22px;font-size:15.5px}
+.bub li::before{content:"";position:absolute;left:1px;top:.5em;width:12px;height:12px;border-radius:50%;border:2px solid var(--daily);background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--daily) 30%,transparent) 0 22%,transparent 24%)}
+.tc .more{margin:0 18px 18px;padding-top:10px;border-top:1px dashed var(--line)}
+.tc a{font-weight:700}
+.sub{margin-top:clamp(40px,5vw,64px)}
+.sub>h3{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+.sub>p{color:var(--mute);margin-bottom:18px;max-width:40em}
+.srules{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.srules li{padding:8px 14px;border-radius:999px;background:var(--card);font-weight:500;font-size:15px}
+.stains{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:14px}
+.st{padding:18px;border-radius:16px;background:var(--card)}
+.st h4{display:flex;align-items:center;gap:10px;font-size:20px}
+.blob{flex:none;width:24px;height:22px;border-radius:52% 48% 44% 56%/56% 44% 56% 44%;background:var(--c)}
+.st .first{margin:10px 0 6px;font-weight:700;font-size:15.5px}
+.st p{font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);margin-top:clamp(40px,5vw,64px)}
+.freq{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.freq li{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:12px;align-items:baseline;padding:12px 16px;border-radius:14px;background:var(--card)}
+.freq b{font-family:var(--hf);font-weight:400;font-size:18px;white-space:nowrap}
+.freq span{font-size:15px}
+.care{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.care li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:12px;align-items:baseline;padding:12px 16px;border-radius:14px;background:var(--card);font-size:15px}
+.care b{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--warm);font-size:13.5px;text-align:center;white-space:nowrap}
+.note{margin-top:12px;color:var(--mute);font-size:14.5px}
+.machine{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:16px;margin-bottom:14px}
+
+/* footer */
+.foot{background:linear-gradient(var(--sky2),var(--sky))}
+.foot p{max-width:52em}
+.cred{margin-top:18px}
+.cred summary{min-height:44px;display:inline-flex;align-items:center;cursor:pointer;font-weight:700}
+.cred ul{margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 24px;font-size:13.5px}
+.cred a{overflow-wrap:anywhere}
+.tabs{display:none}
+
+@media (max-width:1100px){
+  .grp,.cat{grid-template-columns:minmax(0,1fr);gap:16px}
+  .gh{position:static;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center}
+  .gico{grid-row:span 3;margin:0;width:52px;height:48px}
+  .gh p{margin-top:2px}
+  .gh .gn{display:none}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tg{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+  .hi{grid-template-columns:minmax(0,1fr)}
+  .pl,.two,.na-wrap,.label-photo{grid-template-columns:minmax(0,1fr)}
+  .rules{grid-template-columns:minmax(0,1fr)}
+  .rule{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:16px}
+  .rule .ex{grid-row:span 2}
+  .rule .ex svg{width:44px;height:41px}
+}
+@media (max-width:720px){
+  :root{--hdr:54px}
+  .nav{display:none}
+  .sbtn{margin-left:auto}
+  .brand{font-size:20px}
+  .lead{font-size:16.5px}
+  .hint{display:none}
+  .c1{left:52%;top:6px;width:64px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-6px calc(-1*max(5vw,16px));padding:6px max(5vw,16px)}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none}
+  .lbtn{display:none}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .ph{aspect-ratio:16/10}
+  .tg{grid-template-columns:minmax(0,1fr)}
+  .tc{display:grid;grid-template-columns:38% minmax(0,1fr)}
+  .tc img{height:100%;aspect-ratio:auto;grid-row:span 3}
+  .tc h3{padding:14px 14px 2px;font-size:21px}
+  .tc ul{padding:6px 14px 14px}
+  .tc .more{grid-column:1/-1;margin:0 14px 14px}
+  .after{grid-template-columns:minmax(0,1fr)}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .stack tbody tr:last-child{border-bottom:0}
+  .stack td{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:4px 0;border:0;font-size:14.5px}
+  .stack td::before{content:attr(data-l);color:var(--mute);font-size:13.5px;padding-top:1px}
+  .stack td.nm{display:block;padding-bottom:8px}
+  .stack td.nm::before{content:none}
+  .na-wrap td:nth-child(3){white-space:normal}
+  .freq li,.care li{grid-template-columns:minmax(0,1fr);gap:2px}
+  .care b{justify-self:start}
+  .sw{margin-left:0}
+  .plbar{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px}
+  .plbar a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--sun);color:#1F2437;font-weight:700;text-decoration:none;white-space:nowrap}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+  .tabs a{display:grid;justify-items:center;gap:1px;min-height:54px;padding-top:4px;text-decoration:none;font-size:13px;color:var(--mute);--ibg:var(--bg)}
+  .tabs svg{width:52px;height:30px;padding:3px 13px;border-radius:999px;color:var(--mute)}
+  .tabs a[aria-current=true]{color:var(--ink);font-weight:700}
+  .tabs a[aria-current=true] svg{background:var(--sky);color:#1F2437;--ibg:var(--sky)}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:600px){.c2{display:none}}
+@media (max-width:420px){
+  .chip{padding:0 13px;font-size:14.5px}
+  .pick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pk{font-size:14px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">跳到衣物指南</a>
+<header class="top" id="top">
+  <a class="brand" href="#hero" aria-label="洗衣指南，回到最上面">
+    <svg viewBox="0 0 22 60" aria-hidden="true"><rect x="2" width="8.6" height="60" rx="3" style="fill:var(--wood)"/><rect x="11.4" width="8.6" height="60" rx="3" style="fill:var(--wood2)"/><rect y="19" width="22" height="7" rx="3.5" fill="#9AA6B4"/></svg>
+    <span>洗衣指南</span>
+  </a>
+  <nav class="nav" aria-label="主要分頁">
+    <a href="#guide">衣物</a><a href="#chart">速查表</a><a href="#sort">今天洗什麼</a><a href="#symbols">洗標</a><a href="#tips">小提示</a>
+  </nav>
+  <button class="sbtn" id="sbtn" type="button" aria-label="搜尋衣物"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+</header>
+
+<main>
+<section class="hero" id="hero" aria-labelledby="hero-h">
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="cloud c1" viewBox="0 0 120 50" aria-hidden="true"><g fill="currentColor"><circle cx="34" cy="32" r="16"/><circle cx="60" cy="24" r="22"/><circle cx="88" cy="32" r="15"/><rect x="18" y="30" width="86" height="18" rx="9"/></g></svg>
+  <svg class="cloud c2" viewBox="0 0 120 50" aria-hidden="true"><g fill="currentColor"><circle cx="34" cy="32" r="16"/><circle cx="60" cy="24" r="22"/><circle cx="88" cy="32" r="15"/><rect x="18" y="30" width="86" height="18" rx="9"/></g></svg>
+  <div class="hi">
+    <div>
+      <h1 id="hero-h">洗衣指南</h1>
+      <p class="lead">17 種衣物怎樣洗、怎樣烘、怎樣晾，配上相片和洗標符號，一眼就看懂。</p>
+    </div>
+    <div class="finder">
+      <label class="search" for="q">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        <input id="q" type="search" placeholder="想洗什麼？例如 牛仔褲、毛衣" aria-label="搜尋衣物" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+      </label>
+      <ul class="sugg" id="sugg" role="listbox" aria-label="搜尋結果" hidden></ul>
+      <p class="hint">中英文都可以，例如 legging、羽絨、冷衫、Heattech</p>
+    </div>
+  </div>
+  <div class="line">
+    <button class="lbtn" id="lprev" type="button" aria-label="往左看" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="scroller" id="scroller" tabindex="0" aria-label="晾衣繩上的衣物相片，可以左右滑動">
+      <div class="track" id="track"><svg class="rope" id="rope" aria-hidden="true"></svg></div>
+    </div>
+    <button class="lbtn" id="lnext" type="button" aria-label="往右看" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</section>
+
+<section class="band" id="guide" aria-labelledby="guide-h">
+  <div class="wrap">
+    <div class="sh">
+      <h2 id="guide-h">衣物指南</h2>
+      <p>按材質分成四組。卡片上的小圖是洗標符號，依序是洗、烘、晾、熨。標著 <span class="addn">補充</span> 的是額外的保養知識。</p>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="篩選衣物"></div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div id="groups"></div>
+  </div>
+</section>
+
+<section class="band chartb" id="chart" aria-labelledby="chart-h">
+  <div class="wrap">
+    <div class="sh">
+      <h2 id="chart-h">完整洗衣晾衣速查表</h2>
+      <p>一張表看完 17 種衣物。點衣物名稱可以跳到它的卡片。</p>
+    </div>
+    <div class="tw">
+      <table class="stack">
+        <thead><tr><th scope="col">衣物類型</th><th scope="col">洗法建議</th><th scope="col">洗衣袋</th><th scope="col">可烘乾？</th><th scope="col">晾乾方式</th><th scope="col">小提示</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p class="chart-note">「洗衣袋」一欄指滾筒洗衣機用的洗衣袋。</p>
+  </div>
+</section>
+
+<section class="band sortb" id="sort" aria-labelledby="sort-h">
+  <div class="wrap pl">
+    <div>
+      <h2 id="sort-h">今天洗什麼？</h2>
+      <p class="intro">點選今天要洗的衣服，幫你分好每一缸要用什麼模式，洗完哪些可以烘、哪些要晾。已先選好一個常見的洗衣日，可以隨意加減。</p>
+      <div class="pick" id="pick" role="group" aria-label="今天要洗的衣服"></div>
+      <div class="acts">
+        <button class="btn" type="button" id="pDemo">常見的一天</button>
+        <button class="btn" type="button" id="pClear">清空</button>
+        <label class="sw" for="useDryer"><input type="checkbox" id="useDryer" checked>家裡有烘乾機</label>
+      </div>
+      <div class="plbar" id="plBar"><span id="plBarT"></span><a href="#plOut">看分法</a></div>
+    </div>
+    <div class="out" id="plOut" aria-live="polite" tabindex="-1"></div>
+  </div>
+</section>
+
+<section class="band" id="symbols" aria-labelledby="sym-h">
+  <div class="wrap">
+    <div class="sh">
+      <h2 id="sym-h">洗標圖鑑</h2>
+      <p>衣服內側那張小布標，記住三個規則就看懂大部分。下面整理了常見的國際洗標（ISO 3758），也附上北美洗衣機要怎樣選。</p>
+    </div>
+    <div class="rules">
+      <div class="rule"><span class="ex" data-sym="i1 i2 i3"></span><h3>點越多，溫度越高</h3><p>熨斗、烘乾機、北美洗標的盆子裡都用點代表溫度。</p></div>
+      <div class="rule"><span class="ex" data-sym="w30 w30-1 w30-2"></span><h3>線越多，越要溫柔</h3><p>盆子下面一條線用溫和模式，兩條線用柔洗。</p></div>
+      <div class="rule"><span class="ex" data-sym="tx bx"></span><h3>打叉就是不要</h3><p>不可烘、不可漂白、不可熨，看到叉就停手。</p></div>
+    </div>
+    <div id="cats"></div>
+    <div class="label-photo">
+      <img src="photos/x-label.webp" alt="一張真絲衣服的洗標，印著洗滌、漂白、烘乾、熨燙和乾洗符號" loading="lazy" width="800" height="600">
+      <div>
+        <h3>洗標由左到右，就是照顧的順序</h3>
+        <p>大部分洗標都按同一個次序排：</p>
+        <ol><li>洗滌（盆子）</li><li>漂白（三角形）</li><li>乾燥（方形）</li><li>熨燙（熨斗）</li><li>專業清洗（圓形）</li></ol>
+        <p class="note">這張真絲洗標的意思是：手洗、不可漂白、不可烘乾、低溫熨、可以乾洗。</p>
+      </div>
+    </div>
+    <div class="na-wrap">
+      <div>
+        <h3>北美洗衣機怎樣選</h3>
+        <div class="tw"><table>
+          <thead><tr><th scope="col">洗標</th><th scope="col">選這個</th><th scope="col">大約水溫</th></tr></thead>
+          <tbody>
+            <tr><td>30°C 以下，或 1 點</td><td>Cold</td><td>15–27°C</td></tr>
+            <tr><td>40°C，或 2 點</td><td>Warm</td><td>32–43°C</td></tr>
+            <tr><td>50°C 以上，或 3 點以上</td><td>Hot</td><td>49°C 以上</td></tr>
+            <tr><td>盆下沒有線</td><td>Normal / Heavy Duty</td><td></td></tr>
+            <tr><td>盆下一條線</td><td>Perm Press / Casual</td><td></td></tr>
+            <tr><td>盆下兩條線</td><td>Delicates / Gentle</td><td></td></tr>
+            <tr><td>手洗</td><td>Hand Wash 模式</td><td>機上有才用</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3>北美烘乾機怎樣選</h3>
+        <div class="tw"><table>
+          <thead><tr><th scope="col">洗標</th><th scope="col">選這個</th></tr></thead>
+          <tbody>
+            <tr><td>圓圈裡 1 點</td><td>Low / Delicates</td></tr>
+            <tr><td>圓圈裡 2 點</td><td>Medium / Perm Press</td></tr>
+            <tr><td>圓圈裡 3 點</td><td>High / Normal</td></tr>
+            <tr><td>實心圓</td><td>Air Fluff / No Heat</td></tr>
+            <tr><td>打叉</td><td>不要放進烘乾機</td></tr>
+          </tbody>
+        </table></div>
+        <p class="winter"><b>冬天小心水太冷。</b>冬天的自來水可能只有 5–10°C，洗衣精不容易溶。洗標 30°C 的衣服選 Cold 或 Warm 都可以（機上有 Tap Cold 的話避開它），也可以先用溫水溶好洗衣精。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band tipsb" id="tips" aria-labelledby="tips-h">
+  <div class="wrap">
+    <div class="sh">
+      <h2 id="tips-h">通用小提示</h2>
+      <p>從洗之前到烘乾機，每一步記住幾件事就夠了。</p>
+    </div>
+    <div class="tg">
+      <article class="tc"><img src="photos/x-basket.webp" alt="洗衣籃裡睡著的貓" loading="lazy" width="800" height="600"><h3>洗之前</h3>
+        <ul class="bub"><li>深色跟淺色分開洗，避免染色</li><li>有鈕扣和拉鍊先扣好、拉上，再翻面洗</li><li>局部污漬先預處理，再放進去洗</li></ul></article>
+      <article class="tc"><img src="photos/x-detergent.webp" alt="一堆綠色洗衣球" loading="lazy" width="800" height="600"><h3>洗的時候</h3>
+        <ul class="bub"><li>先加水溶好洗衣精，再放衣服，不要搞反</li><li>運動機能衣、毛衣不要加柔軟精，會破壞纖維功能</li><li>混洗時加衣物消毒液（如滴露），殺菌效果等同分開洗</li></ul>
+        <p class="more"><span class="addn">補充</span>滾筒洗衣機的洗衣精倒進洗衣精盒就好，機器會先溶；洗衣球直接放滾筒最底，再放衣服。</p></article>
+      <article class="tc"><img src="photos/x-pegs.webp" alt="藍天下晾衣繩上的彩色衣夾" loading="lazy" width="800" height="600"><h3>晾的時候</h3>
+        <ul class="bub"><li>洗完不要悶在洗衣機裡，要立刻拿出來晾</li><li>深色、有印花衣服：反面晾，避免長時間烈日直曬</li><li>怕變形的衣服（毛衣）：平放陰乾，不要吊掛</li><li>陰天、高濕度（尤其是多倫多冬天／春天）：開除濕機加電風扇，效果比陰天室外更快</li></ul></article>
+      <article class="tc"><img src="photos/x-balls.webp" alt="三顆羊毛烘衣球" loading="lazy" width="800" height="600"><h3>烘乾機</h3>
+        <ul class="bub"><li>原則：<b>棉、毛巾類可烘；毛、絲、彈性、印花、機能衣不要烘</b></li><li>一律低溫最安全；加烘衣球可打散羽絨，也能縮短烘乾時間</li><li>如果有疑問，就看洗標：□ 裡面有 ○ ＝ 可烘；打叉 ＝ 不可烘。<a href="#symbols">看洗標圖鑑</a></li></ul></article>
+    </div>
+
+    <div class="sub" id="stains">
+      <h3>污漬急救</h3>
+      <p>先做第一步，就救回一大半。之後照衣服的洗標洗。</p>
+      <ul class="srules"><li>越快處理越好</li><li>用按的吸，不要擦</li><li>由外往內處理</li><li>血、奶、汗用冷水</li><li>污漬沒去掉前不要烘</li></ul>
+      <div class="stains">
+        <article class="st" style="--c:#8E1B1B"><h4><span class="blob"></span>血漬</h4><p class="first">馬上用冷水從背面沖。</p><p>不要用熱水，熱會讓血裡的蛋白質凝固。之後抹洗衣精輕搓、泡冷水 30 分鐘；淺色衣物可以用少量雙氧水點一點，先在不顯眼處試。</p></article>
+        <article class="st" style="--c:#7A4A22"><h4><span class="blob"></span>咖啡、茶</h4><p class="first">紙巾吸乾，冷水從背面沖。</p><p>洗衣精直接塗上搓開，放 10 分鐘再洗。留下的黃漬用含氧漂白劑加溫水浸泡。</p></article>
+        <article class="st" style="--c:#D9A21B"><h4><span class="blob"></span>油漬、醬汁</h4><p class="first">先吸，再撒玉米粉或爽身粉吸油 15 分鐘。</p><p>洗碗精直接塗上輕搓，再用洗標容許的最高水溫洗。</p></article>
+        <article class="st" style="--c:#E3C55B"><h4><span class="blob"></span>汗漬黃斑</h4><p class="first">含氧漂白劑加溫水，浸 1 小時以上。</p><p>領口、腋下先用洗碗精刷一刷再洗。不要用含氯漂白水，黃斑會更黃。</p></article>
+        <article class="st" style="--c:#7B1E4A"><h4><span class="blob"></span>紅酒、果汁</h4><p class="first">紙巾按壓吸乾，冷水從背面沖。</p><p>洗衣精處理後再洗；淺色衣物可以用含氧漂白劑浸泡。</p></article>
+        <article class="st" style="--c:#23408E"><h4><span class="blob"></span>原子筆墨水</h4><p class="first">下面墊紙巾，用消毒酒精沾棉花棒按壓。</p><p>墨水轉到紙巾上就換位置，直到不再掉色，再用洗衣精洗。</p></article>
+        <article class="st" style="--c:#C98B6B"><h4><span class="blob"></span>粉底、口紅</h4><p class="first">卸妝油或卸妝水按壓溶開。</p><p>再用洗碗精搓開，照洗標洗。</p></article>
+        <article class="st" style="--c:#E0A100"><h4><span class="blob"></span>咖哩、薑黃</h4><p class="first">刮掉表面，洗碗精搓開，冷水沖。</p><p>洗好後濕濕地放在太陽下曬，陽光會慢慢淡化黃色（只適合不怕曬的衣服）。</p></article>
+        <article class="st" style="--c:#5E7D2B"><h4><span class="blob"></span>泥巴、草漬</h4><p class="first">泥巴等它乾了再刷掉，不要趁濕擦。</p><p>草漬用含酵素的洗衣精先處理 15 分鐘再洗。</p></article>
+        <article class="st" style="--c:#E38FB0"><h4><span class="blob"></span>口香糖、蠟</h4><p class="first">用冰塊冰一冰，或放進冷凍庫讓它變硬。</p><p>用鈍刀刮掉。蠟可以墊廚房紙，用熨斗低溫把蠟吸走（洗標容許熨燙才可以）。</p></article>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <h3 class="sub-h" style="font-size:clamp(26px,3vw,34px);margin-bottom:14px">多久洗一次</h3>
+        <ul class="freq">
+          <li><b>每穿一次</b><span>內衣褲、襪子、運動衣、瑜珈褲、貼身 T-shirt</span></li>
+          <li><b>穿 2–4 次</b><span>胸圍、睡衣、襯衫、帽 T</span></li>
+          <li><b>穿 3–5 次</b><span>牛仔褲、毛衣（有穿底衫）、長褲</span></li>
+          <li><b>用 3–4 次</b><span>浴巾</span></li>
+          <li><b>每 1–2 週</b><span>床單、枕套、被套</span></li>
+          <li><b>每季 1–2 次</b><span>外套、羽絨外套（季尾洗一次就好）、被芯和枕芯</span></li>
+        </ul>
+        <p class="note">以上是大約的建議。流汗、弄髒或有味道，就提早洗。</p>
+      </div>
+      <div>
+        <h3 style="font-size:clamp(26px,3vw,34px);margin-bottom:14px">洗衣機保養</h3>
+        <img class="machine" src="photos/x-machine.webp" alt="洗衣機滾筒裡的衣服" loading="lazy" width="800" height="600">
+        <ul class="care">
+          <li><b>每次</b><span>洗完打開機門或上蓋，讓滾筒和門邊膠圈風乾，不容易發霉發臭。</span></li>
+          <li><b>每次</b><span>烘完清理烘乾機的棉絮網。棉絮積多了烘得慢，還有火警風險。</span></li>
+          <li><b>每次</b><span>不要塞太滿：滾筒放到大約四分之三，上面留一個手掌的空間。</span></li>
+          <li><b>每週</b><span>擦乾門邊膠圈的積水，拿走卡住的頭髮和毛屑。</span></li>
+          <li><b>每月</b><span>跑一次筒槽清潔（Tub Clean），或用洗衣槽清潔劑空機高溫洗一次。</span></li>
+          <li><b>每月</b><span>拆出洗衣精盒沖洗，去掉殘留的洗衣精和柔軟精。</span></li>
+        </ul>
+        <p class="note">HE（高效率）洗衣機要用標示 HE 的洗衣精，份量照瓶身，多放反而洗不乾淨。</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p><b>洗標永遠優先。</b>這份指南整理自洗衣筆記，並補充國際洗標（ISO 3758）與常見的衣物保養做法。同一類衣服不同品牌可能不一樣，洗標寫得更嚴格的話，就照洗標。</p>
+    <details class="cred"><summary>相片來源（Wikimedia Commons，自由授權）</summary><ul id="credits"></ul></details>
+  </div>
+</footer>
+
+<nav class="tabs" aria-label="快速切換">
+  <a href="#guide"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M17 6l-11 7 4 9 6-3v19h16V19l6 3 4-9-11-7c-1 3.5-4 5.5-7 5.5S18 9.5 17 6z"/></svg>衣物</a>
+  <a href="#chart"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="34" height="30" rx="4"/><path d="M7 17h34M7 27h34M19 7v30"/></svg>速查</a>
+  <a href="#sort"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 16h36l-4 21H10z"/><path d="M15 16l4-9M33 16l-4-9M16 23v7M24 23v7M32 23v7"/></svg>分堆</a>
+  <a href="#symbols"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 13q4.75-5.5 9.5 0t9.5 0t9.5 0t9.5 0M5 13l4.6 21.5h28.8L43 13"/></svg>洗標</a>
+  <a href="#tips"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="22" r="8"/><path d="M24 4v5M24 35v5M6 22h5M37 22h5M11 9l3.5 3.5M33.5 31.5L37 35M37 9l-3.5 3.5M14.5 31.5L11 35"/></svg>提示</a>
+</nav>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* care symbols, drawn in a 48 x 44 box */
+const X='<path d="M5 4L43 40M43 4L5 40"/>';
+const TUB='<path d="M5 13q4.75-5.5 9.5 0t9.5 0t9.5 0t9.5 0M5 13l4.6 21.5h28.8L43 13"/>';
+const HAND='<path class="hf" d="M37.8.3l-6 3.3c-3-1-6.8-1.2-8.5 0-1.3 1-.5 3 1.1 3.3l3.2.6-1.8 1.2-8.6 9.9c-2.2 2.6-2 6.4.4 8 1.8 1.2 4.2.8 6.4-.6l10.6-7.7 9.8-11"/><path d="M26.4 16.4l-6.6 6.2"/>';
+const dots=(n,cx,cy,gap)=>Array.from({length:n},(_,i)=>`<circle cx="${cx+(i-(n-1)/2)*gap}" cy="${cy}" r="2.1" fill="currentColor" stroke="none"/>`).join('');
+const bars=n=>n==1?'<path d="M9 39.5h30"/>':n==2?'<path d="M9 38.2h30M9 42.4h30"/>':'';
+const txt=(t,y,s)=>`<text x="24" y="${y}" text-anchor="middle" font-size="${s}" font-weight="700" fill="currentColor" stroke="none">${t}</text>`;
+function sym(code){
+  const k=code[0],r=code.slice(1);let b='';
+  if(k==='w'){
+    if(r==='h')b=TUB+HAND;
+    else if(r==='x')b=TUB+X;
+    else if(r[0]==='d')b=TUB+dots(+r[1],24,24.5,6.2);
+    else{const[t,n]=r.split('-');b=TUB+txt(t,29.2,12)+bars(+n||0)}
+  }else if(k==='b'){
+    b='<path d="M24 5L43.5 38H4.5Z"/>';
+    if(r==='O')b+='<path d="M16.5 34.5l9.2-15.6M23.3 34.5l7.6-12.9"/>';
+    if(r==='x')b+=X;
+  }else if(k==='t'){
+    b='<rect x="5" y="3" width="38" height="38" rx="2.5"/><circle cx="24" cy="22" r="13.2"/>';
+    if(r==='0')b+='<circle cx="24" cy="22" r="13.2" fill="currentColor"/>';
+    else if(r==='x')b+=X;
+    else b+=dots(+r,24,22,6.4);
+  }else if(k==='n'){
+    b='<rect x="5" y="3" width="38" height="38" rx="2.5"/>';
+    if(r[0]==='l')b+='<path d="M24 11v24"/>';
+    if(r[0]==='d')b+='<path d="M20 11v24M28 11v24"/>';
+    if(r[0]==='f')b+='<path d="M12 22h24"/>';
+    if(r[0]==='u')b+='<path d="M5.5 5.5Q24 24 42.5 5.5"/>';
+    if(r.endsWith('s'))b+='<path d="M5 14L16 3"/>';
+  }else if(k==='i'){
+    b='<path d="M4.5 36.5c1.9-10.6 8.5-16.8 18-16.8H42v16.8z"/><path d="M18 19.7v-6.2c0-1.8 1.4-3.2 3.2-3.2h18.3c1.6 0 2.5 1.3 2 2.8l-2.3 6.6"/>';
+    b+=r==='x'?X:dots(+r,28,28.6,6.4);
+  }else if(k==='p'){
+    b='<circle cx="24" cy="21" r="15"/>';
+    b+=r==='x'?X:txt(r,26.6,15);
+  }else if(k==='z'){
+    b='<circle cx="24" cy="22" r="16"/><path d="M11.5 12.5c5.5 5 5.5 14 0 19M36.5 12.5c-5.5 5-5.5 14 0 19"/>';
+  }
+  return `<svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+}
+
+/* data: every garment, from the laundry notes, with symbols and sorting rules */
+const GROUPS=[
+  {id:'daily',name:'日常機洗組',sub:'耐操但有小眉角',icon:'w30'},
+  {id:'func',name:'機能與彈性組',sub:'遠離熱源與柔軟精',icon:'tx'},
+  {id:'deli',name:'嬌貴材質組',sub:'建議手洗、溫柔對待',icon:'wh'},
+  {id:'spec',name:'特殊類別組',sub:'球球與保養',icon:'z'}
+];
+const G=[
+{id:'tee',g:'daily',name:'棉質素色 T-shirt',short:'T-shirt',pk:'素色 T-shirt',alias:'t恤 tshirt t-shirt tee 短袖 棉t 素t 上衣 汗衫 cotton',alt:'晾衣繩上曬太陽的 T-shirt 和條紋衫',
+ sym:[['w30','30°C 一般'],['t1','低溫烘'],['nl','通風晾乾'],['i2','中溫熨']],dry:'yes',
+ wash:'使用 <b>30°C 一般模式</b>即可。',tumble:'可以，<b>低溫</b>。',
+ air:'適合通風吹乾或陰涼處，如果要曬太陽建議控制在 <b>2–3 小時</b>內。',
+ tip:'記得<b>深色翻面洗</b>，可以有效防止褪色；如果有印花，高溫會讓圖案龜裂脫落喔！',
+ prog:'normal',pn:'深色翻面',dryer:'low',drn:'低溫',hang:'line',dn:'通風處，曬太陽 2–3 小時內',f:{},
+ t:['棉質 T-shirt（素色）','機洗（30°C，一般模式）','不必要',['yes','低溫'],'通風吹乾或陰涼處，可短暫曬太陽（2–3小時）','深色翻面洗，防褪色']},
+{id:'tee-print',g:'daily',name:'有印花 T-shirt',short:'印花 T',pk:'印花 T-shirt',alias:'印花 t恤 圖案 文化衫 print graphic tee t-shirt',alt:'印著民族風圖案的 T-shirt',
+ sym:[['w30-1','翻面柔洗'],['t1','翻面短烘'],['nls','反面陰乾'],['i1','避開印花']],dry:'mid',
+ wash:'機洗用<b>柔洗模式</b>或手洗，記得<b>翻面</b>。',tumble:'要小心：<b>翻面、低溫、短時間</b>。',
+ air:'反面晾，避免烈日直曬。',tip:'高溫會讓<b>印花龜裂脫落</b>。',
+ more:'熨的時候也要翻面，熨斗不要直接碰到印花。',
+ prog:'gentle',pn:'翻面',dryer:'low',drn:'翻面、低溫、短時間',hang:'line',dn:'反面晾，避開烈日',f:{shade:1},
+ t:['有印花 T-shirt','機洗（柔洗模式）或手洗','只需要翻面',['mid','翻面低溫短時'],'反面晾，避免烈日直曬','高溫會讓印花龜裂脫落']},
+{id:'jeans',g:'daily',name:'牛仔褲',short:'牛仔褲',pk:'牛仔褲',alias:'牛仔 丹寧 denim jeans 褲',alt:'店裡疊好、掛著吊牌的一疊牛仔褲',
+ sym:[['w30-1','冷水柔洗'],['t1','反面中低溫'],['nl','反面晾']],dry:'yes',
+ wash:'建議用<b>冷水或柔洗模式</b>，且一定要<b>翻面</b>。',tumble:'可以，<b>反面中低溫</b>。',
+ air:'翻面通風晾乾，陽光曬 2–3 小時沒問題。',
+ tip:'為了維持版型，<b>每穿 3–5 次才洗一次</b>就好，不用天天洗。',
+ more:'新的深色牛仔褲頭幾次最會掉色，最好單獨洗。',
+ prog:'gentle',pn:'翻面，冷水',dryer:'low',drn:'反面中低溫',hang:'line',dn:'反面晾，可曬 2–3 小時',f:{},
+ t:['牛仔褲','機洗（冷水/柔洗）或手洗','不必要',['yes','反面中低溫'],'反面通風晾，可陽光曬 2–3 小時','每穿 3–5 次才需洗一次']},
+{id:'undies',g:'daily',name:'棉質內褲',short:'內褲',pk:'棉質內褲',alias:'內褲 內衣 underwear briefs boxer 底褲 四角褲',alt:'綠白條紋的棉質四角褲',
+ sym:[['w40','40°C 一般'],['t2','低至中溫'],['nl','通風晾']],dry:'yes',
+ wash:'建議放進<b>內衣專用洗衣袋</b>，機洗或手洗皆可。',tumble:'可以承受<b>低至中溫</b>烘乾。',
+ air:'通風晾乾或短暫日曬。',tip:'若身體有感染症狀時，這類內衣物<b>必須分開洗</b>以防交叉污染。',
+ prog:'normal',pn:'放內衣洗衣袋',dryer:'low',drn:'低至中溫',hang:'line',dn:'通風或短暫日曬',f:{bag:1},
+ t:['棉質內褲','機洗或手洗','內衣專用袋',['yes','低至中溫'],'通風晾乾或短暫日曬','有感染症狀時必須分開洗']},
+{id:'socks',g:'daily',name:'一般運動棉襪',short:'襪子',pk:'運動棉襪',alias:'襪 襪子 socks 棉襪 運動襪',alt:'木地板上一堆彩色的毛襪',
+ sym:[['w40','40°C 一般'],['t2','低至中溫'],['nl','通風晾']],dry:'yes',
+ wash:'機洗或手洗皆可。',tumble:'可以，<b>低至中溫</b>。',air:'通風晾乾。',
+ tip:'建議<b>統一放入洗衣袋</b>再丟洗衣機，這樣才不會洗完後永遠找不到另一隻襪子！',
+ more:'先翻面抖一抖，倒出襪底的沙和毛屑，裡面也洗得更乾淨。',
+ prog:'normal',pn:'放洗衣袋',dryer:'low',drn:'低至中溫',hang:'line',dn:'通風晾乾',f:{bag:1},
+ t:['一般運動棉襪','機洗或手洗','洗衣袋',['yes','低至中溫'],'通風晾乾','統一放洗衣袋，再也不會找不到另一隻']},
+{id:'towels',g:'daily',name:'毛巾 / 床單 / 被套',short:'毛巾床單',pk:'毛巾床單被套',alias:'毛巾 浴巾 床單 被套 枕套 床品 towel sheet bedding 被單',alt:'疊得整整齊齊的白色和橘色毛巾',
+ sym:[['w60','60°C 一般'],['t2','中高溫烘'],['nl','充分日曬']],dry:'yes',
+ wash:'<b>一般模式</b>，這類最耐高溫。',tumble:'<b>最適合烘乾</b>的類別，建議用<b>中高溫</b>達到殺菌效果。',
+ air:'可充分日曬，殺菌最佳。',
+ more:'床單、枕套用 60°C 洗可以減少塵蟎；毛巾少用柔軟精，用多了會不吸水。',
+ prog:'hot',pn:'',dryer:'high',drn:'中高溫',hang:'line',dn:'充分日曬',f:{nosoft:1},
+ t:['毛巾/床單/被套','機洗（一般模式）','不必要',['yes','中至高溫'],'可充分日曬，殺菌最佳','最適合烘乾的衣物，可高溫殺菌']},
+{id:'sport',g:'func',name:'運動速乾衣 / 排汗衣',short:'運動衣',pk:'速乾運動衣',alias:'運動衣 速乾 排汗 dri-fit dry 機能衣 球衣 jersey running 跑步',alt:'紅色運動上衣和黑色運動短裙',
+ sym:[['w30-1','柔洗'],['tx','不可烘'],['nls','陰乾吊掛']],dry:'no',
+ wash:'建議<b>柔洗</b>或手洗。',tumble:'<b>絕對不能烘乾！</b>',air:'只能<b>通風陰乾</b>，吊掛即可。',
+ tip:'<b>嚴禁使用柔軟精！</b>它會堵塞纖維孔隙，徹底破壞你的排汗功能。',
+ more:'運動完盡快洗；悶在洗衣籃太久，汗味會留在纖維裡。',
+ prog:'gentle',pn:'不加柔軟精',dryer:null,hang:'line',dn:'陰乾，吊掛即可',f:{nosoft:1,shade:1},
+ t:['運動速乾衣/排汗衣','機洗（柔洗）或手洗','不太適合',['no','只能晾乾'],'通風陰乾，吊掛即可','柔軟精會堵塞纖維、破壞排汗功能']},
+{id:'leggings',g:'func',name:'瑜珈褲 / 緊身運動褲',short:'瑜珈褲',pk:'瑜珈褲',alias:'瑜珈褲 瑜伽褲 legging leggings 緊身褲 運動褲 spandex 氨綸 彈性',alt:'一排模特兒腿上穿著花花綠綠的緊身褲',
+ sym:[['wh','建議手洗'],['tx','不可烘'],['nls','陰乾不曬'],['ix','不可熨']],dry:'no',
+ wash:'建議<b>手洗</b>；若機洗則不建議放進滾筒洗衣袋（怕過度擠壓）。',tumble:'<b>不可烘乾</b>。',
+ air:'<b>只能陰乾</b>，不可日曬。',
+ tip:'內含<b>氨綸（Spandex）</b>彈性纖維，非常怕熱，高溫會導致纖維斷裂讓褲子變鬆。',
+ prog:'hand',pn:'也可以柔洗，但不要放洗衣袋',dryer:null,hang:'line',dn:'陰乾，不可日曬',f:{hand:1,nosoft:1,shade:1},
+ t:['瑜珈褲/緊身運動褲','手洗或柔洗','不建議',['no','只能晾乾'],'通風陰乾，不可日曬','氨綸彈性纖維怕熱']},
+{id:'heattech',g:'func',name:'Heattech / 一般保暖內衣',short:'保暖內衣',pk:'Heattech',alias:'heattech 保暖內衣 發熱衣 thermal 衛生衣 uniqlo 長袖內衣',alt:'掛起來的深藍色保暖內衣',
+ sym:[['w30-1','翻面柔洗'],['t1','低溫烘'],['nl','通風吹乾']],dry:'yes',
+ wash:'建議<b>翻面後柔洗</b>。',tumble:'僅限<b>低溫</b>烘乾，最好還是自然通風吹乾。',air:'通風吹乾。',
+ tip:'含彈性纖維，避免高溫烘。',
+ prog:'gentle',pn:'翻面',dryer:'low',drn:'低溫，最好自然吹乾',hang:'line',dn:'通風吹乾',f:{},
+ t:['Heattech/一般保暖內衣','機洗（柔洗）翻面','不必要',['yes','低溫'],'通風吹乾','含彈性纖維避免高溫烘']},
+{id:'wool',g:'deli',name:'羊毛衫 / 針織衫',short:'毛衣',pk:'羊毛衫',alias:'羊毛 毛衣 針織 冷衫 冷衣 sweater knit wool jumper',alt:'穿著藍色羊毛毛衣的人',
+ sym:[['wh','輕按手洗'],['bx','不可漂白'],['tx','不可烘'],['nfs','平放陰乾']],dry:'no',
+ wash:'<b>只能手洗！</b>採用輕按、擠壓的方式，千萬不要用力搓揉。',tumble:'不可烘乾，只能陰乾。',
+ air:'<b>只能平放陰乾</b>（放在毛巾或網架上），絕對不能掛起來！否則衣物重量會把領口和下擺拉長變形。',
+ more:'用羊毛專用的中性洗劑，水溫 30°C 以下。洗好捲進大毛巾裡壓一壓吸走水分，再平放，乾得快又不變形。',
+ prog:'hand',pn:'輕按，不要搓',dryer:null,hang:'flat',dn:'放在毛巾或網架上',f:{hand:1,nosoft:1,shade:1},
+ t:['羊毛毛衣/針織衫','<b>只能手洗</b>（輕按勿搓）','—',['no','只能陰乾'],'<b>平放</b>在毛巾或網架上陰乾，不能吊掛','掛起來會被重量拉長變形']},
+{id:'cashmere',g:'deli',name:'羊絨 (Cashmere) / 喀什米爾',short:'羊絨',pk:'羊絨',alias:'羊絨 喀什米爾 開司米 cashmere 圍巾 山羊絨',alt:'藍天下一隻毛茸茸的喀什米爾山羊',
+ sym:[['pP','建議乾洗'],['wh','小心手洗'],['tx','不可烘'],['nfs','平放陰乾']],dry:'no',
+ wash:'<b>建議送乾洗</b>，或極度謹慎地溫水手洗。',tumble:'<b>絕對不可烘乾</b>。',air:'只能平放陰乾。',
+ more:'起毛球用毛球梳輕輕梳走；收納時摺好平放，不要吊掛。',
+ prog:'care',pn:'建議送乾洗，或極謹慎手洗',dryer:null,hang:'flat',dn:'平放陰乾',f:{hand:1,nosoft:1,shade:1},
+ t:['羊絨/喀什米爾','<b>只能手洗</b>','—',['no','只能陰乾'],'平放陰乾','最好送乾洗或極謹慎手洗']},
+{id:'lace',g:'deli',name:'蕾絲 / 雪紡 / 薄紗',short:'蕾絲',pk:'蕾絲雪紡',alias:'蕾絲 雪紡 薄紗 chiffon lace tulle 紗 洋裝',alt:'陽光透過的蕾絲布條',
+ sym:[['wh','建議手洗'],['tx','不可烘'],['nls','陰涼處晾']],dry:'no',
+ wash:'建議手洗。若必須機洗，一定要放進<b>細網洗衣袋並用冷水</b>。',tumble:'不可烘乾。',
+ air:'陰涼通風處晾，避免日曬。',tip:'機洗的高速旋轉極易造成<b>勾紗或破損</b>，風險很高。',
+ prog:'hand',pn:'要機洗就用細網袋＋冷水',dryer:null,hang:'line',dn:'陰涼通風處',f:{hand:1,bag:1,shade:1},
+ t:['蕾絲/雪紡/薄紗','<b>只能手洗</b>','細網洗衣袋',['no','只能晾乾'],'陰涼通風處晾，避免日曬','機洗高速旋轉易勾紗破損']},
+{id:'silk',g:'deli',name:'絲質 / 真絲',short:'絲質',pk:'真絲',alias:'絲 真絲 絲質 silk 絲巾 睡衣 緞',alt:'有花紋的薄絲巾',
+ sym:[['wh','輕柔手洗'],['bx','不可漂白'],['tx','不可烘'],['nls','陰涼處晾']],dry:'no',
+ wash:'只能<b>輕柔手洗</b>。',tumble:'不可烘乾。',air:'陰乾，請務必在<b>陰涼處</b>晾乾。',
+ tip:'絲質極度怕太陽，<b>日曬會讓它失去光澤、變色</b>。',
+ more:'用中性或絲質專用洗劑，不要擰乾，用毛巾按壓吸水。',
+ prog:'hand',pn:'中性洗劑，不要擰',dryer:null,hang:'line',dn:'陰涼處，避開太陽',f:{hand:1,shade:1},
+ t:['絲質/真絲','<b>只能手洗</b>','—',['no','只能晾乾'],'陰乾，避免烈日曬','日曬易失光澤、變色']},
+{id:'hosiery',g:'deli',name:'絲襪 / 褲襪',short:'絲襪',pk:'絲襪褲襪',alias:'絲襪 褲襪 tights pantyhose stockings 襪褲 nylon',alt:'一雙尼龍絲襪和它的包裝',
+ sym:[['wh','只能手洗'],['tx','不可烘'],['nls','通風陰乾']],dry:'no',
+ wash:'<b>只能手洗</b>；要用袋的話選細網袋。',tumble:'不可烘乾。',air:'通風陰乾。',
+ tip:'機洗<b>抽紗破損</b>風險極高。',
+ more:'手洗前先拿下戒指，指甲也容易勾破絲襪。',
+ prog:'hand',pn:'先拿下戒指',dryer:null,hang:'line',dn:'通風陰乾',f:{hand:1,bag:1,shade:1},
+ t:['絲襪/褲襪','<b>只能手洗</b>','細網袋',['no','只能晾乾'],'通風陰乾','機洗抽紗破損風險極高']},
+{id:'down',g:'spec',name:'羽絨外套',short:'羽絨',pk:'羽絨外套',alias:'羽絨 羽絨外套 羽絨服 down puffer jacket 外套 褸 大衣 加拿大鵝',alt:'牆上掛滿五顏六色的羽絨外套',
+ sym:[['w30-1','單獨低轉速'],['t1','低溫＋烘衣球'],['nl','吊掛拍打']],dry:'yes',
+ wash:'<b>單獨機洗</b>，使用<b>低轉速</b>。',
+ tumble:'<b>低至中溫</b>烘乾，重點是要放入<b>「烘衣球」或「網球」</b>拍散羽絨，否則羽絨結塊會久烘不乾。',
+ air:'如果晾乾：通風處吊掛，中途拍打。',
+ more:'一定要完全乾透才收起來，半乾的羽絨會結塊、有霉味；用羽絨專用洗劑最好。',
+ prog:'solo',pn:'低轉速',dryer:'balls',drn:'低至中溫＋烘衣球',hang:'line',dn:'通風吊掛，中途拍打',f:{},
+ t:['羽絨外套','機洗（單獨，低轉速）','不建議',['yes','低至中溫＋烘衣球'],'如晾乾：通風處吊掛，中途拍打','加網球/烘衣球打散羽絨，否則久烘不乾']},
+{id:'sequin',g:'spec',name:'亮片 / 珠飾 / 燙印衣',short:'亮片',pk:'亮片燙印',alias:'亮片 珠飾 燙印 燙畫 sequin 釘珠 裝飾',alt:'金色亮片特寫',
+ sym:[['w30-2','翻面放袋'],['tx','不可烘'],['nls','陰乾不曬'],['ix','不可熨']],dry:'no',
+ wash:'<b>翻面</b>放入洗衣袋或手洗。',tumble:'<b>不可烘乾</b>。',air:'陰乾，避免日曬。',
+ tip:'高溫會讓膠水融化，導致亮片或燙印裝飾<b>脫落</b>。',
+ prog:'gentle',pn:'翻面放洗衣袋，或手洗',dryer:null,hang:'line',dn:'陰乾，避免日曬',f:{hand:1,bag:1,shade:1},
+ t:['有亮片/珠飾/燙印衣','手洗或放袋柔洗','建議放',['no','只能晾乾'],'陰乾，避免日曬','高溫會讓裝飾品脫落或熔損']},
+{id:'leather',g:'spec',name:'皮革 / 合成皮',short:'皮革',pk:'皮革',alias:'皮革 皮衣 合成皮 pu leather 皮褸 皮外套 人造皮',alt:'一件穿舊了的深色皮衣',
+ sym:[['wx','不可水洗'],['tx','不可烘'],['nls','陰乾不曬'],['ix','遠離熱源']],dry:'no',
+ wash:'<b>絕對不可機洗！</b>髒污請用濕布擦拭清潔。',tumble:'<b>絕對不可</b>烘乾。',air:'自然陰乾，不可日曬。',
+ tip:'遠離熱源與陽光，否則皮革會<b>乾裂、脫皮</b>。',
+ more:'用寬肩衣架掛著，不要套塑膠袋（皮革要透氣）；真皮可以定期擦皮革保養乳。',
+ prog:'care',pn:'濕布擦拭',dryer:null,hang:'wipe',dn:'自然陰乾，不可日曬',f:{shade:1},
+ t:['皮革/合成皮','擦拭清潔，不能機洗','—',['no','絕對不可'],'自然陰乾，不可日曬','熱和陽光會讓皮革龜裂硬化']}
+];
+const byId=Object.fromEntries(G.map(x=>[x.id,x]));
+const GNAME=Object.fromEntries(GROUPS.map(g=>[g.id,g.name]));
+const DRYTXT={yes:'可以烘',mid:'小心烘',no:'不能烘'};
+const PILL={yes:'可以',mid:'小心',no:'不行'};
+const img=(id,alt='',lazy=true)=>`<img src="photos/${id}.webp" alt="${alt}"${lazy?' loading="lazy" decoding="async"':''} width="800" height="600">`;
+
+/* clothesline */
+const LINE=['tee','jeans','socks','towels','wool','cashmere','down','leggings','silk'];
+const ROT=[-3,2.5,-1.5,3,-2.5,1.5,-3,2,-1];
+const PEG='<svg class="peg" viewBox="0 0 22 60" aria-hidden="true"><rect x="2" width="8.6" height="60" rx="3" style="fill:var(--wood)"/><rect x="11.4" width="8.6" height="60" rx="3" style="fill:var(--wood2)"/><rect x="3.4" y="2" width="2.2" height="56" rx="1.1" fill="#fff" opacity=".35"/><rect y="19" width="22" height="7" rx="3.5" fill="#9AA6B4"/><rect x="1" y="19.6" width="20" height="2" rx="1" fill="#E7ECF1"/></svg>';
+const track=$('#track'),rope=$('#rope'),scroller=$('#scroller');
+track.insertAdjacentHTML('beforeend',LINE.map((id,i)=>{const x=byId[id];return `<a class="hang" href="#g-${id}" style="--r:${ROT[i]}deg;--i:${i}"><span class="pc">${PEG}${img(id,x.alt,false)}<b>${x.short}</b></span></a>`}).join(''));
+let ropeW=0;
+function drawRope(){
+  const W=track.scrollWidth,H=track.offsetHeight;if(!W||W===ropeW)return;ropeW=W;
+  const s=Math.max(14,Math.min(44,W*.034)),y0=16;
+  rope.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const d=o=>`M0 ${y0+o} Q${W/2} ${y0+o+2*s} ${W} ${y0+o}`;
+  rope.innerHTML=`<path class="rs" d="${d(2.5)}"/><path class="rc" d="${d(0)}"/>`;
+  for(const h of $$('.hang',track)){const t=(h.offsetLeft+h.offsetWidth/2)/W;h.style.setProperty('--y',(y0+4*s*t*(1-t)+12).toFixed(1)+'px')}
+  navState();
+}
+const ropeRO=new ResizeObserver(()=>{ropeW=0;drawRope()});
+ropeRO.observe(track);
+const prev=$('#lprev'),next=$('#lnext');
+function navState(){const over=scroller.scrollWidth>scroller.clientWidth+4;prev.hidden=next.hidden=!over;prev.disabled=scroller.scrollLeft<4;next.disabled=scroller.scrollLeft+scroller.clientWidth>scroller.scrollWidth-4}
+const slide=dir=>scroller.scrollBy({left:dir*scroller.clientWidth*.7,behavior:reduce?'auto':'smooth'});
+scroller.addEventListener('scroll',navState,{passive:true});
+prev.addEventListener('click',()=>slide(-1));
+next.addEventListener('click',()=>slide(1));
+scroller.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();slide(1)}if(e.key==='ArrowLeft'){e.preventDefault();slide(-1)}});
+
+/* guide cards */
+function card(x){
+  return `<article class="g" id="g-${x.id}" data-id="${x.id}" style="--g:var(--${x.g})">
+<div class="ph">${img(x.id,x.alt)}</div>
+<div class="lab">
+<div class="lt"><h4>${x.name}</h4><span class="dry ${x.dry}">${DRYTXT[x.dry]}</span></div>
+<ul class="sy" aria-label="洗標">${x.sym.map(([c,t])=>`<li>${sym(c)}<span>${t}</span></li>`).join('')}</ul>
+<dl class="how"><div><dt>洗</dt><dd>${x.wash}</dd></div><div><dt>烘</dt><dd>${x.tumble}</dd></div><div><dt>晾</dt><dd>${x.air}</dd></div></dl>
+${x.tip?`<p class="tip">${x.tip}</p>`:''}${x.more?`<p class="more"><span class="addn">補充</span>${x.more}</p>`:''}
+</div></article>`;
+}
+$('#groups').innerHTML=GROUPS.map(gr=>{const items=G.filter(x=>x.g===gr.id);return `<section class="grp" id="grp-${gr.id}" style="--g:var(--${gr.id})" aria-labelledby="gh-${gr.id}">
+<div class="gh"><span class="gico">${sym(gr.icon)}</span><h3 id="gh-${gr.id}">${gr.name}</h3><p>${gr.sub}</p><p class="gn"><span data-n>${items.length}</span> 種衣物</p></div>
+<div class="cards">${items.map(card).join('')}</div></section>`}).join('');
+
+const FILTERS={all:()=>true,tumble:x=>x.dry!=='no',notumble:x=>x.dry==='no',hand:x=>!!x.f.hand,bag:x=>!!x.f.bag,nosoft:x=>!!x.f.nosoft,shade:x=>!!x.f.shade};
+const FNAME={all:'全部',tumble:'可以烘',notumble:'不能烘',hand:'要手洗',bag:'用洗衣袋',nosoft:'別加柔軟精',shade:'怕太陽'};
+$('#chips').innerHTML=Object.keys(FILTERS).map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${k==='all'}">${FNAME[k]} <small>${G.filter(FILTERS[k]).length}</small></button>`).join('');
+let filt='all';
+function applyFilter(f){
+  filt=f;const fn=FILTERS[f];let n=0;
+  for(const el of $$('.g')){const ok=fn(byId[el.dataset.id]);el.hidden=!ok;if(ok)n++}
+  for(const gr of $$('.grp')){const c=$$('.g:not([hidden])',gr).length;gr.hidden=!c;$('[data-n]',gr).textContent=c}
+  for(const b of $$('.chip'))b.setAttribute('aria-pressed',String(b.dataset.f===f));
+  $('#count').textContent=f==='all'?`共 ${G.length} 種衣物`:`${FNAME[f]}：${n} 種衣物`;
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)applyFilter(b.dataset.f)});
+applyFilter('all');
+
+/* quick table, in the order of the original notes */
+const TORDER=['tee','tee-print','jeans','undies','socks','sport','heattech','leggings','down','wool','cashmere','lace','silk','hosiery','towels','sequin','leather'];
+$('#tbody').innerHTML=TORDER.map(id=>{const t=byId[id].t;return `<tr><td class="nm"><a href="#g-${id}">${img(id,'')}<span>${t[0]}</span></a></td><td data-l="洗法"><span>${t[1]}</span></td><td data-l="洗衣袋"><span>${t[2]}</span></td><td data-l="可烘乾？"><span><span class="dry ${t[3][0]}">${PILL[t[3][0]]}</span>${t[3][1]}</span></td><td data-l="晾乾方式"><span>${t[4]}</span></td><td data-l="小提示"><span>${t[5]}</span></td></tr>`}).join('');
+
+/* symbol dictionary */
+const CATS=[
+  {h:'洗滌',p:'盆子代表可以水洗，數字是最高水溫，下面的線越多越溫柔。',items:[['w30','最高 30°C','北美選 Cold'],['w40','最高 40°C','北美選 Warm'],['w60','最高 60°C','北美選 Hot'],['w30-1','30°C 溫和洗','Perm Press'],['w30-2','30°C 非常溫和','Delicates'],['wd1','1 點：冷水','北美洗標常見'],['wh','只能手洗','最高 40°C'],['wx','不可水洗','送乾洗或擦拭']]},
+  {h:'漂白',p:'三角形代表漂白劑。',items:[['bA','可以漂白','任何漂白劑都可以'],['bO','只用含氧漂白劑','不能用含氯漂白水'],['bx','不可漂白','']]},
+  {h:'烘乾機',p:'方形裡面有圓圈，就是烘乾機；點越多越熱。',items:[['t1','低溫烘','Low'],['t2','中溫烘','Medium'],['t3','高溫烘','High，美式洗標'],['t0','不加熱烘','Air Fluff'],['tx','不可烘乾','']]},
+  {h:'自然晾乾',p:'只有方形是自然晾乾：直線吊掛，橫線平放，角落斜線是陰涼處。',items:[['nl','吊掛晾乾',''],['nd','滴乾','不脫水直接掛'],['nf','平放晾乾','毛衣常見'],['nls','陰涼處吊掛',''],['nfs','陰涼處平放',''],['nus','吊掛晾乾','美式畫法']]},
+  {h:'熨燙',p:'熨斗裡的點越多，溫度越高。',items:[['i1','低溫 110°C','尼龍、壓克力'],['i2','中溫 150°C','羊毛、絲、聚酯'],['i3','高溫 200°C','棉、麻'],['ix','不可熨燙','']]},
+  {h:'專業清洗',p:'圓形代表交給洗衣店，字母是洗法。',items:[['pP','可以乾洗','一般乾洗溶劑'],['pF','可以乾洗','只限石油系溶劑'],['pW','專業濕洗',''],['px','不可乾洗','']]}
+];
+$('#cats').innerHTML=CATS.map(c=>`<div class="cat"><div><h3>${c.h}</h3><p>${c.p}</p></div><ul class="tiles">${c.items.map(([s,b,n])=>`<li class="tile">${sym(s)}<b>${b}</b>${n?`<span>${n}</span>`:''}</li>`).join('')}</ul></div>`).join('');
+for(const el of $$('[data-sym]'))el.innerHTML=el.dataset.sym.split(' ').map(sym).join('');
+
+/* search */
+const q=$('#q'),sugg=$('#sugg');
+const norm=s=>s.toLowerCase().replace(/[\s\/／()（）-]+/g,'');
+let hits=[],act=-1;
+function closeSugg(){sugg.hidden=true;q.setAttribute('aria-expanded','false');q.removeAttribute('aria-activedescendant')}
+function mark(){$$('li[data-id]',sugg).forEach((li,i)=>li.setAttribute('aria-selected',String(i===act)));if(act>=0)q.setAttribute('aria-activedescendant','sg-'+hits[act].id)}
+function showSugg(){
+  const v=norm(q.value);
+  if(!v){closeSugg();return}
+  hits=G.filter(x=>norm(x.name+x.alias+x.short).includes(v)).slice(0,6);act=hits.length?0:-1;
+  sugg.innerHTML=hits.length?hits.map(x=>`<li role="option" id="sg-${x.id}" data-id="${x.id}" aria-selected="false">${img(x.id,'',false)}<span><b>${x.name}</b><small>${GNAME[x.g]}，${DRYTXT[x.dry]}</small></span></li>`).join(''):`<li class="none" role="option" aria-disabled="true">找不到「${esc(q.value)}」。試試：外套、襪、絲、運動</li>`;
+  sugg.hidden=false;q.setAttribute('aria-expanded','true');mark();
+}
+function go(id){
+  closeSugg();q.blur();
+  if(!FILTERS[filt](byId[id]))applyFilter('all');
+  const el=document.getElementById('g-'+id);
+  if(location.hash==='#g-'+id)el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});else location.hash='g-'+id;
+}
+q.addEventListener('input',showSugg);
+q.addEventListener('focus',()=>{if(q.value)showSugg()});
+q.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'&&hits.length){e.preventDefault();act=(act+1)%hits.length;mark()}
+  else if(e.key==='ArrowUp'&&hits.length){e.preventDefault();act=(act-1+hits.length)%hits.length;mark()}
+  else if(e.key==='Enter'){e.preventDefault();if(act>=0)go(hits[act].id)}
+  else if(e.key==='Escape')closeSugg();
+});
+q.addEventListener('blur',()=>setTimeout(closeSugg,150));
+sugg.addEventListener('mousedown',e=>e.preventDefault());
+sugg.addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(li)go(li.dataset.id)});
+$('#sbtn').addEventListener('click',()=>{window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});q.focus({preventScroll:true})});
+
+/* planner */
+const PROG={
+  hot:{t:'60°C 一般模式',na:'北美洗衣機：Hot ＋ Normal',s:'w60',n:'最耐高溫的一缸，順便殺菌。'},
+  normal:{t:'30°C 一般模式',na:'北美洗衣機：Cold ＋ Normal',s:'w30',n:''},
+  gentle:{t:'冷水或 30°C 柔洗',na:'北美洗衣機：Cold ＋ Delicates',s:'w30-2',n:'全部翻面再洗。'},
+  solo:{t:'羽絨單獨一缸',na:'北美洗衣機：Cold ＋ Delicates 或 Bulky，低轉速',s:'w30-1',n:'不要和其他衣服一起洗。'},
+  hand:{t:'手洗盆',na:'冷水或 30°C 以下溫水，中性洗劑',s:'wh',n:'輕按、擠壓，不要用力搓。'},
+  care:{t:'不下水',na:'送乾洗，或用濕布擦拭',s:'wx',n:''}
+};
+const DRY={
+  high:{t:'烘乾機：中高溫',na:'High 或 Normal',s:'t2'},
+  low:{t:'烘乾機：低溫',na:'Low 或 Delicates',s:'t1'},
+  balls:{t:'烘乾機：放烘衣球',na:'Low，放 2–3 顆烘衣球或網球',s:'t1'},
+  line:{t:'吊掛晾乾',na:'',s:'nl'},
+  flat:{t:'平放陰乾',na:'',s:'nfs'},
+  wipe:{t:'擦好自然陰乾',na:'',s:'nls'}
+};
+const DEMO=['tee','jeans','socks','undies','towels','sport','wool'];
+let pick=new Set(store.get('wg.pick',DEMO).filter(id=>byId[id]));
+const dryerBox=$('#useDryer');
+dryerBox.checked=store.get('wg.dryer',true);
+$('#pick').innerHTML=G.map(x=>`<button type="button" class="pk" data-id="${x.id}" aria-pressed="false">${img(x.id,'')}<span>${x.pk}</span></button>`).join('');
+const chip=(x,note)=>`<li>${img(x.id,'')}<span>${x.pk}${note?` <small>${note}</small>`:''}</span></li>`;
+function renderPlan(){
+  for(const b of $$('.pk'))b.setAttribute('aria-pressed',String(pick.has(b.dataset.id)));
+  store.set('wg.pick',[...pick]);store.set('wg.dryer',dryerBox.checked);
+  const sel=G.filter(x=>pick.has(x.id)),out=$('#plOut');
+  if(!sel.length){
+    out.innerHTML='<div class="empty"><h3>還沒選衣服</h3><p>點選今天要洗的衣服，或按「常見的一天」看看例子。</p></div>';
+    $('#plBarT').textContent='還沒選衣服';return;
+  }
+  const loads=Object.keys(PROG).map(k=>({k,items:sel.filter(x=>x.prog===k)})).filter(l=>l.items.length);
+  const machine=loads.filter(l=>l.k!=='hand'&&l.k!=='care').length;
+  const dg={high:[],low:[],balls:[],line:[],flat:[],wipe:[]};
+  for(const x of sel){if(x.dryer&&dryerBox.checked)dg[x.dryer].push([x,x.drn]);else dg[x.hang].push([x,x.dn])}
+  const extra=[];const hand=loads.find(l=>l.k==='hand'),care=loads.find(l=>l.k==='care');
+  if(hand)extra.push(`手洗 ${hand.items.length} 件`);if(care)extra.push(`不下水 ${care.items.length} 件`);
+  const head=machine?`洗衣機分 ${machine} 缸`:'今天不用洗衣機';
+  let num=0;
+  const warn=['每一缸都記得深淺分開，避免染色。','洗完立刻拿出來晾或烘，不要悶在洗衣機裡。'];
+  const ns=sel.filter(x=>x.f.nosoft);
+  if(ns.length)warn.push(`這幾件不要加柔軟精：${ns.map(x=>x.pk).join('、')}。`);
+  if(pick.has('undies'))warn.push('如果有人身體有感染症狀，內衣物要分開洗。');
+  if(pick.has('down'))warn.push('羽絨要完全乾透才收起來，半乾會結塊、有霉味。');
+  if(dg.high.length&&(dg.low.length||dg.balls.length))warn.push('毛巾床單和其他衣服分開烘，溫度才不用遷就。');
+  out.innerHTML=`<div class="rh"><h3>${head}</h3><p>已選 ${sel.length} 件${extra.length?'，另外'+extra.join('、'):''}</p></div>
+<ol class="loads">${loads.map(l=>{const p=PROG[l.k];const label=(l.k==='hand'||l.k==='care')?'另外':`第 ${++num} 缸`;return `<li class="load"><div class="ic">${sym(p.s)}<span>${label}</span></div><div><h4>${p.t}</h4><p class="na">${p.na}</p><ul class="its">${l.items.map(x=>chip(x,x.pn)).join('')}</ul>${p.n?`<p class="ln">${p.n}</p>`:''}</div></li>`}).join('')}</ol>
+<h3 style="font-size:22px">洗完之後</h3>
+<div class="after">${Object.keys(DRY).filter(k=>dg[k].length).map(k=>`<section class="af"><header>${sym(DRY[k].s)}<div><h4>${DRY[k].t}</h4>${DRY[k].na?`<small>${DRY[k].na}</small>`:''}</div></header><ul>${dg[k].map(([x,n])=>`<li>${x.pk} <small>${n}</small></li>`).join('')}</ul></section>`).join('')}</div>
+<ul class="warn">${warn.map(w=>`<li>${w}</li>`).join('')}</ul>`;
+  $('#plBarT').textContent=`已選 ${sel.length} 件，${head}`;
+}
+$('#pick').addEventListener('click',e=>{const b=e.target.closest('.pk');if(!b)return;const id=b.dataset.id;pick.has(id)?pick.delete(id):pick.add(id);renderPlan()});
+$('#pDemo').addEventListener('click',()=>{pick=new Set(DEMO);renderPlan()});
+$('#pClear').addEventListener('click',()=>{pick.clear();renderPlan()});
+dryerBox.addEventListener('change',renderPlan);
+renderPlan();
+
+/* photo credits */
+const CREDITS=[
+{"id":"tee","title":"Washing line (6053910120).jpg","page":"https://commons.wikimedia.org/wiki/File:Washing_line_(6053910120).jpg","artist":"Caitriana Nicholson from 北京 ~ Beijing, 中国 ~ China","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0"},
+{"id":"tee-print","title":"T shirt with print imitating traditional Belarusian embroidery.jpg","page":"https://commons.wikimedia.org/wiki/File:T_shirt_with_print_imitating_traditional_Belarusian_embroidery.jpg","artist":"Victoria","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0"},
+{"id":"jeans","title":"Jeans at a store..jpg","page":"https://commons.wikimedia.org/wiki/File:Jeans_at_a_store..jpg","artist":"KALX999","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0"},
+{"id":"undies","title":"Striped boxer shorts.jpg","page":"https://commons.wikimedia.org/wiki/File:Striped_boxer_shorts.jpg","artist":"williamnyk","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"},
+{"id":"socks","title":"Woolen socks on the floor.JPG","page":"https://commons.wikimedia.org/wiki/File:Woolen_socks_on_the_floor.JPG","artist":"SeppVei","license":"Public domain","licenseUrl":""},
+{"id":"towels","title":"HSY- Folded Towels.jpg","page":"https://commons.wikimedia.org/wiki/File:HSY-_Folded_Towels.jpg","artist":"HanSangYoon","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0"},
+{"id":"sport","title":"Adidas running outfit, red T-shirt and black skort.jpg","page":"https://commons.wikimedia.org/wiki/File:Adidas_running_outfit,_red_T-shirt_and_black_skort.jpg","artist":"Dana Beveridge","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"},
+{"id":"leggings","title":"Leggings (Berlin) 2019-001.jpg","page":"https://commons.wikimedia.org/wiki/File:Leggings_(Berlin)_2019-001.jpg","artist":"Simon Mannweiler","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0"},
+{"id":"heattech","title":"Bielizna aktywna.jpg","page":"https://commons.wikimedia.org/wiki/File:Bielizna_aktywna.jpg","artist":"Kornatka at Polish Wikipedia","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0"},
+{"id":"wool","title":"Knitted Sweater.jpg","page":"https://commons.wikimedia.org/wiki/File:Knitted_Sweater.jpg","artist":"Kyle Cassidy","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0"},
+{"id":"cashmere","title":"Australian Cashmere Goat 2.jpg","page":"https://commons.wikimedia.org/wiki/File:Australian_Cashmere_Goat_2.jpg","artist":"Paul Esson from Bacchus Marsh, Australia","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0"},
+{"id":"lace","title":"Strips of lace backlit by sun, 2022-09-23, 02.jpg","page":"https://commons.wikimedia.org/wiki/File:Strips_of_lace_backlit_by_sun,_2022-09-23,_02.jpg","artist":"Cbaile19","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+{"id":"silk","title":"Silk scarf.JPG","page":"https://commons.wikimedia.org/wiki/File:Silk_scarf.JPG","artist":"Boranzohn","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+{"id":"hosiery","title":"Nylon stockings.jpg","page":"https://commons.wikimedia.org/wiki/File:Nylon_stockings.jpg","artist":"Tranquil Garden","license":"CC BY-SA 3.0","licenseUrl":"http://creativecommons.org/licenses/by-sa/3.0/"},
+{"id":"down","title":"Down jackets (09-09-2022).jpg","page":"https://commons.wikimedia.org/wiki/File:Down_jackets_(09-09-2022).jpg","artist":"PaulGorduiz106","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0"},
+{"id":"sequin","title":"Sequins-6184421018.jpg","page":"https://commons.wikimedia.org/wiki/File:Sequins-6184421018.jpg","artist":"Julia Koefender","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"},
+{"id":"leather","title":"Leather jacket golden era.jpg","page":"https://commons.wikimedia.org/wiki/File:Leather_jacket_golden_era.jpg","artist":"kreativgarasch","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+{"id":"x-basket","title":"Cat in Laundry Basket.jpg","page":"https://commons.wikimedia.org/wiki/File:Cat_in_Laundry_Basket.jpg","artist":"TWFHCOM","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0"},
+{"id":"x-detergent","title":"Laundry detergent pods.jpg","page":"https://commons.wikimedia.org/wiki/File:Laundry_detergent_pods.jpg","artist":"ajcespedes","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+{"id":"x-pegs","title":"Two clothespins.jpg","page":"https://commons.wikimedia.org/wiki/File:Two_clothespins.jpg","artist":"Luiz Carlos","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"},
+{"id":"x-balls","title":"Dryer balls.jpg","page":"https://commons.wikimedia.org/wiki/File:Dryer_balls.jpg","artist":"Conrad 7","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
+{"id":"x-label","title":"Pflegesymbole Etikett.jpg","page":"https://commons.wikimedia.org/wiki/File:Pflegesymbole_Etikett.jpg","artist":"GinetexGermany","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0"},
+{"id":"x-machine","title":"Washing Machine Details - Flickr - dejankrsmanovic.jpg","page":"https://commons.wikimedia.org/wiki/File:Washing_Machine_Details_-_Flickr_-_dejankrsmanovic.jpg","artist":"Dejan Krsmanovic","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"}
+];
+const CLABEL={'x-basket':'洗之前','x-detergent':'洗的時候','x-pegs':'晾的時候','x-balls':'烘乾機','x-label':'洗標','x-machine':'洗衣機保養'};
+$('#credits').innerHTML=CREDITS.map(c=>`<li>${esc(byId[c.id]?byId[c.id].name:CLABEL[c.id]||c.id)}：<a href="${esc(c.page)}">${esc(c.title)}</a>，${esc(c.artist||'作者不詳')}，${c.licenseUrl?`<a href="${esc(c.licenseUrl)}">${esc(c.license)}</a>`:esc(c.license)}，已裁切</li>`).join('');
+
+/* header state and section tracking */
+const topIO=new IntersectionObserver(([e])=>$('#top').classList.toggle('scrolled',!e.isIntersecting));
+topIO.observe($('#hero h1'));
+const links=$$('.nav a,.tabs a');
+const spy=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const id=e.target.id;for(const a of links)a.setAttribute('aria-current',String(a.getAttribute('href')==='#'+id))}},{rootMargin:'-45% 0px -50% 0px'});
+for(const id of ['hero','guide','chart','sort','symbols','tips'])spy.observe(document.getElementById(id));
+
+if(location.hash){const el=document.getElementById(location.hash.slice(1));if(el)requestAnimationFrame(()=>el.scrollIntoView())}
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
