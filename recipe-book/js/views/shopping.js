@@ -2,7 +2,7 @@
 import { html, cls } from '../dom.js';
 import { icon } from '../icons.js';
 import { ui, rerender, href } from '../ctx.js';
-import { state, today, addShoppingText, updateShopping, removeShopping, restoreShopping, addPlanToShopping } from '../store.js';
+import { state, today, addShoppingText, updateShopping, removeShopping, restoreShopping, addPlanToShopping, unshoppedPlan } from '../store.js';
 import { groupByAisle, formatParts, listToText } from '../lib/shopping.js';
 import { guideForName } from '../lib/guides.js';
 import { weekDates, startOfWeek } from '../lib/dates.js';
@@ -42,8 +42,7 @@ export default {
     const toBuy = list.filter((x) => !x.checked);
     const bought = list.filter((x) => x.checked);
     const groups = groupByAisle(list);
-    const dates = new Set(upcomingDates());
-    const planned = state.plan.filter((e) => dates.has(e.date) && e.recipeId && !e.done).length;
+    const planned = unshoppedPlan(upcomingDates()).length;
     const sub = !list.length ? '想買乜，打落嚟就得' : toBuy.length ? `仲有 ${toBuy.length} 樣未買` : '全部買齊喇！';
     return html`<div class="shopping narrow">
       ${pageHead('買餸清單', {
@@ -62,14 +61,16 @@ export default {
       ${planned
         ? html`<button type="button" class="link-card plan-to-shop" data-act="shop-from-plan">
             ${icon('calendar')}
-            <span><strong>由餐單加入材料</strong><span class="muted">今個星期仲有 ${planned} 餐未煮，一撳就加晒材料</span></span>
+            <span><strong>由餐單加入材料</strong><span class="muted">今個星期有 ${planned} 餐嘅材料未加，一撳就加晒</span></span>
           </button>`
         : ''}
 
-      ${groups.map((g) => html`<section class="aisle" data-key=${`a-${g.id}`} aria-labelledby=${`ah-${g.id}`}>
-        <h2 class="aisle-title" id=${`ah-${g.id}`}>${g.label}<span class="aisle-count">${g.items.length}</span></h2>
-        <ul class="shop-list">${g.items.map(item)}</ul>
-      </section>`)}
+      ${groups.length
+        ? html`<div class="aisles">${groups.map((g) => html`<section class="aisle" data-key=${`a-${g.id}`} aria-labelledby=${`ah-${g.id}`}>
+            <h2 class="aisle-title" id=${`ah-${g.id}`}>${g.label}<span class="aisle-count">${g.items.length}</span></h2>
+            <ul class="shop-list">${g.items.map(item)}</ul>
+          </section>`)}</div>`
+        : ''}
 
       ${bought.length
         ? html`<section class="aisle bought" aria-labelledby="ah-bought">
@@ -144,7 +145,7 @@ export default {
     },
     async 'shop-from-plan'() {
       const res = await addPlanToShopping(upcomingDates());
-      if (!res.recipes) toast('今個星期冇未煮嘅食譜。');
+      if (!res.recipes) toast(res.already ? '今個星期嘅材料已經加咗。' : '今個星期冇未煮嘅食譜。');
       else toast(`已加入 ${res.recipes} 個食譜嘅材料（${res.added.length} 樣）${res.skipped.length ? '，常備材料冇加' : ''}`);
     },
   },

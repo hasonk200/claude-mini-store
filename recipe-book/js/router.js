@@ -65,6 +65,8 @@ export function tabOf(route) {
       return 'shopping';
     case 'settings':
       return 'settings';
+    case 'notFound':
+      return null;
     default:
       return 'today';
   }

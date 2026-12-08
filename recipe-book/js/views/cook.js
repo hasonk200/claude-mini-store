@@ -8,6 +8,7 @@ import { clip } from '../lib/text.js';
 import { servingsOf, scaledIngredients, stepContent } from './recipe.js';
 import { photo, emptyState } from './parts.js';
 import { announce, buzz, toast } from '../ui.js';
+import { startTimer } from '../timers.js';
 
 /** 0 = 準備材料，1…n = 步驟，n+1 = 煮好。 */
 const stepOf = (route, r) => {
@@ -230,6 +231,11 @@ export default {
     </div>`;
   },
   actions: {
+    // 步驟入面嘅「⏱ 10 分鐘」：撳一下開始計時（同食譜頁一樣）。
+    timer({ seconds, label, id }) {
+      const r = getRecipe(id);
+      startTimer({ seconds: Number(seconds), label, recipeId: id, recipeTitle: r?.title || '' });
+    },
     'cook-step'({ id, to }) {
       const r = getRecipe(id);
       if (r) goStep(r, Number(to));

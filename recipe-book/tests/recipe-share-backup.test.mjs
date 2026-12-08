@@ -84,6 +84,11 @@ test('備份：檢查來源與版本、丟走壞資料', () => {
   assert.equal(sanitizePlanEntry({ date: '2026-12-08', title: '出街食', meal: 'xxx' }).meal, 'dinner');
 });
 
+test('餐單項目記住材料加咗入買餸清單未', () => {
+  assert.equal(sanitizePlanEntry({ date: '2026-12-08', recipeId: 'seed-gyudon', shopped: 1 }).shopped, true);
+  assert.equal(sanitizePlanEntry({ date: '2026-12-08', recipeId: 'seed-gyudon' }).shopped, false);
+});
+
 test('合併食譜：較新的版本贏', () => {
   const res = mergeRecipes([{ id: 'a', updatedAt: 5 }, { id: 'b', updatedAt: 5 }], [{ id: 'a', updatedAt: 9 }, { id: 'b', updatedAt: 1 }, { id: 'c', updatedAt: 1 }]);
   assert.equal(res.added, 1);

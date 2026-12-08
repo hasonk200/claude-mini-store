@@ -210,11 +210,24 @@ export default {
       const t = today();
       const dates = weekDates(week).filter((d) => d >= t);
       const res = await addPlanToShopping(dates);
+      if (!res.recipes && res.already) {
+        toast('呢個星期嘅材料已經加咗入買餸清單。', {
+          action: {
+            label: '再加一次',
+            run: async () => {
+              const again = await addPlanToShopping(dates, { again: true });
+              toast(`再加咗 ${again.recipes} 個食譜嘅材料`, { action: { label: '睇清單', run: () => go('/shopping') } });
+            },
+          },
+        });
+        return;
+      }
       if (!res.recipes) {
         toast('呢個星期冇未煮嘅食譜。');
         return;
       }
-      toast(`已加入 ${res.recipes} 個食譜嘅材料（${res.added.length} 樣）`, { action: { label: '睇清單', run: () => go('/shopping') } });
+      const note = res.already ? `；${res.already} 餐之前已經加過` : '';
+      toast(`已加入 ${res.recipes} 個食譜嘅材料（${res.added.length} 樣）${note}`, { action: { label: '睇清單', run: () => go('/shopping') } });
     },
     async 'plan-clear'({ week }) {
       const ok = await confirmDialog({ title: '清空呢個星期？', body: `${weekRangeLabel(week)} 排咗嘅餐會全部移除（幾秒內可以復原）。`, confirmLabel: '清空', danger: true });

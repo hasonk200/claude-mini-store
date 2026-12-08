@@ -42,6 +42,7 @@ export function sanitizePlanEntry(e) {
     title,
     servings: Math.round(num(e.servings, 1, 50, 2)),
     done: Boolean(e.done),
+    shopped: Boolean(e.shopped),
   };
 }
 

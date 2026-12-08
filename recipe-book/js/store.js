@@ -458,17 +458,31 @@ export async function addRecipeToShopping(recipe, servings) {
   return { added, skipped };
 }
 
-/** 把一段日子的餐單材料加入清單（未煮的）。 */
-export async function addPlanToShopping(dates) {
+/** 餐單入面，呢幾日仲未煮、材料又未加入清單嘅餐。 */
+export const unshoppedPlan = (dates) => state.plan.filter((e) => dates.includes(e.date) && !e.done && e.recipeId && !e.shopped && getRecipe(e.recipeId));
+
+/**
+ * 把一段日子的餐單材料加入清單（未煮的）。
+ * 已經加過嘅餐會跳過，免得撳兩次份量變雙倍；again: true 就照加。
+ * 回傳 { recipes, already, added, skipped }：already 係因為加過而跳過嘅餐數。
+ */
+export async function addPlanToShopping(dates, { again = false } = {}) {
   let list = state.shopping;
   const added = new Set();
   const skipped = new Set();
+  const done = new Set();
   let recipes = 0;
+  let already = 0;
   for (const e of state.plan) {
     if (!dates.includes(e.date) || e.done || !e.recipeId) continue;
     const r = getRecipe(e.recipeId);
     if (!r) continue;
+    if (e.shopped && !again) {
+      already++;
+      continue;
+    }
     recipes++;
+    done.add(e.id);
     const res = addToList(list, scaledItems(r, e.servings), {
       source: { id: r.id, title: r.title },
       pantry: state.settings.pantry,
@@ -478,9 +492,12 @@ export async function addPlanToShopping(dates) {
     res.added.forEach((x) => added.add(x));
     res.skipped.forEach((x) => skipped.add(x));
   }
+  if (!recipes) return { recipes, already, added: [], skipped: [] };
   state.shopping = list;
+  state.plan = state.plan.map((e) => (done.has(e.id) ? { ...e, shopped: true } : e));
   await saveShopping();
-  return { recipes, added: [...added], skipped: [...skipped] };
+  await savePlan();
+  return { recipes, already, added: [...added], skipped: [...skipped] };
 }
 
 /** 自己打字加一樣（例如「雞蛋 1 盒」）。 */
