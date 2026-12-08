@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>聯絡人儀表板</title>
+<meta name="claude:search" content="一個廣東話嘅個人聯絡人儀表板（personal CRM／通訊錄）：用「聯絡圈」圖睇邊個好耐冇聯絡，設定每星期或者每個月提你搵佢哋，記低每次通電話、傾訊息同見面，仲會提你生日。可以匯入同匯出手機通訊錄（vCard、CSV）。深藍色書皮側欄、白紙版面，有桌面版同手機版，打開時係標明咗嘅示範資料。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="聯絡人儀表板：睇邊個好耐冇聯絡、設定保持聯絡提醒、記低每次聯絡、記住生日。資料只存喺你部機。">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="聯絡人">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+Hei+HK:wght@400..700&family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script>
+// 喺畫第一格之前定好主題同版面，避免閃一下
+(function () {
+  var d = document.documentElement, p = 'auto';
+  try {
+    var t = localStorage.getItem('contacts-dashboard:theme');
+    if (t === 'light' || t === 'dark') { d.setAttribute('data-theme', t); d.setAttribute('data-theme-own', '1'); }
+    p = localStorage.getItem('contacts-dashboard:layout') || 'auto';
+  } catch (e) {}
+  var w = d.clientWidth || window.innerWidth, narrow = w < 760;
+  d.setAttribute('data-layout', p === 'phone' || narrow ? 'phone' : p === 'desktop' ? 'desktop' : w >= 1100 ? 'desktop' : 'tablet');
+  if (p === 'phone' && !narrow) d.setAttribute('data-framed', '');
+  var th = d.getAttribute('data-theme');
+  var dark = th ? th === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var m = document.querySelector('meta[name=theme-color]');
+  if (m) m.setAttribute('content', dark ? '#0E1322' : '#FFFFFF');
+})();
+</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="cover" aria-label="主選單">
+    <a class="brand" href="#home" aria-label="聯絡人儀表板，返去總覽">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="24" y="7" width="9" height="8" rx="2.4" fill="#FFFFFF" opacity=".92"/>
+        <rect x="24" y="16.5" width="9" height="8" rx="2.4" fill="#A9BCFF"/>
+        <rect x="24" y="26" width="9" height="8" rx="2.4" fill="#FF8A7C"/>
+        <rect x="6" y="4" width="22" height="32" rx="4" fill="#FFFFFF"/>
+        <circle cx="17" cy="16" r="4.4" fill="#2142B8"/>
+        <path d="M9.6 28.6c1-4.4 4-7 7.4-7s6.4 2.6 7.4 7" fill="#2142B8"/>
+      </svg>
+      <span class="brand-t">聯絡人<small>儀表板</small></span>
+    </a>
+    <nav class="nav" aria-label="頁面">
+      <a href="#home" data-nav="home" title="總覽（1）"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-overview"/></svg><span>總覽</span></a>
+      <a href="#people" data-nav="people" title="聯絡人（2）"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-people"/></svg><span>聯絡人</span><span class="nav-n" data-count="people"></span></a>
+      <a href="#follow" data-nav="follow" title="跟進（3）"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell"/></svg><span>跟進</span><span class="nav-badge" data-count="follow" hidden></span></a>
+      <a href="#manage" data-nav="manage" title="設定（4）"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-sliders"/></svg><span>設定</span></a>
+    </nav>
+    <div class="cover-acts">
+      <button type="button" class="btn btn-on-cover" data-act="new" title="新增聯絡人（N）"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-plus"/></svg><span>新增聯絡人</span></button>
+      <button type="button" class="btn btn-cover-ghost" data-act="log" title="記一筆（L）"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-check"/></svg><span>記一筆</span></button>
+    </div>
+    <div class="cover-foot">
+      <p id="store-state">資料只存喺呢部機</p>
+      <button type="button" class="link-cover" data-act="shortcuts"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-keyboard"/></svg>快捷鍵</button>
+    </div>
+  </aside>
+  <main id="main" class="main" tabindex="-1"><p class="boot">載入緊…</p></main>
+  <nav class="tabbar" aria-label="主選單">
+    <a href="#home" data-nav="home"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-overview"/></svg><span>總覽</span></a>
+    <a href="#people" data-nav="people"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-people"/></svg><span>聯絡人</span></a>
+    <button type="button" class="tab-add" data-act="add-menu" aria-label="新增聯絡人或者記一筆"><svg class="ic" width="26" height="26" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <a href="#follow" data-nav="follow"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell"/></svg><span>跟進</span><span class="tab-badge" data-count="follow" hidden></span></a>
+    <a href="#manage" data-nav="manage"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-sliders"/></svg><span>設定</span></a>
+  </nav>
+</div>
+<div id="layer"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<noscript><p class="boot">聯絡人儀表板要開啟 JavaScript 先用得。</p></noscript>
+</body>
+</html>
