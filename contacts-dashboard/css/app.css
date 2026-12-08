@@ -356,6 +356,8 @@ svg.orbit { display: block; width: 100%; height: clamp(380px, 37vw, 560px); over
 .prow-main:hover b { color: var(--blue); }
 .prow-text { display: flex; flex-direction: column; min-width: 0; }
 .prow-text b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.prow .st-inline { display: none; flex: none; font-size: 12.5px; }
 .prow-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
 .prow-acts { display: flex; gap: 2px; }
 .st { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; white-space: nowrap; }
@@ -779,6 +781,10 @@ html.dropping::after {
 [data-layout="phone"] .wk-x .odd { visibility: hidden; }
 [data-layout="phone"] .meters li { grid-template-columns: minmax(78px, 7em) minmax(0, 1fr) 2.2em 5.2em; gap: 8px; }
 [data-layout="phone"] .prow-acts .icon-btn { width: 40px; height: 40px; }
+[data-layout="phone"] .prow.has-acts { grid-template-columns: minmax(0, 1fr) auto; }
+[data-layout="phone"] .prow.has-acts > .st-col { display: none; }
+[data-layout="phone"] .prow.has-acts .st-inline { display: inline-flex; }
+[data-layout="phone"] .prow.has-acts .prow-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 [data-layout="phone"] .empty-hero { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 20px; padding: 24px 0; }
 [data-layout="phone"] .empty-orbit { width: 150px; height: 150px; }
 [data-layout="phone"] .empty-orbit i:nth-child(2) { inset: 24px; }

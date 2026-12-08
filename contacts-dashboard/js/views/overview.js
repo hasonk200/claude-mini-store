@@ -61,10 +61,12 @@ export function followRow(ctx, x, { actions = true } = {}) {
   const { c, s, last } = x;
   const st = statusText(s, last, ctx.now);
   const phone = c.phones[0]?.value;
-  const sub = s.kind === 'never' ? `設咗${cadenceLabel(c.cadence)}提醒` : `${cadenceLabel(c.cadence)}一次${last ? `，${relDay(last.at, ctx.now)}聯絡過` : ''}`;
-  return `<li class="prow">
-    <a class="prow-main" href="#contact-${esc(c.id)}">${avatar(c, ctx.photos, 38)}<span class="prow-text"><b>${esc(c.name)}</b><span class="prow-sub">${esc(sub)}</span></span></a>
-    <span class="st ${st.cls}">${esc(st.text)}</span>
+  // 「幾耐前聯絡過」成句一齊換行，唔會剩一個字喺第二行
+  const sub = s.kind === 'never' ? esc(`設咗${cadenceLabel(c.cadence)}提醒`) : `${esc(cadenceLabel(c.cadence))}一次${last ? `，<span class="nowrap">${esc(relDay(last.at, ctx.now))}聯絡過</span>` : ''}`;
+  // 手機：狀態搬去名旁邊，右邊淨係留俾掣，小字就唔會俾人截斷
+  return `<li class="prow${actions ? ' has-acts' : ''}">
+    <a class="prow-main" href="#contact-${esc(c.id)}">${avatar(c, ctx.photos, 38)}<span class="prow-text"><span class="prow-name"><b>${esc(c.name)}</b>${actions ? `<span class="st st-inline ${st.cls}">${esc(st.text)}</span>` : ''}</span><span class="prow-sub">${sub}</span></span></a>
+    <span class="st st-col ${st.cls}">${esc(st.text)}</span>
     ${actions ? `<span class="prow-acts">
       ${phone ? `<a class="icon-btn" href="${esc(telHref(phone))}" data-track="call" data-id="${esc(c.id)}" aria-label="打電話俾 ${esc(c.name)}" title="打電話">${icon('phone', 18)}</a>` : ''}
       ${phone && waHref(phone) ? `<a class="icon-btn" href="${esc(waHref(phone))}" target="_blank" rel="noopener" data-track="msg" data-id="${esc(c.id)}" aria-label="WhatsApp ${esc(c.name)}" title="WhatsApp">${icon('chat', 18)}</a>` : ''}
