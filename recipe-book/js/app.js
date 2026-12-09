@@ -26,7 +26,7 @@ const notFound = {
   title: () => L('搵唔到呢頁', 'Page not found'),
   render: () => html`<div class="narrow">
     <h1 class="sr-only" id="page-title" tabindex="-1">${L('搵唔到呢頁', 'Page not found')}</h1>
-    ${emptyState({ title: L('搵唔到呢頁', 'Page not found'), body: L('條連結可能唔完整，或者呢頁已經搬咗。', 'The link may be incomplete, or the page has moved.'), action: html`<a class="btn btn-primary" href="#/">${L('返今日', 'Back to Today')}</a>` })}
+    ${emptyState({ title: L('搵唔到呢頁', 'Page not found'), body: L('呢條連結可能唔完整，或者呢頁已經搬咗。', 'The link may be incomplete, or the page has moved.'), action: html`<a class="btn btn-primary" href="#/">${L('返今日', 'Back to Today')}</a>` })}
   </div>`,
 };
 

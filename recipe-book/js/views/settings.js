@@ -15,7 +15,7 @@ import { UNIT_MODES } from './recipe.js';
 import { pageHead } from './parts.js';
 import { toast } from '../ui.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 const THEMES = [
   { id: 'auto', get label() { return L('跟系統', 'Auto'); } },
@@ -116,7 +116,7 @@ export default {
 
       <section class="set-group" aria-labelledby="s-look">
         <h2 class="set-title" id="s-look">${L('外觀同語言', 'Look & language')}</h2>
-        ${row(L('語言', 'Language'), L('「跟系統」會跟瀏覽器語言。简体係由繁體自動轉換。', '“Auto” follows your browser. Simplified Chinese is converted automatically from Traditional.'), seg('lang', LANG_OPTIONS, s.lang), { id: 'lang' })}
+        ${row(L('語言', 'Language'), L('「跟系統」會跟瀏覽器語言。简体中文用普通話用字，由繁體自動轉換。', '“Auto” follows your browser. Simplified Chinese uses Mandarin wording, converted automatically from Traditional.'), seg('lang', LANG_OPTIONS, s.lang), { id: 'lang' })}
         ${row(L('顏色', 'Colour'), L('揀「跟系統」，夜晚會自動轉深色。', 'With “Auto”, it switches to dark at night.'), seg('theme', THEMES, s.theme))}
       </section>
 
@@ -224,7 +224,7 @@ export default {
         const file = input.files?.[0];
         if (!file) return;
         if (file.size > 80e6) {
-          toast(L('個檔案太大，唔似係「煮意」嘅備份。', 'That file is too big to be a 煮意 backup.'));
+          toast(L('呢個檔案太大，唔似係「煮意」嘅備份。', 'That file is too big to be a 煮意 backup.'));
           return;
         }
         let data;

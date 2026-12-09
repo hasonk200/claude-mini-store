@@ -1,8 +1,11 @@
-// 語言：繁體中文（原文）、简体中文（由繁體逐字轉）、English（逐句翻譯）。
+// 語言：繁體中文（原文，廣東話）、简体中文（普通話用字）、English（逐句翻譯）。
 //
-// 寫法：L('中文', 'English')。中文一律寫繁體，简体模式喺最後輸出畫面時先轉字（toOut）。
+// 寫法：L('中文', 'English')。中文一律寫繁體廣東話；简体模式喺最後輸出畫面時，
+// 先由 mandarin.js 換做普通話用字，再逐字轉简体（toOut）。
+// 個別句子自動轉唔好，可以俾第三個參數：L('易', 'Easy', '简单')（直接寫简体普通話）。
 
 import { toSimplified } from './lib/hans.js';
+import { toMandarin } from './lib/mandarin.js';
 
 export const LANGS = [
   { id: 'zh-Hant', label: '繁體中文', short: '繁' },
@@ -17,11 +20,14 @@ export const lang = () => current;
 export const isEn = () => current === 'en';
 export const isHans = () => current === 'zh-Hans';
 
-/** 揀一句：英文模式用 en，其餘用中文（简体喺輸出時先轉）。 */
-export const L = (zh, en) => (current === 'en' ? en : zh);
+/** 揀一句：英文模式用 en；简体模式有 cn 就用 cn；其餘用中文（简体喺輸出時先轉）。 */
+export const L = (zh, en, cn) => (current === 'en' ? en : current === 'zh-Hans' && cn != null ? cn : zh);
 
-/** 最後顯示出嚟嘅文字：简体模式轉字，其餘原樣。 */
-export const toOut = (text) => (current === 'zh-Hans' ? toSimplified(text) : text);
+/** 繁體廣東話 → 简体普通話。 */
+export const toHans = (text) => toSimplified(toMandarin(text));
+
+/** 最後顯示出嚟嘅文字：简体模式轉做普通話用字同简体字，其餘原樣。 */
+export const toOut = (text) => (current === 'zh-Hans' ? toHans(text) : text);
 
 /** 跟瀏覽器：中文（大陸、新加坡）用简体，其他中文用繁體，其餘用英文。 */
 export function detectLang(langs = typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : []) {

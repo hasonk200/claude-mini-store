@@ -1,6 +1,7 @@
 // 搜尋、雪櫃配對、今餐推介。純函式。
 import { L, isEn } from '../i18n.js';
 import { normalize, splitTerms } from './text.js';
+import { toMandarin } from './mandarin.js';
 import { ingredientItems } from './ingredients.js';
 import { isPantry, canonicalName } from './shopping.js';
 import { totalMinutes } from './recipe.js';
@@ -21,6 +22,8 @@ function indexOf(recipe) {
     ingredients: items.map((i) => normalize(i.name)),
     summary: normalize(recipe.summary),
     body: normalize(`${(recipe.steps || []).join(' ')} ${recipe.tips || ''} ${recipe.notes || ''}`),
+    // 普通話叫法：打「土豆」都搵到「薯仔」（材料、菜名、標籤）
+    cn: normalize(toMandarin(`${recipe.title} ${(recipe.tags || []).join(' ')} ${items.map((i) => i.name).join(' ')}`)),
     items,
   };
   cache.set(recipe, idx);
@@ -44,6 +47,7 @@ export function scoreRecipe(recipe, terms) {
     else if (idx.ingredients.some((x) => x.includes(t))) s += 4;
     if (idx.summary.includes(t)) s += 2;
     if (idx.body.includes(t)) s += 1;
+    if (!s && idx.cn.includes(t)) s += 4;
     if (!s) return 0;
     total += s;
   }
@@ -104,11 +108,13 @@ export function searchRecipes(recipes, query, opts = {}) {
 export function fridgeMatch(recipe, haveTerms, pantry) {
   const items = indexOf(recipe).items.filter((i) => !isPantry(i.name, pantry));
   const terms = haveTerms.map((t) => canonicalName(t)).filter(Boolean);
+  const plain = haveTerms.map((t) => normalize(t)).filter((t) => t.length >= 2);
   const have = [];
   const missing = [];
   for (const it of items) {
     const n = canonicalName(it.name);
-    const ok = terms.some((t) => n.includes(t) || (t.length >= 2 && t.includes(n)));
+    const cn = normalize(toMandarin(it.name)); // 普通話叫法，例如「土豆」對「薯仔」
+    const ok = terms.some((t) => n.includes(t) || (t.length >= 2 && t.includes(n))) || plain.some((t) => cn.includes(t));
     (ok ? have : missing).push(it.name);
   }
   return { have, missing, total: items.length, ratio: items.length ? have.length / items.length : 0 };

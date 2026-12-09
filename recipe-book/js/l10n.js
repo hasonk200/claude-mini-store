@@ -3,8 +3,7 @@
 // 只翻譯用戶未改過嘅欄位：例如你改咗「糖醋排骨」嘅做法，做法就照你寫嘅顯示，
 // 其餘冇改過嘅（菜名、材料……）照樣跟語言轉。
 
-import { isEn, isHans } from './i18n.js';
-import { toSimplified } from './lib/hans.js';
+import { isEn, isHans, toHans } from './i18n.js';
 import { SEED_RECIPES, MENU_TEMPLATES } from './seed.js';
 import { SEED_GUIDES } from './guides-seed.js';
 import { RECIPES_EN, TEMPLATES_EN } from './seed-en.js';
@@ -70,12 +69,12 @@ export const localTemplates = () => MENU_TEMPLATES.map(localTemplate);
  * 咁轉返中文時仲係中文。clean：準備儲存嘅版本；old：資料庫原本；shown：畫面顯示緊嘅版本。
  */
 export function keepUntranslated(clean, old, shown, sanitize) {
-  // 简体模式：表格顯示嘅係简体；冇改過嘅欄位（= 原文轉简体）放返繁體原文。
+  // 简体模式：表格顯示嘅係简体普通話；冇改過嘅欄位（= 原文轉出嚟嘅樣）放返繁體原文。
   if (isHans() && old) {
     const out = { ...clean };
     const fields = 'title' in old ? [...RECIPE_FIELDS, 'notes'] : GUIDE_FIELDS;
     for (const f of fields) {
-      if (!same(clean[f], old[f]) && JSON.stringify(clean[f] ?? '') === toSimplified(JSON.stringify(old[f] ?? ''))) out[f] = old[f];
+      if (!same(clean[f], old[f]) && JSON.stringify(clean[f] ?? '') === toHans(JSON.stringify(old[f] ?? ''))) out[f] = old[f];
     }
     return out;
   }

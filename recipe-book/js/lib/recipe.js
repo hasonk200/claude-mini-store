@@ -27,9 +27,9 @@ export const GLAZES = [
 export const GLAZE_IDS = GLAZES.map((g) => g.id);
 
 export const DIFFICULTY = [
-  { id: 1, get label() { return L('易', 'Easy'); } },
-  { id: 2, get label() { return L('中', 'Medium'); } },
-  { id: 3, get label() { return L('考功夫', 'Tricky'); } },
+  { id: 1, get label() { return L('易', 'Easy', '简单'); } },
+  { id: 2, get label() { return L('中', 'Medium', '中等'); } },
+  { id: 3, get label() { return L('考功夫', 'Tricky', '有难度'); } },
 ];
 export const difficultyLabel = (n) => (DIFFICULTY.find((d) => d.id === n) || DIFFICULTY[0]).label;
 

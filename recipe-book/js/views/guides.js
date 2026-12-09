@@ -1,7 +1,7 @@
 // 食材筆記：每個部位一頁（點揀、點切、煮乜好），自動連去用到佢嘅食譜。
 // 匯出三個畫面：列表（預設）、內容 guideView、編輯 guideEditorView。
 import { html, raw, cls } from '../dom.js';
-import { L, isEn } from '../i18n.js';
+import { L, isEn, toOut } from '../i18n.js';
 import { icon } from '../icons.js';
 import { ui, rerender, go, back, href } from '../ctx.js';
 import { state, getGuide, saveGuide, deleteGuide, restoreGuide, photoInfo, addShoppingText } from '../store.js';
@@ -16,6 +16,18 @@ const GROUP_GLAZE = { pork: 'copper', beef: 'amber', chicken: 'celadon', seafood
 const guidePhoto = (g, opts = {}) => photo(g, { glaze: GROUP_GLAZE[g.group], mark: [...(isEn() && g.english ? g.english : g.name)][0], ...opts });
 // 第二個名（中文介面係英文名；英文介面係中文名）
 const altLang = () => (isEn() ? 'zh-Hant-HK' : 'en');
+// 「又叫」：简体轉咗普通話用字之後，幾個別名可能變成同一個字（例如五花腩、五花肉），亦可能同個名一樣，要執走。
+function aliasLine(g) {
+  const name = toOut(g.name);
+  const seen = new Set([name]);
+  const list = g.aliases.filter((a) => {
+    const shown = toOut(a);
+    if (seen.has(shown)) return false;
+    seen.add(shown);
+    return true;
+  });
+  return list.length ? html`<p class="guide-aliases"><span>${L('又叫', 'Also called')}</span>${list.join(L('、', ', '))}</p>` : '';
+}
 
 function guideCard(g) {
   return html`<article class="card guide-card" data-key=${`gc-${g.id}`}>
@@ -135,7 +147,7 @@ export const guideView = {
             <p class="eyebrow-cat"><a href=${href('/guides', { group: g.group })}>${guideGroupLabel(g.group)}</a></p>
             <h1 class="recipe-title" id="page-title" tabindex="-1">${g.name}</h1>
             ${g.english ? html`<p class="guide-en big" lang=${altLang()}>${g.english}</p>` : ''}
-            ${g.aliases.length ? html`<p class="guide-aliases"><span>${L('又叫', 'Also called')}</span>${g.aliases.join(L('、', ', '))}</p>` : ''}
+            ${aliasLine(g)}
             <div class="btn-row">
               <a class="btn btn-ghost" href=${`#/guide-edit/${g.id}`}>${icon('edit')}<span>${L('編輯', 'Edit')}</span></a>
               <button type="button" class="btn btn-ghost" data-act="guide-shop" data-id=${g.id}>${icon('basket')}<span>${L('加入買餸', 'Add to shopping')}</span></button>

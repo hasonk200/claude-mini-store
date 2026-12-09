@@ -34,7 +34,7 @@ export default {
         <h1 class="sr-only" id="page-title" tabindex="-1">${L('打唔開呢個食譜', 'Can’t open this recipe')}</h1>
         ${emptyState({
           title: L('打唔開呢個食譜連結', 'Can’t open this recipe link'),
-          body: L('條連結可能唔完整（例如被訊息 App 截斷咗）。請對方再傳一次，或者用「複製食譜文字」再貼喺「加新食譜」。', 'The link may be incomplete (some chat apps cut long links). Ask them to send it again, or copy the recipe text and paste it into “New recipe”.'),
+          body: L('呢條連結可能唔完整（例如被訊息 App 截斷咗）。請對方再傳一次，或者用「複製食譜文字」再貼喺「加新食譜」。', 'The link may be incomplete (some chat apps cut long links). Ask them to send it again, or copy the recipe text and paste it into “New recipe”.'),
           action: html`<a class="btn btn-ghost" href="#/">${L('返今日', 'Go to Today')}</a>`,
         })}
       </div>`;

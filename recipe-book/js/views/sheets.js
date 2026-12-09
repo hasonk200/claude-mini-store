@@ -398,7 +398,7 @@ export const sheetActions = {
       if (!ok) return;
     }
     const res = await importBackup(s.data, mode);
-    if (!res.ok) toast(res.error || L('匯入唔到，個檔案可能唔係「煮意」嘅備份。', 'Couldn’t import. The file may not be a 煮意 backup.'));
+    if (!res.ok) toast(res.error || L('匯入唔到，呢個檔案可能唔係「煮意」嘅備份。', 'Couldn’t import. The file may not be a 煮意 backup.'));
     else toast(mode === 'replace' ? L('已換成備份入面嘅資料', 'Replaced with the backup') : L(`已匯入：新增 ${res.added} 個、更新 ${res.updated} 個食譜`, `Imported: ${res.added} new, ${res.updated} updated recipes`));
   },
 };

@@ -1,6 +1,7 @@
 // 食材筆記：每個部位／食材一頁（點揀、點切、煮乜好）。檢查、配對食譜、搜尋。純函式。
 import { L } from '../i18n.js';
 import { clip, normalize, splitTerms } from './text.js';
+import { toMandarin } from './mandarin.js';
 import { ingredientItems } from './ingredients.js';
 import { isPhotoRef } from './recipe.js';
 
@@ -54,6 +55,7 @@ export function guideTerms(guide) {
   // zhAliases：英文模式下內建筆記嘅中文別名（見 l10n.js），中文材料名照樣配得到。
   const terms = [guide.name, guide.english, ...(guide.aliases || []), ...(guide.zhAliases || [])]
     .flatMap((t) => String(t || '').split(/[（）()／/、,，]/u))
+    .flatMap((t) => [t, toMandarin(t)]) // 普通話叫法（例如「鸡翅」）都配得到
     .map(normalize)
     .filter((t) => t.length >= 2);
   return [...new Set(terms)].sort((a, b) => b.length - a.length);
