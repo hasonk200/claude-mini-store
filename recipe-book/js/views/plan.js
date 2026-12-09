@@ -15,8 +15,10 @@ const weekOf = (route) => {
   return startOfWeek(q && isISODate(q) ? q : today(), ws);
 };
 
-function entryChip(e) {
-  const r = e.recipeId ? getRecipe(e.recipeId) : null;
+function entryChip(entry) {
+  const r = entry.recipeId ? getRecipe(entry.recipeId) : null;
+  // 有食譜就用食譜而家嘅名（跟語言轉）；冇就用排餐時寫低嘅名。
+  const e = r ? { ...entry, title: r.title } : entry;
   return html`<li class=${cls('entry', e.done && 'is-done')} data-key=${`e-${e.id}`} draggable="true" data-entry=${e.id}>
     <button type="button" class="entry-btn" data-act="plan-entry" data-id=${e.id} aria-label=${L(`${mealLabel(e.meal)}：${e.title}，${e.servings} 人份${e.done ? '，煮好咗' : ''}`, `${mealLabel(e.meal)}: ${e.title}, serves ${e.servings}${e.done ? ', cooked' : ''}`)}>
       <span class="entry-photo">${r ? photo(r) : photo({ title: e.title, glaze: 'celadon' })}</span>

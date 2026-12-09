@@ -51,7 +51,8 @@ export function sanitizeGuide(input, { keepId = true, now = Date.now() } = {}) {
 
 /** 一頁筆記用嚟配對材料名嘅字（最少兩個字，避免「牛」配中「牛油」）。 */
 export function guideTerms(guide) {
-  const terms = [guide.name, guide.english, ...(guide.aliases || [])]
+  // zhAliases：英文模式下內建筆記嘅中文別名（見 l10n.js），中文材料名照樣配得到。
+  const terms = [guide.name, guide.english, ...(guide.aliases || []), ...(guide.zhAliases || [])]
     .flatMap((t) => String(t || '').split(/[（）()／/、,，]/u))
     .map(normalize)
     .filter((t) => t.length >= 2);
@@ -59,7 +60,13 @@ export function guideTerms(guide) {
 }
 
 // 材料名有第二種肉嘅字（例如「牛排骨」）就唔好配去豬肉筆記。
-const ANIMAL = { pork: /豬/u, beef: /牛(?!油|奶)/u, chicken: /雞(?!蛋|湯|粉|精)/u, seafood: /魚|蝦|蟹|蠔|帶子|蜆/u };
+// 已 normalize（細楷、冇空格），所以英文寫「chickenstock」咁樣。
+const ANIMAL = {
+  pork: /豬|pork|bacon/u,
+  beef: /牛(?!油|奶)|beef/u,
+  chicken: /雞(?!蛋|湯|粉|精)|chicken(?!stock|broth|powder|bouillon)/u,
+  seafood: /魚|蝦|蟹|蠔|帶子|蜆|fish(?!sauce)|salmon|tuna|prawn|shrimp|crab|scallop|clam|mussel|oyster(?!sauce)/u,
+};
 const otherAnimal = (n, group) => Object.entries(ANIMAL).some(([g, re]) => g !== group && re.test(n)) && !(ANIMAL[group]?.test(n) ?? false);
 
 /** 材料名 → 最啱嘅食材筆記（冇就 null）。完全一樣優先，其次係材料名包含筆記嘅名或別名，長嘅字優先。 */
@@ -108,7 +115,7 @@ export function searchGuides(guides, query, { group } = {}) {
       continue;
     }
     const name = normalize(`${g.name}${g.english}`);
-    const aliases = normalize((g.aliases || []).join(' '));
+    const aliases = normalize([...(g.aliases || []), ...(g.zhAliases || [])].join(' '));
     const body = normalize(g.body);
     let total = 0;
     for (const t of terms) {

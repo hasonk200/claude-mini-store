@@ -1,14 +1,15 @@
 // Service worker：快取 App 外殼、字體同相片，冇網都開到。食譜資料存喺 IndexedDB，唔喺呢度。
 // 版本：主.次.修。改功能或者畫面 → 升次版；只係修錯字或者微調 → 升修訂版。
 // 呢個字串都係快取名，改咗先會令舊快取失效，用家先拎到新檔。記得同 js/views/settings.js 嘅 APP_VERSION 一齊改。
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `recipe-book-${VERSION}`;
 const FONT_CACHE = 'recipe-book-fonts';
 const PHOTO_CACHE = 'recipe-book-photos';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './js/app.js', './js/ctx.js', './js/db.js', './js/dom.js',
-  './js/guides-seed.js', './js/icons.js', './js/photos.js', './js/router.js', './js/seed.js', './js/store.js', './js/timers.js',
-  './js/ui.js', './js/lib/backup.js', './js/lib/dates.js', './js/lib/guides.js', './js/lib/ingredients.js', './js/lib/markdown.js',
+  './js/guides-en.js', './js/guides-seed.js', './js/i18n.js', './js/icons.js', './js/l10n.js', './js/photos.js', './js/router.js',
+  './js/seed-en.js', './js/seed.js', './js/store.js', './js/timers.js',
+  './js/ui.js', './js/lib/backup.js', './js/lib/dates.js', './js/lib/guides.js', './js/lib/hans.js', './js/lib/ingredients.js', './js/lib/markdown.js',
   './js/lib/recipe.js', './js/lib/search.js', './js/lib/share.js', './js/lib/shopping.js', './js/lib/steps.js', './js/lib/text.js',
   './js/views/cook.js', './js/views/editor.js', './js/views/guides.js', './js/views/library.js', './js/views/parts.js',
   './js/views/plan.js', './js/views/recipe.js', './js/views/settings.js', './js/views/share.js', './js/views/sheets.js',

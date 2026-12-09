@@ -11,6 +11,7 @@ import { ingredientItems, parseIngredientLine, scaleItem } from './lib/ingredien
 import { toISODate, addDays, weekDates, weekdayIndex } from './lib/dates.js';
 import { buildBackup, readBackup, mergeRecipes, sanitizePlanEntry } from './lib/backup.js';
 import { localRecipe, localGuide, keepUntranslated } from './l10n.js';
+import { L } from './i18n.js';
 
 const SETTINGS_KEY = 'recipe-book:settings';
 const SEED_VERSION = 1;
@@ -236,7 +237,7 @@ export function duplicateRecipe(id) {
   const r = getRecipe(id);
   if (!r) return null;
   const { id: _id, seed: _seed, ...rest } = r;
-  return saveRecipe({ ...rest, title: `${r.title}（副本）`.slice(0, 80), favorite: false, cooked: [] });
+  return saveRecipe({ ...rest, title: L(`${r.title}（副本）`, `${r.title} (copy)`).slice(0, 80), favorite: false, cooked: [] });
 }
 
 /** 還原刪除咗或者未有嘅內建食譜（唔會覆蓋你改過的版本）。回傳加返幾多個。 */

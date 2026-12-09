@@ -79,7 +79,7 @@ function ingredientList(r, items) {
       const g = guideForName(it.name, state.guides);
       return html`<li class="ing" data-key=${`i${i}`}>
         <span class="ing-name">${it.name}${g
-          ? html`<a class="guide-link" href=${`#/guide/${g.id}`} title=${L(`食材筆記：${g.name}`, `Notes: ${g.name}`)}>${icon('note')}<span class="sr-only">${L(`食材筆記：${g.name}`, `Notes: ${g.name}`)}</span></a>${g.english && g.english !== it.name ? html`<span class="ing-en">${g.english}</span>` : ''}`
+          ? html`<a class="guide-link" href=${`#/guide/${g.id}`} title=${L(`食材筆記：${g.name}`, `Notes: ${g.name}`)}>${icon('note')}<span class="sr-only">${L(`食材筆記：${g.name}`, `Notes: ${g.name}`)}</span></a>${g.english && g.english !== it.name ? html`<span class="ing-en" lang=${isLatinText(g.english) ? 'en' : 'zh-Hant-HK'}>${g.english}</span>` : ''}`
           : ''}</span>
         <span class="leader" aria-hidden="true"></span>
         <span class="ing-amt">${formatAmount(it)}</span>

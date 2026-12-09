@@ -1,5 +1,6 @@
 // 編輯食譜：所有欄位、相片、貼上整段食譜自動拆開、即時預覽；草稿自動保存，唔怕唔小心離開。
 import { html, cls } from '../dom.js';
+import { L } from '../i18n.js';
 import { icon } from '../icons.js';
 import { ui, rerender, go, back } from '../ctx.js';
 import { getRecipe, saveRecipe, deleteRecipe, restoreRecipe, savePhoto } from '../store.js';
@@ -20,13 +21,13 @@ export function pickPhoto(onRef) {
     const file = input.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      toast('請揀一張相片。');
+      toast(L('請揀一張相片。', 'Please pick a photo.'));
       return;
     }
     try {
       onRef(await savePhoto(file));
     } catch {
-      toast('讀唔到呢張相，試吓揀另一張。');
+      toast(L('讀唔到呢張相，試吓揀另一張。', 'Couldn’t read that photo. Try another one.'));
     }
   };
   input.click();
@@ -38,7 +39,7 @@ const toForm = (r) => ({
   title: r.title || '',
   summary: r.summary || '',
   category: r.category || 'main',
-  tags: (r.tags || []).join('、'),
+  tags: (r.tags || []).join(L('、', ', ')),
   servings: r.servings ?? 2,
   prepMinutes: r.prepMinutes ?? '',
   cookMinutes: r.cookMinutes ?? '',
@@ -125,7 +126,11 @@ function draftFor(route) {
       ui.draft.paste = shared;
       ui.draft.pasteOpen = true;
       const p = fillFromText(ui.draft, shared);
-      ui.draft.parsedNote = `已經由分享嘅內容拆開：${parseIngredients(p.ingredients).filter((x) => x.type === 'item').length} 樣材料、${p.steps.length} 個步驟。請檢查一下先儲存。`;
+      const n = parseIngredients(p.ingredients).filter((x) => x.type === 'item').length;
+      ui.draft.parsedNote = L(
+        `已經由分享嘅內容拆開：${n} 樣材料、${p.steps.length} 個步驟。請檢查一下先儲存。`,
+        `Filled in from what you shared: ${n} ingredient${n === 1 ? '' : 's'}, ${p.steps.length} step${p.steps.length === 1 ? '' : 's'}. Check it over before saving.`,
+      );
       persist();
     }
   }
@@ -156,53 +161,59 @@ function ingredientSummary(textValue) {
   const items = parsed.filter((x) => x.type === 'item');
   if (!items.length) return '';
   const noAmount = items.filter((x) => x.qty == null && !x.vague).length;
-  return `認得 ${items.length} 樣材料${noAmount ? `，其中 ${noAmount} 樣冇寫份量` : ''}`;
+  return L(
+    `認得 ${items.length} 樣材料${noAmount ? `，其中 ${noAmount} 樣冇寫份量` : ''}`,
+    `Found ${items.length} ingredient${items.length === 1 ? '' : 's'}${noAmount ? `, ${noAmount} without an amount` : ''}`,
+  );
 }
 
 function stepSummary(textValue) {
   const steps = parseSteps(textValue);
   if (!steps.length) return '';
   const timers = steps.reduce((n, s) => n + findDurations(s).length, 0);
-  return `${steps.length} 個步驟${timers ? `，${timers} 個時間會變成計時掣` : ''}`;
+  return L(
+    `${steps.length} 個步驟${timers ? `，${timers} 個時間會變成計時掣` : ''}`,
+    `${steps.length} step${steps.length === 1 ? '' : 's'}${timers ? `, ${timers} time${timers === 1 ? '' : 's'} will become timer buttons` : ''}`,
+  );
 }
 
 function preview(d) {
-  const clean = sanitizeRecipe(toInput(d.data, 'preview')) || { ...blankRecipe(), title: '（未有名）', id: 'preview', tags: [] };
+  const clean = sanitizeRecipe(toInput(d.data, 'preview')) || { ...blankRecipe(), title: L('（未有名）', '(untitled)'), id: 'preview', tags: [] };
   const items = parseIngredients(d.data.ingredients);
   const steps = parseSteps(d.data.steps);
-  return html`<aside class="editor-preview" aria-label="預覽">
-    <p class="preview-label">預覽</p>
+  return html`<aside class="editor-preview" aria-label=${L('預覽', 'Preview')}>
+    <p class="preview-label">${L('預覽', 'Preview')}</p>
     <div class="preview-card">
       ${photo(clean, { alt: '' })}
-      <h3 class="card-title">${d.data.title || '（未有名）'}</h3>
+      <h3 class="card-title">${d.data.title || L('（未有名）', '(untitled)')}</h3>
       ${d.data.summary ? html`<p class="card-summary">${d.data.summary}</p>` : ''}
       ${metaRow(clean, { difficulty: true })}
     </div>
-    <h4 class="preview-head">材料</h4>
+    <h4 class="preview-head">${L('材料', 'Ingredients')}</h4>
     ${items.length
       ? html`<ul class="preview-ing">
           ${items.map((it) =>
             it.type === 'group'
               ? html`<li class="ing-group">${it.name}</li>`
-              : html`<li><span>${it.name}</span><span class=${cls('preview-amt', it.qty == null && !it.vague && 'warn')}>${formatAmount(it) || '冇份量'}</span></li>`,
+              : html`<li><span>${it.name}</span><span class=${cls('preview-amt', it.qty == null && !it.vague && 'warn')}>${formatAmount(it) || L('冇份量', 'no amount')}</span></li>`,
           )}
         </ul>`
-      : html`<p class="muted">未有材料。</p>`}
-    <h4 class="preview-head">做法</h4>
+      : html`<p class="muted">${L('未有材料。', 'No ingredients yet.')}</p>`}
+    <h4 class="preview-head">${L('做法', 'Method')}</h4>
     ${steps.length
       ? html`<ol class="preview-steps">${steps.map((s) => html`<li>${s}</li>`)}</ol>`
-      : html`<p class="muted">未有做法。</p>`}
+      : html`<p class="muted">${L('未有做法。', 'No steps yet.')}</p>`}
   </aside>`;
 }
 
 export default {
-  title: (route) => (route.id ? '編輯食譜' : '加新食譜'),
+  title: (route) => (route.id ? L('編輯食譜', 'Edit recipe') : L('加新食譜', 'New recipe')),
   render(route) {
     const d = draftFor(route);
     if (!d) {
       return html`<div class="narrow">
-        <h1 class="sr-only" id="page-title" tabindex="-1">搵唔到食譜</h1>
-        ${emptyState({ title: '搵唔到呢個食譜', body: '可能已經刪咗。', action: html`<a class="btn btn-ghost" href="#/recipes">返去食譜</a>` })}
+        <h1 class="sr-only" id="page-title" tabindex="-1">${L('搵唔到食譜', 'Recipe not found')}</h1>
+        ${emptyState({ title: L('搵唔到呢個食譜', 'Recipe not found'), body: L('可能已經刪咗。', 'It may have been deleted.'), action: html`<a class="btn btn-ghost" href="#/recipes">${L('返去食譜', 'Back to recipes')}</a>` })}
       </div>`;
     }
     const isNew = !route.id;
@@ -211,24 +222,24 @@ export default {
     const stepNote = stepSummary(v.steps);
     return html`<div class="editor" data-key=${`editor-${d.key}`}>
       <header class="page-head">
-        <button type="button" class="icon-btn back-btn" data-act="draft-cancel" aria-label="返回">${icon('back')}</button>
-        <div class="page-head-text"><h1 class="page-title" id="page-title" tabindex="-1">${isNew ? '加新食譜' : '編輯食譜'}</h1></div>
-        <div class="page-actions"><button type="submit" form="editor-form" class="btn btn-primary">${icon('check')}<span>儲存</span></button></div>
+        <button type="button" class="icon-btn back-btn" data-act="draft-cancel" aria-label=${L('返回', 'Back')}>${icon('back')}</button>
+        <div class="page-head-text"><h1 class="page-title" id="page-title" tabindex="-1">${isNew ? L('加新食譜', 'New recipe') : L('編輯食譜', 'Edit recipe')}</h1></div>
+        <div class="page-actions"><button type="submit" form="editor-form" class="btn btn-primary">${icon('check')}<span>${L('儲存', 'Save')}</span></button></div>
       </header>
 
       ${d.restored
-        ? html`<div class="notice">${icon('info')}<p>已經還原你上次未儲存嘅修改。</p><button type="button" class="link-btn" data-act="draft-discard">放棄修改</button></div>`
+        ? html`<div class="notice">${icon('info')}<p>${L('已經還原你上次未儲存嘅修改。', 'We restored the changes you hadn’t saved last time.')}</p><button type="button" class="link-btn" data-act="draft-discard">${L('放棄修改', 'Discard changes')}</button></div>`
         : ''}
       ${d.parsedNote ? html`<div class="notice notice-ok">${icon('check')}<p>${d.parsedNote}</p></div>` : ''}
 
       <section class=${cls('paste-box', d.pasteOpen && 'open')}>
         <button type="button" class="paste-toggle" data-act="draft-paste-toggle" aria-expanded=${d.pasteOpen ? 'true' : 'false'} aria-controls="paste-panel">
-          ${icon('copy')}<span><strong>貼上成個食譜，自動拆開</strong><small>由 WhatsApp、網頁或者筆記複製，唔使逐格打</small></span>${icon('down', 'paste-chev')}
+          ${icon('copy')}<span><strong>${L('貼上成個食譜，自動拆開', 'Paste a whole recipe and we’ll split it up')}</strong><small>${L('由 WhatsApp、網頁或者筆記複製，唔使逐格打', 'Copy it from a chat, website or notes. No need to type each field.')}</small></span>${icon('down', 'paste-chev')}
         </button>
         ${d.pasteOpen
           ? html`<div class="paste-panel" id="paste-panel">
-              <textarea class="input" data-input="draft-paste" rows="7" aria-label="貼上食譜" placeholder=${'例如：\n蒸水蛋\n材料：\n雞蛋 3 隻\n暖水 1 杯\n做法：\n1. 蛋打勻加暖水\n2. 隔水蒸 10 分鐘'}>${d.paste}</textarea>
-              <button type="button" class="btn btn-soft" data-act="draft-paste-apply" disabled=${d.paste.trim() ? null : ''}>${icon('shuffle')}<span>拆開並填入下面</span></button>
+              <textarea class="input" data-input="draft-paste" rows="7" aria-label=${L('貼上食譜', 'Paste a recipe')} placeholder=${L('例如：\n蒸水蛋\n材料：\n雞蛋 3 隻\n暖水 1 杯\n做法：\n1. 蛋打勻加暖水\n2. 隔水蒸 10 分鐘', 'For example:\nSteamed egg\nIngredients:\n3 eggs\n1 cup warm water\nMethod:\n1. Beat the eggs with the warm water\n2. Steam for 10 minutes')}>${d.paste}</textarea>
+              <button type="button" class="btn btn-soft" data-act="draft-paste-apply" disabled=${d.paste.trim() ? null : ''}>${icon('shuffle')}<span>${L('拆開並填入下面', 'Split it and fill in below')}</span></button>
             </div>`
           : ''}
       </section>
@@ -236,26 +247,26 @@ export default {
       <div class="editor-grid">
         <form class="editor-form" id="editor-form" data-submit="draft-save" novalidate>
           <div class="photo-field">
-            <div class="photo-field-img">${photo(toInput(v, 'x'), { size: 'lg', alt: v.photo ? '食譜相片' : '' })}</div>
+            <div class="photo-field-img">${photo(toInput(v, 'x'), { size: 'lg', alt: v.photo ? L('食譜相片', 'Recipe photo') : '' })}</div>
             <div class="photo-field-actions">
-              <button type="button" class="btn btn-ghost" data-act="draft-photo">${icon('camera')}<span>${v.photo ? '換相' : '加相片'}</span></button>
-              ${v.photo ? html`<button type="button" class="btn btn-ghost danger" data-act="draft-photo-remove">${icon('trash')}<span>移除相片</span></button>` : ''}
-              ${!v.photo ? html`<p class="field-help">冇相都得，會用一隻字做封面。</p>` : ''}
+              <button type="button" class="btn btn-ghost" data-act="draft-photo">${icon('camera')}<span>${v.photo ? L('換相', 'Change photo') : L('加相片', 'Add photo')}</span></button>
+              ${v.photo ? html`<button type="button" class="btn btn-ghost danger" data-act="draft-photo-remove">${icon('trash')}<span>${L('移除相片', 'Remove photo')}</span></button>` : ''}
+              ${!v.photo ? html`<p class="field-help">${L('冇相都得，會用一隻字做封面。', 'No photo? No problem. A single character is used as the cover.')}</p>` : ''}
             </div>
           </div>
 
-          ${field('菜名', text('title', v.title, { placeholder: '例如：蒸水蛋', max: 80, required: true, invalid: d.error === 'title' }), { id: 'f-title', error: d.error === 'title' ? '要寫菜名先可以儲存。' : '' })}
-          ${field('一句簡介', text('summary', v.summary, { placeholder: '例如：滑過豆腐，十分鐘有得食', max: 300 }), { id: 'f-summary' })}
+          ${field(L('菜名', 'Dish name'), text('title', v.title, { placeholder: L('例如：蒸水蛋', 'e.g. Steamed egg'), max: 80, required: true, invalid: d.error === 'title' }), { id: 'f-title', error: d.error === 'title' ? L('要寫菜名先可以儲存。', 'Add a dish name before saving.') : '' })}
+          ${field(L('一句簡介', 'Short description'), text('summary', v.summary, { placeholder: L('例如：滑過豆腐，十分鐘有得食', 'e.g. Silkier than tofu, ready in ten minutes'), max: 300 }), { id: 'f-summary' })}
 
           <div class="field-row">
             <div class="field">
-              <label class="field-label" for="f-category">分類</label>
+              <label class="field-label" for="f-category">${L('分類', 'Category')}</label>
               <span class="select-wrap"><select id="f-category" data-change="draft" data-field="category">
                 ${CATEGORIES.map((c) => html`<option value=${c.id} selected=${v.category === c.id ? '' : null}>${c.label}</option>`)}
               </select></span>
             </div>
             <fieldset class="field">
-              <legend class="field-label">難度</legend>
+              <legend class="field-label">${L('難度', 'Difficulty')}</legend>
               <div class="seg seg-fill" role="group">
                 ${DIFFICULTY.map((x) => html`<button type="button" class=${cls('seg-btn', Number(v.difficulty) === x.id && 'on')} data-act="draft-set" data-field="difficulty" data-value=${x.id} aria-pressed=${Number(v.difficulty) === x.id ? 'true' : 'false'}>${x.label}</button>`)}
               </div>
@@ -263,32 +274,32 @@ export default {
           </div>
 
           <div class="field-row three">
-            ${field('人數', text('servings', v.servings, { type: 'number', inputmode: 'numeric', min: 1 }), { id: 'f-servings' })}
-            ${field('準備（分鐘）', text('prepMinutes', v.prepMinutes, { type: 'number', inputmode: 'numeric', min: 0, placeholder: '10' }), { id: 'f-prepMinutes' })}
-            ${field('煮（分鐘）', text('cookMinutes', v.cookMinutes, { type: 'number', inputmode: 'numeric', min: 0, placeholder: '20' }), { id: 'f-cookMinutes' })}
+            ${field(L('人數', 'Serves'), text('servings', v.servings, { type: 'number', inputmode: 'numeric', min: 1 }), { id: 'f-servings' })}
+            ${field(L('準備（分鐘）', 'Prep (min)'), text('prepMinutes', v.prepMinutes, { type: 'number', inputmode: 'numeric', min: 0, placeholder: '10' }), { id: 'f-prepMinutes' })}
+            ${field(L('煮（分鐘）', 'Cook (min)'), text('cookMinutes', v.cookMinutes, { type: 'number', inputmode: 'numeric', min: 0, placeholder: '20' }), { id: 'f-cookMinutes' })}
           </div>
 
-          ${field('材料', area('ingredients', v.ingredients, 9, '一行一樣，例如：\n雞翼 8 隻\n生抽 2 湯匙\n## 醃料\n糖 1 茶匙'), {
+          ${field(L('材料', 'Ingredients'), area('ingredients', v.ingredients, 9, L('一行一樣，例如：\n雞翼 8 隻\n生抽 2 湯匙\n## 醃料\n糖 1 茶匙', 'One per line, e.g.\n8 chicken wings\n2 tbsp light soy sauce\n## Marinade\n1 tsp sugar')), {
             id: 'f-ingredients',
-            help: html`一行一樣，份量寫喺後面；用「## 醃料」分組。${ingNote ? html`<strong class="parse-note">${icon('check')}${ingNote}</strong>` : ''}`,
+            help: html`${L('一行一樣，份量寫喺後面；用「## 醃料」分組。', 'One per line, with the amount before or after. Use “## Marinade” to make a group. ')}${ingNote ? html`<strong class="parse-note">${icon('check')}${ingNote}</strong>` : ''}`,
           })}
-          ${field('做法', area('steps', v.steps, 9, '一行一步，例如：\n雞翼用醃料醃 15 分鐘\n落鑊煎至兩面金黃'), {
+          ${field(L('做法', 'Method'), area('steps', v.steps, 9, L('一行一步，例如：\n雞翼用醃料醃 15 分鐘\n落鑊煎至兩面金黃', 'One step per line, e.g.\nMarinate the wings for 15 minutes\nPan-fry until golden on both sides')), {
             id: 'f-steps',
-            help: html`一行一步。寫「蒸 10 分鐘」會自動變成計時掣。${stepNote ? html`<strong class="parse-note">${icon('check')}${stepNote}</strong>` : ''}`,
+            help: html`${L('一行一步。寫「蒸 10 分鐘」會自動變成計時掣。', 'One step per line. Writing “steam for 10 minutes” turns into a timer button. ')}${stepNote ? html`<strong class="parse-note">${icon('check')}${stepNote}</strong>` : ''}`,
           })}
-          ${field('小貼士', area('tips', v.tips, 3, '例如：蛋液過篩會更滑'), { id: 'f-tips' })}
-          ${field('我的筆記', area('notes', v.notes, 3, '例如：屋企人鍾意甜啲，糖加多半茶匙'), { id: 'f-notes', help: '只係你自己睇，分享食譜時唔會傳出去。' })}
-          ${field('標籤', text('tags', v.tags, { placeholder: '例如：家常、快手、送飯', max: 200 }), { id: 'f-tags', help: '用頓號、逗號或者空格分開。' })}
-          ${field('來源', text('source', v.source, { placeholder: '例如：媽媽、某某網站', max: 300 }), { id: 'f-source' })}
+          ${field(L('小貼士', 'Tips'), area('tips', v.tips, 3, L('例如：蛋液過篩會更滑', 'e.g. Strain the egg for a silkier finish')), { id: 'f-tips' })}
+          ${field(L('我的筆記', 'My notes'), area('notes', v.notes, 3, L('例如：屋企人鍾意甜啲，糖加多半茶匙', 'e.g. The family likes it sweeter, add ½ tsp more sugar')), { id: 'f-notes', help: L('只係你自己睇，分享食譜時唔會傳出去。', 'Just for you. Not included when you share the recipe.') })}
+          ${field(L('標籤', 'Tags'), text('tags', v.tags, { placeholder: L('例如：家常、快手、送飯', 'e.g. home-style, quick, goes with rice'), max: 200 }), { id: 'f-tags', help: L('用頓號、逗號或者空格分開。', 'Separate with commas.') })}
+          ${field(L('來源', 'Source'), text('source', v.source, { placeholder: L('例如：媽媽、某某網站', 'e.g. Mum, a website'), max: 300 }), { id: 'f-source' })}
 
           ${!v.photo
             ? html`<fieldset class="field">
-                <legend class="field-label">冇相時嘅封面</legend>
+                <legend class="field-label">${L('冇相時嘅封面', 'Cover without a photo')}</legend>
                 <div class="glaze-row">
                   <span class="glaze-preview">${photo({ title: v.title, mark: v.mark || suggestMark(v.title, v.ingredients), glaze: v.glaze })}</span>
                   <div class="glaze-controls">
-                    <label class="glaze-mark"><span>封面字</span><input class="input" data-input="draft" data-field="mark" value=${v.mark} maxlength="2" placeholder=${suggestMark(v.title, v.ingredients)} autocomplete="off"></label>
-                    <div class="glaze-swatches" role="group" aria-label="顏色">
+                    <label class="glaze-mark"><span>${L('封面字', 'Character')}</span><input class="input" data-input="draft" data-field="mark" value=${v.mark} maxlength="2" placeholder=${suggestMark(v.title, v.ingredients)} autocomplete="off"></label>
+                    <div class="glaze-swatches" role="group" aria-label=${L('顏色', 'Colour')}>
                       ${GLAZES.map((g) => html`<button type="button" class=${cls('swatch', `glaze-${g.id}`, v.glaze === g.id && 'on')} data-act="draft-set" data-field="glaze" data-value=${g.id} aria-pressed=${v.glaze === g.id ? 'true' : 'false'} title=${g.label}><span class="sr-only">${g.label}</span></button>`)}
                     </div>
                   </div>
@@ -297,10 +308,10 @@ export default {
             : ''}
 
           <div class="editor-bar">
-            ${!isNew ? html`<button type="button" class="btn btn-ghost danger" data-act="draft-delete">${icon('trash')}<span>刪除</span></button>` : ''}
+            ${!isNew ? html`<button type="button" class="btn btn-ghost danger" data-act="draft-delete">${icon('trash')}<span>${L('刪除', 'Delete')}</span></button>` : ''}
             <span class="editor-bar-gap"></span>
-            <button type="button" class="btn btn-ghost" data-act="draft-cancel">取消</button>
-            <button type="submit" class="btn btn-primary">${icon('check')}<span>儲存</span></button>
+            <button type="button" class="btn btn-ghost" data-act="draft-cancel">${L('取消', 'Cancel')}</button>
+            <button type="submit" class="btn btn-primary">${icon('check')}<span>${L('儲存', 'Save')}</span></button>
           </div>
         </form>
         ${preview(d)}
@@ -376,29 +387,41 @@ export default {
       if (!d?.paste.trim()) return;
       const hasContent = d.data.title.trim() || d.data.ingredients.trim() || d.data.steps.trim();
       if (hasContent) {
-        const ok = await confirmDialog({ title: '用貼上嘅內容取代？', body: '菜名、材料、做法同小貼士會換成貼上嘅內容。', confirmLabel: '取代' });
+        const ok = await confirmDialog({
+          title: L('用貼上嘅內容取代？', 'Replace with the pasted recipe?'),
+          body: L('菜名、材料、做法同小貼士會換成貼上嘅內容。', 'The name, ingredients, method and tips will be replaced by what you pasted.'),
+          confirmLabel: L('取代', 'Replace'),
+        });
         if (!ok) return;
       }
       const p = fillFromText(d, d.paste);
       const n = parseIngredients(p.ingredients).filter((x) => x.type === 'item').length;
       d.pasteOpen = false;
-      d.parsedNote = p.title || n || p.steps.length ? `已經拆開：${n} 樣材料、${p.steps.length} 個步驟。請檢查一下先儲存。` : '';
+      d.parsedNote = p.title || n || p.steps.length
+        ? L(`已經拆開：${n} 樣材料、${p.steps.length} 個步驟。請檢查一下先儲存。`, `Split into ${n} ingredient${n === 1 ? '' : 's'} and ${p.steps.length} step${p.steps.length === 1 ? '' : 's'}. Check it over before saving.`)
+        : '';
       persist();
       rerender();
-      if (!p.title && !n && !p.steps.length) toast('拆唔到內容，試吓喺材料同做法前面加「材料：」「做法：」。');
+      if (!p.title && !n && !p.steps.length) toast(L('拆唔到內容，試吓喺材料同做法前面加「材料：」「做法：」。', 'Couldn’t split that. Try adding “Ingredients:” and “Method:” headings.'));
     },
     'draft-discard'() {
       const key = ui.draft?.key;
       forget();
       if (key) {
         rerender();
-        toast('已放棄修改');
+        toast(L('已放棄修改', 'Changes discarded'));
       }
     },
     async 'draft-cancel'(_, el, route) {
       const d = ui.draft;
       if (d?.dirty) {
-        const ok = await confirmDialog({ title: '唔儲存就離開？', body: '你改咗嘅嘢會冇咗。', confirmLabel: '唔儲存', cancelLabel: '繼續編輯', danger: true });
+        const ok = await confirmDialog({
+          title: L('唔儲存就離開？', 'Leave without saving?'),
+          body: L('你改咗嘅嘢會冇咗。', 'Your changes will be lost.'),
+          confirmLabel: L('唔儲存', 'Don’t save'),
+          cancelLabel: L('繼續編輯', 'Keep editing'),
+          danger: true,
+        });
         if (!ok) return;
       }
       forget();
@@ -407,14 +430,14 @@ export default {
     async 'draft-delete'(_, el, route) {
       const r = getRecipe(route.id);
       if (!r) return;
-      const ok = await confirmDialog({ title: `刪除「${r.title}」？`, body: '刪除之後幾秒內仲可以復原。', confirmLabel: '刪除', danger: true });
+      const ok = await confirmDialog({ title: L(`刪除「${r.title}」？`, `Delete “${r.title}”?`), body: L('刪除之後幾秒內仲可以復原。', 'You can undo for a few seconds.'), confirmLabel: L('刪除', 'Delete'), danger: true });
       if (!ok) return;
       forget();
       const removed = await deleteRecipe(r.id);
       go('/recipes', {}, { replace: true });
-      toast(`已刪除「${r.title}」`, {
+      toast(L(`已刪除「${r.title}」`, `Deleted “${r.title}”`), {
         action: {
-          label: '復原',
+          label: L('復原', 'Undo'),
           run: async () => {
             await restoreRecipe(removed);
             go(`/recipe/${r.id}`);
@@ -431,17 +454,17 @@ export default {
         d.error = 'title';
         rerender();
         requestAnimationFrame(() => document.getElementById('f-title')?.focus());
-        toast('要寫菜名先可以儲存。');
+        toast(L('要寫菜名先可以儲存。', 'Add a dish name before saving.'));
         return;
       }
       const saved = await saveRecipe(toInput(d.data, route.id || undefined));
       if (!saved) {
-        toast('儲存唔到，請再試一次。');
+        toast(L('儲存唔到，請再試一次。', 'Couldn’t save. Please try again.'));
         return;
       }
       forget();
       go(`/recipe/${saved.id}`, {}, { replace: true });
-      toast(route.id ? '已儲存修改' : `已加入「${saved.title}」`);
+      toast(route.id ? L('已儲存修改', 'Changes saved') : L(`已加入「${saved.title}」`, `Added “${saved.title}”`));
     },
   },
 };

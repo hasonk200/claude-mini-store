@@ -15,7 +15,7 @@ import { UNIT_MODES } from './recipe.js';
 import { pageHead } from './parts.js';
 import { toast } from '../ui.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 const THEMES = [
   { id: 'auto', get label() { return L('跟系統', 'Auto'); } },

@@ -91,8 +91,9 @@ function planList(day) {
     );
   }
   return html`<ul class="plan-today">
-    ${entries.map((e) => {
-      const r = e.recipeId ? getRecipe(e.recipeId) : null;
+    ${entries.map((entry) => {
+      const r = entry.recipeId ? getRecipe(entry.recipeId) : null;
+      const e = r ? { ...entry, title: r.title } : entry;
       return html`<li class=${cls('plan-row', e.done && 'is-done')} data-key=${`pt-${e.id}`}>
         <span class="plan-row-photo">${r ? photo(r) : photo({ title: e.title })}</span>
         <span class="plan-row-text">

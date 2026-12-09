@@ -282,6 +282,11 @@ function applyTheme() {
   const before = lang();
   setLang(state.settings.lang);
   if (lang() !== before) relocalize();
+  // index.html 入面固定嘅字
+  const skip = document.querySelector('.skip-link');
+  if (skip) skip.textContent = toOut(L('跳到主要內容', 'Skip to main content'));
+  document.getElementById('nav')?.setAttribute('aria-label', toOut(L('主要分頁', 'Main')));
+  document.getElementById('timers')?.setAttribute('aria-label', toOut(L('計時器', 'Timers')));
   const t = state.settings.theme;
   const root = document.documentElement;
   if (t === 'light' || t === 'dark') root.dataset.theme = t;

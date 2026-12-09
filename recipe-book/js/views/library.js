@@ -20,12 +20,14 @@ const EN_SKIP = new Set([
   'plain', 'white', 'red', 'green', 'black', 'extra', 'virgin', 'spring', 'baby', 'shredded', 'grated', 'peeled', 'leftover',
 ]);
 const singular = (w) => (/ies$/.test(w) ? w.replace(/ies$/, 'y') : /(o|ch|sh|x)es$/.test(w) ? w.replace(/es$/, '') : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+// 回傳 [[合併用嘅鍵, 掣上面顯示嘅字]]
 function fridgeWords(name) {
   if (!isLatinText(name)) {
     const n = canonicalName(name);
-    return n && n.length <= 4 ? [n] : [];
+    const label = name.replace(/(碎|片|絲|粒|段|末|蓉|丁)$/u, '') || name;
+    return n && n.length <= 4 ? [[n, [...label].length <= 4 ? label : n]] : [];
   }
-  return name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !EN_SKIP.has(w)).map(singular);
+  return name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !EN_SKIP.has(w)).map((w) => [singular(w), singular(w)]);
 }
 
 let commonCache = { key: '', list: [] };
@@ -34,18 +36,20 @@ function commonIngredients() {
   const key = state.recipes.map((r) => `${r.updatedAt}${r.translated ? 'e' : ''}`).join(',');
   if (commonCache.key === key) return commonCache.list;
   const count = new Map();
+  const labels = new Map();
   for (const r of state.recipes) {
     const seen = new Set();
     for (const it of ingredientItems(r.ingredients)) {
       if (isPantry(it.name, state.settings.pantry)) continue;
-      for (const n of fridgeWords(it.name)) {
+      for (const [n, label] of fridgeWords(it.name)) {
         if (seen.has(n)) continue;
         seen.add(n);
+        if (!labels.has(n)) labels.set(n, label);
         count.set(n, (count.get(n) || 0) + 1);
       }
     }
   }
-  const list = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n]) => n);
+  const list = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n]) => labels.get(n));
   commonCache = { key, list };
   return list;
 }
