@@ -1,4 +1,5 @@
 // 網址 #/… → 畫面。全部用 hash，放喺 GitHub Pages 都唔使伺服器設定。
+import { L } from './i18n.js';
 
 const ROUTES = [
   ['today', /^\/?(?:today)?$/],
@@ -40,11 +41,11 @@ export function href(path, query = {}) {
 
 /** 主要分頁（手機底部、桌面側邊）。 */
 export const TABS = [
-  { id: 'today', label: '今日', icon: 'today', path: '/' },
-  { id: 'library', label: '食譜', icon: 'book', path: '/recipes' },
-  { id: 'guides', label: '食材', icon: 'cleaver', path: '/guides' },
-  { id: 'plan', label: '餐單', icon: 'calendar', path: '/plan' },
-  { id: 'shopping', label: '買餸', icon: 'basket', path: '/shopping' },
+  { id: 'today', get label() { return L('今日', 'Today'); }, icon: 'today', path: '/' },
+  { id: 'library', get label() { return L('食譜', 'Recipes'); }, icon: 'book', path: '/recipes' },
+  { id: 'guides', get label() { return L('食材', 'Cuts'); }, icon: 'cleaver', path: '/guides' },
+  { id: 'plan', get label() { return L('餐單', 'Plan'); }, icon: 'calendar', path: '/plan' },
+  { id: 'shopping', get label() { return L('買餸', 'Shopping'); }, icon: 'basket', path: '/shopping' },
 ];
 
 /** 每個畫面屬於邊個分頁（底部分頁列要亮邊個）。 */

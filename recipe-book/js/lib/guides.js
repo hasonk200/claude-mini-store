@@ -1,15 +1,16 @@
 // 食材筆記：每個部位／食材一頁（點揀、點切、煮乜好）。檢查、配對食譜、搜尋。純函式。
+import { L } from '../i18n.js';
 import { clip, normalize, splitTerms } from './text.js';
 import { ingredientItems } from './ingredients.js';
 import { isPhotoRef } from './recipe.js';
 
 export const GUIDE_GROUPS = [
-  { id: 'pork', label: '豬肉' },
-  { id: 'beef', label: '牛肉' },
-  { id: 'chicken', label: '雞和家禽' },
-  { id: 'seafood', label: '魚和海鮮' },
-  { id: 'veg', label: '蔬菜' },
-  { id: 'other', label: '其他' },
+  { id: 'pork', get label() { return L('豬肉', 'Pork'); } },
+  { id: 'beef', get label() { return L('牛肉', 'Beef'); } },
+  { id: 'chicken', get label() { return L('雞和家禽', 'Chicken & poultry'); } },
+  { id: 'seafood', get label() { return L('魚和海鮮', 'Fish & seafood'); } },
+  { id: 'veg', get label() { return L('蔬菜', 'Vegetables'); } },
+  { id: 'other', get label() { return L('其他', 'Other'); } },
 ];
 export const GUIDE_GROUP_IDS = GUIDE_GROUPS.map((g) => g.id);
 export const guideGroupLabel = (id) => (GUIDE_GROUPS.find((g) => g.id === id) || GUIDE_GROUPS[GUIDE_GROUPS.length - 1]).label;

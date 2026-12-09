@@ -1,5 +1,6 @@
 // 各頁共用嘅小部件：相片、食譜卡、時間份量、最愛按鈕、頁頭、空白提示、篩選藥丸。
 import { html, raw, cls } from '../dom.js';
+import { L } from '../i18n.js';
 import { icon } from '../icons.js';
 import { photoURL } from '../store.js';
 import { escapeHtml } from '../lib/text.js';
@@ -20,8 +21,8 @@ export function photo(item, { size = 'sm', eager = false, alt = '', cls: extra =
 export function metaRow(r, { difficulty = false, servings } = {}) {
   const min = totalMinutes(r);
   return html`<ul class="meta">
-    ${min ? html`<li>${icon('clock')}<span>約 ${minutesLabel(min)}</span></li>` : ''}
-    <li>${icon('people')}<span>${servings || r.servings} 人份</span></li>
+    ${min ? html`<li>${icon('clock')}<span>${L(`約 ${minutesLabel(min)}`, `About ${minutesLabel(min)}`)}</span></li>` : ''}
+    <li>${icon('people')}<span>${L(`${servings || r.servings} 人份`, `Serves ${servings || r.servings}`)}</span></li>
     ${difficulty ? html`<li>${icon('flame')}<span>${difficultyLabel(r.difficulty)}</span></li>` : ''}
   </ul>`;
 }
@@ -30,9 +31,9 @@ export function metaRow(r, { difficulty = false, servings } = {}) {
 export function favButton(r, { variant = 'pill' } = {}) {
   const on = Boolean(r.favorite);
   if (variant === 'icon') {
-    return html`<button type="button" class=${cls('fav-icon', on && 'on')} data-act="fav" data-id=${r.id} aria-pressed=${on ? 'true' : 'false'} aria-label="加入最愛">${icon(on ? 'heartFill' : 'heart')}</button>`;
+    return html`<button type="button" class=${cls('fav-icon', on && 'on')} data-act="fav" data-id=${r.id} aria-pressed=${on ? 'true' : 'false'} aria-label=${L('加入最愛', 'Favourite')}>${icon(on ? 'heartFill' : 'heart')}</button>`;
   }
-  return html`<button type="button" class=${cls('fav-pill', on && 'on')} data-act="fav" data-id=${r.id} aria-pressed=${on ? 'true' : 'false'}>${icon(on ? 'heartFill' : 'heart')}<span>${on ? '已加入最愛' : '加入最愛'}</span></button>`;
+  return html`<button type="button" class=${cls('fav-pill', on && 'on')} data-act="fav" data-id=${r.id} aria-pressed=${on ? 'true' : 'false'}>${icon(on ? 'heartFill' : 'heart')}<span>${on ? L('已加入最愛', 'Favourited') : L('加入最愛', 'Favourite')}</span></button>`;
 }
 
 /** 食譜卡：相片在上，宋體菜名，一行簡介，時間、份量，最愛按鈕。成張卡撳落去都會開食譜。 */
@@ -57,7 +58,7 @@ export function miniCard(r) {
     <a class="mini-link" href=${`#/recipe/${r.id}`}>
       <span class="mini-photo">${photo(r)}</span>
       <span class="mini-title">${r.title}</span>
-      ${min ? html`<span class="mini-meta">${icon('clock')}約 ${minutesLabel(min)}</span>` : ''}
+      ${min ? html`<span class="mini-meta">${icon('clock')}${L(`約 ${minutesLabel(min)}`, `${minutesLabel(min)}`)}</span>` : ''}
     </a>
   </li>`;
 }
@@ -65,7 +66,7 @@ export function miniCard(r) {
 /** 頁頭：標題＋右邊按鈕；back 係冇上一頁時返去嘅地方。 */
 export function pageHead(title, { sub = '', actions = '', back = null } = {}) {
   return html`<header class="page-head">
-    ${back ? html`<button type="button" class="icon-btn back-btn" data-act="back" data-fallback=${back} aria-label="返回">${icon('back')}</button>` : ''}
+    ${back ? html`<button type="button" class="icon-btn back-btn" data-act="back" data-fallback=${back} aria-label=${L('返回', 'Back')}>${icon('back')}</button>` : ''}
     <div class="page-head-text">
       <h1 class="page-title" id="page-title" tabindex="-1">${title}</h1>
       ${sub ? html`<p class="page-sub">${sub}</p>` : ''}

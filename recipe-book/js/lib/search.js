@@ -1,4 +1,5 @@
 // 搜尋、雪櫃配對、今餐推介。純函式。
+import { L, isEn } from '../i18n.js';
 import { normalize, splitTerms } from './text.js';
 import { ingredientItems } from './ingredients.js';
 import { isPantry, canonicalName } from './shopping.js';
@@ -15,6 +16,7 @@ function indexOf(recipe) {
   idx = {
     updatedAt: recipe.updatedAt,
     title: normalize(recipe.title),
+    alt: normalize(recipe.zhTitle || ''), // 英文介面：中文原名都搜到
     tags: (recipe.tags || []).map(normalize),
     ingredients: items.map((i) => normalize(i.name)),
     summary: normalize(recipe.summary),
@@ -35,6 +37,7 @@ export function scoreRecipe(recipe, terms) {
     if (idx.title === t) s += 30;
     else if (idx.title.startsWith(t)) s += 18;
     else if (idx.title.includes(t)) s += 12;
+    else if (idx.alt && idx.alt.includes(t)) s += 12;
     if (idx.tags.some((x) => x === t)) s += 8;
     else if (idx.tags.some((x) => x.includes(t))) s += 5;
     if (idx.ingredients.some((x) => x === t)) s += 6;
@@ -48,16 +51,17 @@ export function scoreRecipe(recipe, terms) {
 }
 
 export const SORTS = [
-  { id: 'smart', label: '最合適' },
-  { id: 'recent', label: '最近煮過' },
-  { id: 'often', label: '最常煮' },
-  { id: 'quick', label: '最快煮好' },
-  { id: 'new', label: '最新加入' },
-  { id: 'name', label: '名稱' },
+  { id: 'smart', get label() { return L('最合適', 'Best match'); } },
+  { id: 'recent', get label() { return L('最近煮過', 'Recently cooked'); } },
+  { id: 'often', get label() { return L('最常煮', 'Most cooked'); } },
+  { id: 'quick', get label() { return L('最快煮好', 'Quickest'); } },
+  { id: 'new', get label() { return L('最新加入', 'Newest'); } },
+  { id: 'name', get label() { return L('名稱', 'Name'); } },
 ];
 
 const lastCooked = (r) => (r.cooked && r.cooked.length ? r.cooked[r.cooked.length - 1] : '');
-const collator = typeof Intl !== 'undefined' ? new Intl.Collator('zh-Hant-HK') : null;
+const collators = {};
+const collatorFor = (loc) => (typeof Intl === 'undefined' ? null : (collators[loc] ||= new Intl.Collator(loc)));
 
 /**
  * 搜尋與篩選。opts：{ category, favorites, maxMinutes, sort }。
@@ -83,7 +87,10 @@ export function searchRecipes(recipes, query, opts = {}) {
     often: (a, b) => (b.recipe.cooked?.length || 0) - (a.recipe.cooked?.length || 0) || b.score - a.score,
     quick: (a, b) => (totalMinutes(a.recipe) || 9999) - (totalMinutes(b.recipe) || 9999),
     new: (a, b) => b.recipe.createdAt - a.recipe.createdAt,
-    name: (a, b) => (collator ? collator.compare(a.recipe.title, b.recipe.title) : a.recipe.title.localeCompare(b.recipe.title)),
+    name: (a, b) => {
+      const c = collatorFor(isEn() ? 'en' : 'zh-Hant-HK');
+      return c ? c.compare(a.recipe.title, b.recipe.title) : a.recipe.title.localeCompare(b.recipe.title);
+    },
   }[sort] || ((a, b) => b.score - a.score);
   return out.sort(by);
 }

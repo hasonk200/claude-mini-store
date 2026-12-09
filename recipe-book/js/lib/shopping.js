@@ -1,16 +1,17 @@
 // 買餸清單：分類、合併份量、常備材料、轉成文字。純函式。
+import { L, isEn } from '../i18n.js';
 import { normalize } from './text.js';
 import { unitInfo, formatAmount } from './ingredients.js';
 
 export const AISLES = [
-  { id: 'veg', label: '蔬菜水果' },
-  { id: 'meat', label: '肉類' },
-  { id: 'seafood', label: '魚和海鮮' },
-  { id: 'chilled', label: '蛋、奶、豆腐' },
-  { id: 'staple', label: '米麵乾貨' },
-  { id: 'sauce', label: '醬料調味' },
-  { id: 'frozen', label: '急凍' },
-  { id: 'other', label: '其他' },
+  { id: 'veg', get label() { return L('蔬菜水果', 'Fruit & veg'); } },
+  { id: 'meat', get label() { return L('肉類', 'Meat'); } },
+  { id: 'seafood', get label() { return L('魚和海鮮', 'Fish & seafood'); } },
+  { id: 'chilled', get label() { return L('蛋、奶、豆腐', 'Eggs, dairy & tofu'); } },
+  { id: 'staple', get label() { return L('米麵乾貨', 'Rice, noodles & dry goods'); } },
+  { id: 'sauce', get label() { return L('醬料調味', 'Sauces & seasoning'); } },
+  { id: 'frozen', get label() { return L('急凍', 'Frozen'); } },
+  { id: 'other', get label() { return L('其他', 'Other'); } },
 ];
 export const AISLE_IDS = AISLES.map((a) => a.id);
 export const aisleLabel = (id) => (AISLES.find((a) => a.id === id) || AISLES[AISLES.length - 1]).label;
@@ -43,6 +44,52 @@ const RULES = {
   ],
   frozen: ['急凍', '冷凍', '雪藏', '冰粒', '雪糕', '魚蛋', '魚丸', '餃'],
 };
+// 英文關鍵字（同樣係長嘅先配對：eggplant 入蔬果、oyster sauce 入調味、coconut milk 入乾貨）。
+const RULES_EN = {
+  veg: [
+    'onion', 'shallot', 'garlic', 'ginger', 'tomato', 'potato', 'carrot', 'bell pepper', 'green pepper', 'red pepper',
+    'capsicum', 'chili', 'chilli', 'mushroom', 'shiitake', 'enoki', 'cabbage', 'lettuce', 'broccoli', 'spinach', 'choy',
+    'cucumber', 'eggplant', 'aubergine', 'zucchini', 'courgette', 'celery', 'corn', 'lemon', 'lime', 'orange', 'apple',
+    'banana', 'mango', 'strawberr', 'berry', 'avocado', 'coriander', 'cilantro', 'basil', 'mint', 'parsley', 'scallion',
+    'spring onion', 'green onion', 'leek', 'pumpkin', 'squash', 'bean sprout', 'sprout', 'radish', 'daikon', 'lotus root',
+    'bamboo shoot', 'pea', 'snow pea', 'snap pea', 'green bean', 'kale', 'herb', 'pomelo', 'grapefruit', 'grape', 'kiwi',
+    'pear', 'peach', 'olive', 'vegetable', 'veggie', 'salad', 'fruit', 'rosemary', 'thyme', 'dill', 'gai lan', 'kailan',
+  ],
+  meat: [
+    'beef', 'pork', 'chicken', 'duck', 'goose', 'lamb', 'mutton', 'meat', 'rib', 'wing', 'belly', 'steak', 'bacon', 'ham',
+    'sausage', 'char siu', 'mince', 'thigh', 'drumstick', 'chop', 'loin', 'brisket', 'chuck', 'sirloin', 'shank', 'oxtail',
+    'turkey', 'liver', 'breast',
+  ],
+  seafood: [
+    'fish', 'prawn', 'shrimp', 'crab', 'scallop', 'clam', 'squid', 'cuttlefish', 'mussel', 'oyster', 'sea bass', 'bass',
+    'salmon', 'tuna', 'cod', 'seafood', 'lobster', 'abalone', 'anchov', 'octopus', 'salted fish',
+  ],
+  chilled: [
+    'egg', 'milk', 'evaporated milk', 'condensed milk', 'cream', 'cheese', 'butter', 'yogurt', 'yoghurt', 'tofu', 'bean curd',
+    'tofu skin', 'soy milk', 'kimchi', 'parmesan', 'mozzarella', 'salted egg', 'century egg',
+  ],
+  staple: [
+    'rice', 'noodle', 'spaghetti', 'pasta', 'udon', 'vermicelli', 'macaroni', 'bread', 'toast', 'flour', 'oat', 'bean',
+    'red bean', 'mung bean', 'soybean', 'dried shiitake', 'dried mushroom', 'wood ear', 'seaweed', 'nori', 'kelp',
+    'tangerine peel', 'tea', 'coffee', 'coconut milk', 'coconut cream', 'luncheon meat', 'spam', 'instant noodle', 'ramen',
+    'stock', 'broth', 'chicken stock', 'chicken broth', 'beef stock', 'sesame', 'peanut', 'peanut butter', 'cashew', 'almond',
+    'cornflake', 'dried chili', 'dried chilli', 'dried shrimp', 'dried scallop', 'sago', 'tapioca', 'breadcrumb', 'panko',
+    'tortilla', 'wrapper', 'glass noodle', 'rice cake', 'chickpea', 'lentil', 'quinoa', 'egg noodle', 'canned', 'red date',
+    'jujube', 'goji',
+  ],
+  sauce: [
+    'sauce', 'soy sauce', 'oyster sauce', 'fish sauce', 'hoisin', 'ketchup', 'tomato paste', 'tomato sauce', 'vinegar',
+    'wine', 'shaoxing', 'mirin', 'sake', 'msg', 'salt', 'sugar', 'honey', 'pepper', 'white pepper', 'black pepper',
+    'peppercorn', 'star anise', 'cinnamon', 'bay leaf', 'five-spice', 'five spice', 'curry', 'curry paste', 'chili powder',
+    'chili flakes', 'chili oil', 'chilli flakes', 'doubanjiang', 'bean paste', 'cumin', 'cornstarch', 'corn starch',
+    'cornflour', 'potato starch', 'starch', 'oil', 'sesame oil', 'chicken powder', 'bouillon', 'spice', 'paprika', 'oregano',
+    'garlic powder', 'onion powder', 'mustard', 'mayonnaise', 'mayo', 'cocoa', 'baking powder', 'baking soda', 'vanilla',
+    'gochujang', 'miso', 'sriracha', 'syrup', 'black bean', 'fermented', 'seasoning', 'stock cube', 'rock sugar',
+    'rice wine', 'cooking wine', 'rice vinegar', 'chicken powder',
+  ],
+  frozen: ['frozen', 'ice cube', 'ice cream', 'crushed ice', 'fish ball', 'dumpling'],
+};
+for (const [aisle, words] of Object.entries(RULES_EN)) RULES[aisle].push(...words);
 const RULE_LIST = Object.entries(RULES)
   .flatMap(([aisle, words]) => words.map((w) => ({ aisle, w: normalize(w) })))
   .sort((a, b) => b.w.length - a.w.length);
@@ -58,16 +105,27 @@ export function aisleFor(name) {
 // ---------- 常備材料 ----------
 
 /** 水永遠不加入清單。 */
-const WATER = new Set(['水', '清水', '熱水', '凍水', '冰水', '滾水', '暖水', '溫水', '開水', '冷水', '水或高湯']);
+const WATER = new Set(
+  [
+    '水', '清水', '熱水', '凍水', '冰水', '滾水', '暖水', '溫水', '開水', '冷水', '水或高湯',
+    'water', 'cold water', 'hot water', 'warm water', 'boiling water', 'ice water', 'iced water', 'tap water',
+  ].map(normalize),
+);
 export const DEFAULT_PANTRY = ['鹽', '糖', '油', '生抽', '老抽', '生粉', '胡椒粉', '麻油'];
 const PANTRY_ALIASES = {
-  油: ['食用油', '生油', '植物油', '花生油', '粟米油', '菜油'],
-  糖: ['白糖', '砂糖', '細砂糖', '幼糖'],
-  鹽: ['食鹽', '幼鹽', '海鹽'],
-  胡椒粉: ['白胡椒粉', '胡椒', '白胡椒'],
-  生粉: ['粟粉', '太白粉', '玉米澱粉', '芡粉'],
-  生抽: ['醬油', '豉油'],
+  油: ['食用油', '生油', '植物油', '花生油', '粟米油', '菜油', 'oil', 'cooking oil', 'vegetable oil', 'neutral oil', 'peanut oil', 'canola oil', 'corn oil'],
+  糖: ['白糖', '砂糖', '細砂糖', '幼糖', 'sugar', 'white sugar', 'caster sugar', 'granulated sugar'],
+  鹽: ['食鹽', '幼鹽', '海鹽', 'salt', 'sea salt', 'table salt', 'kosher salt'],
+  胡椒粉: ['白胡椒粉', '胡椒', '白胡椒', 'white pepper', 'ground white pepper', 'pepper', 'ground pepper'],
+  生粉: ['粟粉', '太白粉', '玉米澱粉', '芡粉', 'cornstarch', 'corn starch', 'cornflour', 'potato starch'],
+  生抽: ['醬油', '豉油', 'soy sauce', 'light soy sauce'],
+  老抽: ['dark soy sauce'],
+  麻油: ['sesame oil'],
 };
+const PANTRY_ALIAS_MAP = new Map(Object.entries(PANTRY_ALIASES).map(([k, v]) => [normalize(k), new Set(v.map(normalize))]));
+// 預設常備材料喺英文介面嘅講法（用戶自己加嘅字照原樣顯示）。
+const PANTRY_EN = { 鹽: 'Salt', 糖: 'Sugar', 油: 'Oil', 生抽: 'Light soy sauce', 老抽: 'Dark soy sauce', 生粉: 'Cornstarch', 胡椒粉: 'White pepper', 麻油: 'Sesame oil' };
+export const pantryLabel = (word) => (isEn() && PANTRY_EN[word]) || word;
 
 export function isWater(name) {
   return WATER.has(normalize(name));
@@ -81,7 +139,7 @@ export function isPantry(name, pantry = DEFAULT_PANTRY) {
     const w = normalize(word);
     if (!w) continue;
     if (n === w) return true;
-    if ((PANTRY_ALIASES[word] || []).some((a) => normalize(a) === n)) return true;
+    if (PANTRY_ALIAS_MAP.get(w)?.has(n)) return true;
   }
   return false;
 }
@@ -94,15 +152,31 @@ const NAME_ALIASES = {
   蔥花: '蔥', 青蔥: '蔥', 蔥段: '蔥', 香蔥: '蔥',
   蛋: '雞蛋', 西紅柿: '番茄', 土豆: '薯仔', 馬鈴薯: '薯仔', 胡蘿蔔: '甘筍', 紅蘿蔔: '甘筍', 香菜: '芫荽',
 };
+Object.assign(NAME_ALIASES, {
+  'garlic cloves': 'garlic', 'garlic clove': 'garlic', 'minced garlic': 'garlic', 'chopped garlic': 'garlic',
+  'ginger slices': 'ginger', 'sliced ginger': 'ginger', 'minced ginger': 'ginger',
+  'spring onions': 'spring onion', scallion: 'spring onion', scallions: 'spring onion', 'green onion': 'spring onion',
+  'green onions': 'spring onion', eggs: 'egg', 'large eggs': 'egg', 'large egg': 'egg',
+});
+const ALIAS_MAP = new Map(Object.entries(NAME_ALIASES).map(([k, v]) => [normalize(k), v]));
 const PREP = /(碎|片|絲|粒|段|末|蓉|丁)$/u;
+// 英文眾數 → 單數（只係合併用嘅鍵）：tomatoes → tomato、ribs → rib。
+const singular = (n) => {
+  if (!/^[a-z0-9'-]+$/.test(n)) return n;
+  if (/ies$/.test(n)) return n.replace(/ies$/, 'y');
+  if (/(o|ch|sh|x)es$/.test(n)) return n.replace(/es$/, '');
+  if (/[^s]s$/.test(n)) return n.slice(0, -1);
+  return n;
+};
 
-/** 合併用的鍵：「豬肉碎」「豬肉片」都變成「豬肉」。 */
+/** 合併用的鍵：「豬肉碎」「豬肉片」都變成「豬肉」；「eggs」「egg」都變成「egg」。 */
 export function canonicalName(name) {
   let n = normalize(name);
-  if (NAME_ALIASES[n]) return normalize(NAME_ALIASES[n]);
+  if (ALIAS_MAP.has(n)) return normalize(ALIAS_MAP.get(n));
   const stripped = n.replace(PREP, '');
   if (stripped.length >= 2) n = stripped;
-  return NAME_ALIASES[n] ? normalize(NAME_ALIASES[n]) : n;
+  n = singular(n);
+  return ALIAS_MAP.has(n) ? normalize(ALIAS_MAP.get(n)) : n;
 }
 
 // ---------- 份量合併 ----------
@@ -147,11 +221,11 @@ export function addPart(parts, part) {
   return list;
 }
 
-/** 顯示份量：「8 隻」「450 克 + 1 盒」；只有「少許」就顯示少許。 */
-export function formatParts(parts) {
+/** 顯示份量：「8 隻」「450 克 + 1 盒」；只有「少許」就顯示少許。name：材料名（決定用中文定英文單位）。 */
+export function formatParts(parts, name) {
   const numeric = parts.filter((p) => p.qty != null);
   const show = numeric.length ? numeric : parts.slice(0, 1);
-  return show.map((p) => formatAmount({ type: 'item', ...p, approx: false })).filter(Boolean).join(' + ');
+  return show.map((p) => formatAmount({ type: 'item', ...p, approx: false }, name)).filter(Boolean).join(' + ');
 }
 
 let counter = 0;
@@ -174,7 +248,8 @@ export function addToList(list, incoming, { source = null, pantry = DEFAULT_PANT
       continue;
     }
     const key = canonicalName(ing.name);
-    let item = out.find((x) => !x.checked && x.key === key);
+    // 舊清單嘅鍵可能係舊規則計出嚟，所以連名一齊比。
+    let item = out.find((x) => !x.checked && (x.key === key || canonicalName(x.name) === key));
     if (!item) {
       item = {
         id: newId(),
@@ -189,7 +264,7 @@ export function addToList(list, incoming, { source = null, pantry = DEFAULT_PANT
       };
       out.push(item);
     } else if (normalize(item.name) !== normalize(ing.name)) {
-      const alias = NAME_ALIASES[normalize(ing.name)] || NAME_ALIASES[normalize(item.name)];
+      const alias = ALIAS_MAP.get(normalize(ing.name)) || ALIAS_MAP.get(normalize(item.name));
       if (alias) item.name = alias;
     }
     item.parts = addPart(item.parts, ing);
@@ -210,16 +285,16 @@ export function groupByAisle(list) {
 }
 
 /** 轉成可以貼去 WhatsApp 的文字。 */
-export function listToText(list, { title = '買餸清單' } = {}) {
+export function listToText(list, { title = L('買餸清單', 'Shopping list') } = {}) {
   const lines = [title];
   for (const g of groupByAisle(list)) {
-    lines.push('', `【${g.label}】`);
+    lines.push('', L(`【${g.label}】`, `[${g.label}]`));
     for (const item of g.items) {
-      const amount = formatParts(item.parts);
-      lines.push(`□ ${item.name}${amount ? ` ${amount}` : ''}${item.note ? `（${item.note}）` : ''}`);
+      const amount = formatParts(item.parts, item.name);
+      lines.push(`□ ${item.name}${amount ? ` ${amount}` : ''}${item.note ? L(`（${item.note}）`, ` (${item.note})`) : ''}`);
     }
   }
   const done = list.filter((x) => x.checked);
-  if (done.length) lines.push('', `已買：${done.map((x) => x.name).join('、')}`);
+  if (done.length) lines.push('', L(`已買：${done.map((x) => x.name).join('、')}`, `Bought: ${done.map((x) => x.name).join(', ')}`));
   return lines.join('\n');
 }

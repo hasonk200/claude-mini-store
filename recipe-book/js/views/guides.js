@@ -1,6 +1,7 @@
 // 食材筆記：每個部位一頁（點揀、點切、煮乜好），自動連去用到佢嘅食譜。
 // 匯出三個畫面：列表（預設）、內容 guideView、編輯 guideEditorView。
 import { html, raw, cls } from '../dom.js';
+import { L, isEn } from '../i18n.js';
 import { icon } from '../icons.js';
 import { ui, rerender, go, back, href } from '../ctx.js';
 import { state, getGuide, saveGuide, deleteGuide, restoreGuide, photoInfo, addShoppingText } from '../store.js';
@@ -11,14 +12,17 @@ import { pickPhoto } from './editor.js';
 import { toast, confirmDialog } from '../ui.js';
 
 const GROUP_GLAZE = { pork: 'copper', beef: 'amber', chicken: 'celadon', seafood: 'cobalt', veg: 'celadon', other: 'cobalt' };
-const guidePhoto = (g, opts = {}) => photo(g, { glaze: GROUP_GLAZE[g.group], mark: [...g.name][0], ...opts });
+// 英文介面：字牌照用中文名第一個字（「豬」比「P」好睇）。
+const guidePhoto = (g, opts = {}) => photo(g, { glaze: GROUP_GLAZE[g.group], mark: [...(isEn() && g.english ? g.english : g.name)][0], ...opts });
+// 第二個名（中文介面係英文名；英文介面係中文名）
+const altLang = () => (isEn() ? 'zh-Hant-HK' : 'en');
 
 function guideCard(g) {
   return html`<article class="card guide-card" data-key=${`gc-${g.id}`}>
     <div class="card-photo">${guidePhoto(g)}</div>
     <div class="card-body">
       <h3 class="card-title"><a class="card-link" href=${`#/guide/${g.id}`}>${g.name}</a></h3>
-      ${g.english ? html`<p class="guide-en" lang="en">${g.english}</p>` : ''}
+      ${g.english ? html`<p class="guide-en" lang=${altLang()}>${g.english}</p>` : ''}
       <p class="card-summary">${markdownSummary(g.body, 60)}</p>
     </div>
   </article>`;
@@ -27,7 +31,7 @@ function guideCard(g) {
 // ---------- 列表 ----------
 
 export default {
-  title: () => '食材筆記',
+  title: () => L('食材筆記', 'Cuts & ingredients'),
   render(route) {
     const q = route.query.q || '';
     const group = route.query.group || '';
@@ -36,23 +40,31 @@ export default {
     return html`<div class="guides">
       <header class="page-head">
         <div class="page-head-text">
-          <h1 class="page-title" id="page-title" tabindex="-1">食材筆記</h1>
-          <p class="page-sub">邊個部位做乜餸、點揀、點切，買餸前睇一睇</p>
+          <h1 class="page-title" id="page-title" tabindex="-1">${L('食材筆記', 'Cuts & ingredients')}</h1>
+          <p class="page-sub">${L('邊個部位做乜餸、點揀、點切，買餸前睇一睇', 'Which cut suits which dish, how to pick it and how to cut it. Have a look before you shop.')}</p>
         </div>
-        <div class="page-actions"><a class="btn btn-primary" href="#/guide-new">${icon('plus')}<span>加筆記</span></a></div>
+        <div class="page-actions"><a class="btn btn-primary" href="#/guide-new">${icon('plus')}<span>${L('加筆記', 'Add note')}</span></a></div>
       </header>
       <label class="search">
-        ${icon('search')}<span class="sr-only">搜尋食材筆記</span>
-        <input type="search" data-input="guide-q" value=${q} placeholder="例如：豬柳、牛腩、雞髀、Tenderloin" autocomplete="off" enterkeyhint="search">
+        ${icon('search')}<span class="sr-only">${L('搜尋食材筆記', 'Search notes')}</span>
+        <input type="search" data-input="guide-q" value=${q} placeholder=${L('例如：豬柳、牛腩、雞髀、Tenderloin', 'e.g. tenderloin, brisket, chicken thigh, 牛腩')} autocomplete="off" enterkeyhint="search">
       </label>
-      <div class="chips scroll" role="group" aria-label="分類">
-        ${chip('全部', { link: href('/guides', { q }), pressed: !group })}
+      <div class="chips scroll" role="group" aria-label=${L('分類', 'Categories')}>
+        ${chip(L('全部', 'All'), { link: href('/guides', { q }), pressed: !group })}
         ${GUIDE_GROUPS.filter((g) => state.guides.some((x) => x.group === g.id)).map((g) => chip(g.label, { link: href('/guides', { q, group: g.id }), pressed: group === g.id }))}
       </div>
       ${!list.length
         ? state.guides.length
-          ? emptyState({ title: `搵唔到「${q}」`, body: '試吓用中文或者英文名，或者撳「加筆記」自己寫一個。', action: html`<a class="btn btn-ghost" href="#/guides">睇晒全部</a>` })
-          : emptyState({ title: '未有食材筆記', body: '可以喺設定還原內建嘅筆記，或者自己寫。', action: html`<a class="btn btn-primary" href="#/guide-new">加筆記</a>` })
+          ? emptyState({
+              title: L(`搵唔到「${q}」`, `Nothing found for “${q}”`),
+              body: L('試吓用中文或者英文名，或者撳「加筆記」自己寫一個。', 'Try the Chinese or English name, or tap “Add note” to write one.'),
+              action: html`<a class="btn btn-ghost" href="#/guides">${L('睇晒全部', 'Show all')}</a>`,
+            })
+          : emptyState({
+              title: L('未有食材筆記', 'No notes yet'),
+              body: L('可以喺設定還原內建嘅筆記，或者自己寫。', 'Restore the built-in notes in Settings, or write your own.'),
+              action: html`<a class="btn btn-primary" href="#/guide-new">${L('加筆記', 'Add note')}</a>`,
+            })
         : grouped
           ? GUIDE_GROUPS.map((g) => {
               const items = list.filter((x) => x.group === g.id);
@@ -62,7 +74,7 @@ export default {
                 <div class="grid cards guide-grid">${items.map(guideCard)}</div>
               </section>`;
             })
-          : html`<p class="result-count" role="status">搵到 ${list.length} 個筆記</p><div class="grid cards guide-grid">${list.map(guideCard)}</div>`}
+          : html`<p class="result-count" role="status">${L(`搵到 ${list.length} 個筆記`, `${list.length} note${list.length === 1 ? '' : 's'} found`)}</p><div class="grid cards guide-grid">${list.map(guideCard)}</div>`}
     </div>`;
   },
   inputs: {
@@ -77,12 +89,15 @@ export default {
 function credit(g) {
   const info = photoInfo(g, 'guide');
   if (!info) return '';
-  if (!info.source) return html`<p class="photo-credit">${info.credit}</p>`;
-  return html`<p class="photo-credit">相片：<a href=${info.source} target="_blank" rel="noopener">${info.author}</a>／<a href=${info.licenseUrl} target="_blank" rel="noopener">${info.license}</a>（已裁切）</p>`;
+  if (!info.source) return html`<p class="photo-credit">${L(info.credit, String(info.credit).replace(/^相片：/, 'Photo: ').replace('／', ' / '))}</p>`;
+  return L(
+    html`<p class="photo-credit">相片：<a href=${info.source} target="_blank" rel="noopener">${info.author}</a>／<a href=${info.licenseUrl} target="_blank" rel="noopener">${info.license}</a>（已裁切）</p>`,
+    html`<p class="photo-credit">Photo: <a href=${info.source} target="_blank" rel="noopener">${info.author}</a> / <a href=${info.licenseUrl} target="_blank" rel="noopener">${info.license}</a> (cropped)</p>`,
+  );
 }
 
 function sideList(current) {
-  return html`<nav class="guide-side" aria-label="其他食材筆記">
+  return html`<nav class="guide-side" aria-label=${L('其他食材筆記', 'Other notes')}>
     ${GUIDE_GROUPS.map((grp) => {
       const items = state.guides.filter((g) => g.group === grp.id);
       if (!items.length) return '';
@@ -95,13 +110,13 @@ function sideList(current) {
 }
 
 export const guideView = {
-  title: (route) => getGuide(route.id)?.name || '食材筆記',
+  title: (route) => getGuide(route.id)?.name || L('食材筆記', 'Cuts & ingredients'),
   render(route) {
     const g = getGuide(route.id);
     if (!g) {
       return html`<div class="narrow">
-        <h1 class="sr-only" id="page-title" tabindex="-1">搵唔到呢個筆記</h1>
-        ${emptyState({ title: '搵唔到呢個筆記', body: '可能已經刪咗。', action: html`<a class="btn btn-ghost" href="#/guides">返去食材筆記</a>` })}
+        <h1 class="sr-only" id="page-title" tabindex="-1">${L('搵唔到呢個筆記', 'Note not found')}</h1>
+        ${emptyState({ title: L('搵唔到呢個筆記', 'Note not found'), body: L('可能已經刪咗。', 'It may have been deleted.'), action: html`<a class="btn btn-ghost" href="#/guides">${L('返去食材筆記', 'Back to notes')}</a>` })}
       </div>`;
     }
     const recipes = relatedRecipes(g, state.recipes, state.guides);
@@ -113,18 +128,18 @@ export const guideView = {
           <div class="hero-photo">
             ${guidePhoto(g, { size: 'lg', eager: true, alt: g.photo ? g.name : '' })}
             <div class="hero-bar">
-              <button type="button" class="icon-btn on-photo" data-act="back" data-fallback="/guides" aria-label="返回">${icon('back')}</button>
+              <button type="button" class="icon-btn on-photo" data-act="back" data-fallback="/guides" aria-label=${L('返回', 'Back')}>${icon('back')}</button>
             </div>
           </div>
           <div class="hero-info">
             <p class="eyebrow-cat"><a href=${href('/guides', { group: g.group })}>${guideGroupLabel(g.group)}</a></p>
             <h1 class="recipe-title" id="page-title" tabindex="-1">${g.name}</h1>
-            ${g.english ? html`<p class="guide-en big" lang="en">${g.english}</p>` : ''}
-            ${g.aliases.length ? html`<p class="guide-aliases"><span>又叫</span>${g.aliases.join('、')}</p>` : ''}
+            ${g.english ? html`<p class="guide-en big" lang=${altLang()}>${g.english}</p>` : ''}
+            ${g.aliases.length ? html`<p class="guide-aliases"><span>${L('又叫', 'Also called')}</span>${g.aliases.join(L('、', ', '))}</p>` : ''}
             <div class="btn-row">
-              <a class="btn btn-ghost" href=${`#/guide-edit/${g.id}`}>${icon('edit')}<span>編輯</span></a>
-              <button type="button" class="btn btn-ghost" data-act="guide-shop" data-id=${g.id}>${icon('basket')}<span>加入買餸</span></button>
-              <button type="button" class="btn btn-ghost danger" data-act="guide-delete" data-id=${g.id}>${icon('trash')}<span>刪除</span></button>
+              <a class="btn btn-ghost" href=${`#/guide-edit/${g.id}`}>${icon('edit')}<span>${L('編輯', 'Edit')}</span></a>
+              <button type="button" class="btn btn-ghost" data-act="guide-shop" data-id=${g.id}>${icon('basket')}<span>${L('加入買餸', 'Add to shopping')}</span></button>
+              <button type="button" class="btn btn-ghost danger" data-act="guide-delete" data-id=${g.id}>${icon('trash')}<span>${L('刪除', 'Delete')}</span></button>
             </div>
             ${credit(g)}
           </div>
@@ -134,13 +149,13 @@ export const guideView = {
 
         ${recipes.length
           ? html`<section class="block" aria-labelledby="gr-title">
-              <div class="block-head"><h2 class="block-title" id="gr-title">用到佢嘅食譜</h2><span class="muted">${recipes.length} 個</span></div>
+              <div class="block-head"><h2 class="block-title" id="gr-title">${L('用到佢嘅食譜', 'Recipes that use it')}</h2><span class="muted">${L(`${recipes.length} 個`, `${recipes.length}`)}</span></div>
               <ul class="mini-row">${recipes.map(miniCard)}</ul>
             </section>`
           : ''}
         ${others.length
           ? html`<section class="block" aria-labelledby="go-title">
-              <h2 class="block-title" id="go-title">相關筆記</h2>
+              <h2 class="block-title" id="go-title">${L('相關筆記', 'Related notes')}</h2>
               <div class="chips wrap">${others.map((o) => chip(o.name, { link: `#/guide/${o.id}` }))}</div>
             </section>`
           : ''}
@@ -152,16 +167,21 @@ export const guideView = {
       const g = getGuide(id);
       if (!g) return;
       const added = await addShoppingText(g.name.replace(/[？?].*$/, ''));
-      toast(added.length ? `已將「${added[0]}」加入買餸清單` : '加唔到買餸清單。', { action: added.length ? { label: '睇清單', run: () => go('/shopping') } : null });
+      toast(added.length ? L(`已將「${added[0]}」加入買餸清單`, `Added “${added[0]}” to the shopping list`) : L('加唔到買餸清單。', 'Couldn’t add to the shopping list.'), { action: added.length ? { label: L('睇清單', 'View list'), run: () => go('/shopping') } : null });
     },
     async 'guide-delete'({ id }) {
       const g = getGuide(id);
       if (!g) return;
-      const ok = await confirmDialog({ title: `刪除「${g.name}」？`, body: '刪除之後幾秒內仲可以復原；內建筆記亦可以喺設定還原。', confirmLabel: '刪除', danger: true });
+      const ok = await confirmDialog({
+        title: L(`刪除「${g.name}」？`, `Delete “${g.name}”?`),
+        body: L('刪除之後幾秒內仲可以復原；內建筆記亦可以喺設定還原。', 'You can undo for a few seconds. Built-in notes can also be restored in Settings.'),
+        confirmLabel: L('刪除', 'Delete'),
+        danger: true,
+      });
       if (!ok) return;
       const removed = await deleteGuide(id);
       go('/guides', {}, { replace: true });
-      toast(`已刪除「${g.name}」`, { action: { label: '復原', run: () => restoreGuide(removed) } });
+      toast(L(`已刪除「${g.name}」`, `Deleted “${g.name}”`), { action: { label: L('復原', 'Undo'), run: () => restoreGuide(removed) } });
     },
   },
 };
@@ -170,7 +190,7 @@ export const guideView = {
 
 const GDRAFT_KEY = 'recipe-book:guide-draft';
 const blankGuide = () => ({ name: '', english: '', group: 'pork', aliases: '', body: '', photo: null, photoCredit: null });
-const toGuideForm = (g) => ({ name: g.name || '', english: g.english || '', group: g.group || 'other', aliases: (g.aliases || []).join('、'), body: g.body || '', photo: g.photo || null, photoCredit: g.photoCredit || null });
+const toGuideForm = (g) => ({ name: g.name || '', english: g.english || '', group: g.group || 'other', aliases: (g.aliases || []).join(L('、', ', ')), body: g.body || '', photo: g.photo || null, photoCredit: g.photoCredit || null });
 
 let gTimer = null;
 function persistGuide() {
@@ -212,74 +232,74 @@ function guideDraftFor(route) {
 }
 
 export const guideEditorView = {
-  title: (route) => (route.id ? '編輯筆記' : '加食材筆記'),
+  title: (route) => (route.id ? L('編輯筆記', 'Edit note') : L('加食材筆記', 'New note')),
   render(route) {
     const d = guideDraftFor(route);
     if (!d) {
       return html`<div class="narrow">
-        <h1 class="sr-only" id="page-title" tabindex="-1">搵唔到筆記</h1>
-        ${emptyState({ title: '搵唔到呢個筆記', action: html`<a class="btn btn-ghost" href="#/guides">返去食材筆記</a>` })}
+        <h1 class="sr-only" id="page-title" tabindex="-1">${L('搵唔到筆記', 'Note not found')}</h1>
+        ${emptyState({ title: L('搵唔到呢個筆記', 'Note not found'), action: html`<a class="btn btn-ghost" href="#/guides">${L('返去食材筆記', 'Back to notes')}</a>` })}
       </div>`;
     }
     const v = d.data;
     const isNew = !route.id;
     return html`<div class="editor guide-editor" data-key=${`ge-${d.key}`}>
       <header class="page-head">
-        <button type="button" class="icon-btn back-btn" data-act="gdraft-cancel" aria-label="返回">${icon('back')}</button>
-        <div class="page-head-text"><h1 class="page-title" id="page-title" tabindex="-1">${isNew ? '加食材筆記' : '編輯筆記'}</h1></div>
-        <div class="page-actions"><button type="submit" form="guide-form" class="btn btn-primary">${icon('check')}<span>儲存</span></button></div>
+        <button type="button" class="icon-btn back-btn" data-act="gdraft-cancel" aria-label=${L('返回', 'Back')}>${icon('back')}</button>
+        <div class="page-head-text"><h1 class="page-title" id="page-title" tabindex="-1">${isNew ? L('加食材筆記', 'New note') : L('編輯筆記', 'Edit note')}</h1></div>
+        <div class="page-actions"><button type="submit" form="guide-form" class="btn btn-primary">${icon('check')}<span>${L('儲存', 'Save')}</span></button></div>
       </header>
-      ${d.restored ? html`<div class="notice">${icon('info')}<p>已經還原你上次未儲存嘅修改。</p><button type="button" class="link-btn" data-act="gdraft-discard">放棄修改</button></div>` : ''}
+      ${d.restored ? html`<div class="notice">${icon('info')}<p>${L('已經還原你上次未儲存嘅修改。', 'We restored the changes you hadn’t saved last time.')}</p><button type="button" class="link-btn" data-act="gdraft-discard">${L('放棄修改', 'Discard changes')}</button></div>` : ''}
 
       <form class="editor-form" id="guide-form" data-submit="gdraft-save" novalidate>
         <div class="photo-field">
           <div class="photo-field-img">${guidePhoto({ ...v, name: v.name || '食' }, { size: 'lg' })}</div>
           <div class="photo-field-actions">
-            <button type="button" class="btn btn-ghost" data-act="gdraft-photo">${icon('camera')}<span>${v.photo ? '換相' : '加相片'}</span></button>
-            ${v.photo ? html`<button type="button" class="btn btn-ghost danger" data-act="gdraft-photo-remove">${icon('trash')}<span>移除相片</span></button>` : ''}
+            <button type="button" class="btn btn-ghost" data-act="gdraft-photo">${icon('camera')}<span>${v.photo ? L('換相', 'Change photo') : L('加相片', 'Add photo')}</span></button>
+            ${v.photo ? html`<button type="button" class="btn btn-ghost danger" data-act="gdraft-photo-remove">${icon('trash')}<span>${L('移除相片', 'Remove photo')}</span></button>` : ''}
           </div>
         </div>
         <div class=${cls('field', d.error && 'has-error')}>
-          <label class="field-label" for="g-name">名稱</label>
-          <input id="g-name" data-input="gdraft" data-field="name" value=${v.name} maxlength="40" placeholder="例如：牛腩" autocomplete="off" required aria-invalid=${d.error ? 'true' : null} aria-describedby=${d.error ? 'g-name-err' : null}>
-          ${d.error ? html`<p class="field-error" id="g-name-err">要寫名稱先可以儲存。</p>` : ''}
+          <label class="field-label" for="g-name">${L('名稱', 'Name')}</label>
+          <input id="g-name" data-input="gdraft" data-field="name" value=${v.name} maxlength="40" placeholder=${L('例如：牛腩', 'e.g. Beef brisket')} autocomplete="off" required aria-invalid=${d.error ? 'true' : null} aria-describedby=${d.error ? 'g-name-err' : null}>
+          ${d.error ? html`<p class="field-error" id="g-name-err">${L('要寫名稱先可以儲存。', 'Add a name before saving.')}</p>` : ''}
         </div>
         <div class="field-row">
           <div class="field">
-            <label class="field-label" for="g-english">英文名</label>
-            <input id="g-english" data-input="gdraft" data-field="english" value=${v.english} maxlength="80" placeholder="例如：Beef Brisket" autocomplete="off" lang="en">
+            <label class="field-label" for="g-english">${L('英文名', 'Chinese name')}</label>
+            <input id="g-english" data-input="gdraft" data-field="english" value=${v.english} maxlength="80" placeholder=${L('例如：Beef Brisket', 'e.g. 牛腩')} autocomplete="off" lang=${altLang()}>
           </div>
           <div class="field">
-            <label class="field-label" for="g-group">分類</label>
+            <label class="field-label" for="g-group">${L('分類', 'Category')}</label>
             <span class="select-wrap"><select id="g-group" data-change="gdraft" data-field="group">
               ${GUIDE_GROUPS.map((x) => html`<option value=${x.id} selected=${v.group === x.id ? '' : null}>${x.label}</option>`)}
             </select></span>
           </div>
         </div>
         <div class="field">
-          <label class="field-label" for="g-aliases">又叫（其他名）</label>
-          <input id="g-aliases" data-input="gdraft" data-field="aliases" value=${v.aliases} maxlength="300" placeholder="例如：坑腩、爽腩" autocomplete="off">
-          <p class="field-help">用頓號或者逗號分開。食譜材料寫呢啲名，都會自動連到呢頁。</p>
+          <label class="field-label" for="g-aliases">${L('又叫（其他名）', 'Also called (other names)')}</label>
+          <input id="g-aliases" data-input="gdraft" data-field="aliases" value=${v.aliases} maxlength="300" placeholder=${L('例如：坑腩、爽腩', 'e.g. flank, brisket point')} autocomplete="off">
+          <p class="field-help">${L('用頓號或者逗號分開。食譜材料寫呢啲名，都會自動連到呢頁。', 'Separate with commas. Recipe ingredients with these names link to this page automatically.')}</p>
         </div>
         <div class="field">
           <div class="field-label-row">
-            <label class="field-label" for="g-body">筆記內容</label>
-            <div class="seg seg-small md-tabs" role="group" aria-label="編輯或預覽">
-              <button type="button" class=${cls('seg-btn', d.tab === 'edit' && 'on')} data-act="gdraft-tab" data-tab="edit" aria-pressed=${d.tab === 'edit' ? 'true' : 'false'}>編輯</button>
-              <button type="button" class=${cls('seg-btn', d.tab === 'preview' && 'on')} data-act="gdraft-tab" data-tab="preview" aria-pressed=${d.tab === 'preview' ? 'true' : 'false'}>預覽</button>
+            <label class="field-label" for="g-body">${L('筆記內容', 'Note')}</label>
+            <div class="seg seg-small md-tabs" role="group" aria-label=${L('編輯或預覽', 'Edit or preview')}>
+              <button type="button" class=${cls('seg-btn', d.tab === 'edit' && 'on')} data-act="gdraft-tab" data-tab="edit" aria-pressed=${d.tab === 'edit' ? 'true' : 'false'}>${L('編輯', 'Edit')}</button>
+              <button type="button" class=${cls('seg-btn', d.tab === 'preview' && 'on')} data-act="gdraft-tab" data-tab="preview" aria-pressed=${d.tab === 'preview' ? 'true' : 'false'}>${L('預覽', 'Preview')}</button>
             </div>
           </div>
           <div class=${cls('md-split', `show-${d.tab}`)}>
-            <textarea id="g-body" class="md-source" data-input="gdraft" data-field="body" rows="18" placeholder=${'例如：\n## 點揀\n- 揀肥瘦相間\n\n## 點煮\n**炆**：慢火 1.5 小時'}>${v.body}</textarea>
-            <div class="md md-preview" aria-label="預覽">${v.body.trim() ? raw(renderMarkdown(v.body)) : html`<p class="muted">寫咗內容就會喺度見到效果。</p>`}</div>
+            <textarea id="g-body" class="md-source" data-input="gdraft" data-field="body" rows="18" placeholder=${L('例如：\n## 點揀\n- 揀肥瘦相間\n\n## 點煮\n**炆**：慢火 1.5 小時', 'For example:\n## How to pick\n- Look for even marbling\n\n## How to cook\n**Braise**: low heat for 1.5 hours')}>${v.body}</textarea>
+            <div class="md md-preview" aria-label=${L('預覽', 'Preview')}>${v.body.trim() ? raw(renderMarkdown(v.body)) : html`<p class="muted">${L('寫咗內容就會喺度見到效果。', 'Your note will show up here as you write.')}</p>`}</div>
           </div>
-          <p class="field-help">「## 」開標題、「- 」開列點、「**粗體**」、「| 欄 | 欄 |」做表格。</p>
+          <p class="field-help">${L('「## 」開標題、「- 」開列點、「**粗體**」、「| 欄 | 欄 |」做表格。', '“## ” starts a heading, “- ” a bullet, “**bold**” for bold, and “| col | col |” makes a table.')}</p>
         </div>
         <div class="editor-bar">
-          ${!isNew ? html`<button type="button" class="btn btn-ghost danger" data-act="guide-delete" data-id=${route.id}>${icon('trash')}<span>刪除</span></button>` : ''}
+          ${!isNew ? html`<button type="button" class="btn btn-ghost danger" data-act="guide-delete" data-id=${route.id}>${icon('trash')}<span>${L('刪除', 'Delete')}</span></button>` : ''}
           <span class="editor-bar-gap"></span>
-          <button type="button" class="btn btn-ghost" data-act="gdraft-cancel">取消</button>
-          <button type="submit" class="btn btn-primary">${icon('check')}<span>儲存</span></button>
+          <button type="button" class="btn btn-ghost" data-act="gdraft-cancel">${L('取消', 'Cancel')}</button>
+          <button type="submit" class="btn btn-primary">${icon('check')}<span>${L('儲存', 'Save')}</span></button>
         </div>
       </form>
     </div>`;
@@ -339,11 +359,17 @@ export const guideEditorView = {
     'gdraft-discard'() {
       forgetGuide();
       rerender();
-      toast('已放棄修改');
+      toast(L('已放棄修改', 'Changes discarded'));
     },
     async 'gdraft-cancel'(_, el, route) {
       if (ui.guideDraft?.dirty) {
-        const ok = await confirmDialog({ title: '唔儲存就離開？', body: '你改咗嘅嘢會冇咗。', confirmLabel: '唔儲存', cancelLabel: '繼續編輯', danger: true });
+        const ok = await confirmDialog({
+          title: L('唔儲存就離開？', 'Leave without saving?'),
+          body: L('你改咗嘅嘢會冇咗。', 'Your changes will be lost.'),
+          confirmLabel: L('唔儲存', 'Don’t save'),
+          cancelLabel: L('繼續編輯', 'Keep editing'),
+          danger: true,
+        });
         if (!ok) return;
       }
       forgetGuide();
@@ -359,17 +385,17 @@ export const guideEditorView = {
         d.error = 'name';
         rerender();
         requestAnimationFrame(() => document.getElementById('g-name')?.focus());
-        toast('要寫名稱先可以儲存。');
+        toast(L('要寫名稱先可以儲存。', 'Add a name before saving.'));
         return;
       }
       const saved = await saveGuide({ ...d.data, id: route.id || undefined });
       if (!saved) {
-        toast('儲存唔到，請再試一次。');
+        toast(L('儲存唔到，請再試一次。', 'Couldn’t save. Please try again.'));
         return;
       }
       forgetGuide();
       go(`/guide/${saved.id}`, {}, { replace: true });
-      toast(route.id ? '已儲存修改' : `已加入「${saved.name}」`);
+      toast(route.id ? L('已儲存修改', 'Changes saved') : L(`已加入「${saved.name}」`, `Added “${saved.name}”`));
     },
   },
 };

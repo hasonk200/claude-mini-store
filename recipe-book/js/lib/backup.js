@@ -1,4 +1,5 @@
 // 備份：匯出成一個 JSON 檔，匯入時逐項檢查。純函式。
+import { L } from '../i18n.js';
 import { sanitizeRecipe, newId } from './recipe.js';
 import { isISODate, MEAL_IDS } from './dates.js';
 import { AISLE_IDS, canonicalName } from './shopping.js';
@@ -83,10 +84,10 @@ const DATA_URL_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
  * error 用來直接顯示給用戶。
  */
 export function readBackup(data) {
-  if (!data || typeof data !== 'object') return { ok: false, error: '這個檔案不是煮意的備份（讀不到 JSON 內容）。' };
-  if (data.app !== BACKUP_APP) return { ok: false, error: '這個檔案不是煮意的備份。請揀由「設定 › 匯出備份」下載的檔案。' };
+  if (!data || typeof data !== 'object') return { ok: false, error: L('呢個檔案唔係煮意嘅備份（讀唔到 JSON 內容）。', 'This file isn’t a 煮意 backup (no JSON content found).') };
+  if (data.app !== BACKUP_APP) return { ok: false, error: L('呢個檔案唔係煮意嘅備份。請揀由「設定 › 匯出備份」下載嘅檔案。', 'This file isn’t a 煮意 backup. Pick a file saved from Settings › Export backup.') };
   if (typeof data.version !== 'number' || data.version > BACKUP_VERSION) {
-    return { ok: false, error: '這個備份由較新版本的煮意匯出。請先更新 App 再匯入。' };
+    return { ok: false, error: L('呢個備份係由較新版本嘅煮意匯出。請先更新 App 再匯入。', 'This backup came from a newer version of 煮意. Update the app first, then import.') };
   }
   const rawRecipes = Array.isArray(data.recipes) ? data.recipes : [];
   const recipes = rawRecipes.map((r) => sanitizeRecipe(r)).filter(Boolean);

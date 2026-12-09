@@ -1,10 +1,12 @@
 // 「煮意」主程式：開 App、轉頁、畫畫面、處理按鈕。
 // 畫面全部由 views/*.js 嘅 render() 砌出嚟，再用 morph() 只改有變嘅地方。
 import { html, morph, cls } from './dom.js';
+import { toOut } from './i18n.js';
 import { icon } from './icons.js';
 import { ui, setRenderer, go, back, trackHistory } from './ctx.js';
 import { parseHash, TABS, tabOf } from './router.js';
-import { state, init, subscribe, toggleFavorite, getRecipe } from './store.js';
+import { state, init, subscribe, toggleFavorite, getRecipe, relocalize, updateSettings } from './store.js';
+import { L, setLang, lang, LANGS } from './i18n.js';
 import { initTimers, configureTimers, onTimersChange } from './timers.js';
 import { toast, openSheetDialog, closeSheetDialog, buzz, announce } from './ui.js';
 import todayView from './views/today.js';
@@ -21,10 +23,10 @@ import { renderSheet, sheetActions, sheetInputs, sheetSubmits } from './views/sh
 import { emptyState } from './views/parts.js';
 
 const notFound = {
-  title: () => '搵唔到呢頁',
+  title: () => L('搵唔到呢頁', 'Page not found'),
   render: () => html`<div class="narrow">
-    <h1 class="sr-only" id="page-title" tabindex="-1">搵唔到呢頁</h1>
-    ${emptyState({ title: '搵唔到呢頁', body: '條連結可能唔完整，或者呢頁已經搬咗。', action: html`<a class="btn btn-primary" href="#/">返今日</a>` })}
+    <h1 class="sr-only" id="page-title" tabindex="-1">${L('搵唔到呢頁', 'Page not found')}</h1>
+    ${emptyState({ title: L('搵唔到呢頁', 'Page not found'), body: L('條連結可能唔完整，或者呢頁已經搬咗。', 'The link may be incomplete, or the page has moved.'), action: html`<a class="btn btn-primary" href="#/">${L('返今日', 'Back to Today')}</a>` })}
   </div>`,
 };
 
@@ -65,19 +67,20 @@ function navMarkup(route) {
         const badge = t.id === 'shopping' ? toBuy : 0;
         return html`<li><a class=${cls('tab', on && 'on')} href=${`#${t.path}`} aria-current=${on ? 'page' : null}>
           ${icon(t.icon)}<span class="tab-label">${t.label}</span>${badge
-            ? html`<span class="tab-badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span><span class="sr-only">（${badge} 樣未買）</span>`
+            ? html`<span class="tab-badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span><span class="sr-only">${L(`（${badge} 樣未買）`, ` (${badge} to buy)`)}</span>`
             : ''}
         </a></li>`;
       })}
     </ul>
     <div class="nav-foot">
-      <a class="btn btn-red nav-new" href="#/new">${icon('plus')}<span>加新食譜</span></a>
-      <a class=${cls('tab', 'tab-settings', active === 'settings' && 'on')} href="#/settings" aria-current=${active === 'settings' ? 'page' : null}>${icon('sliders')}<span class="tab-label">設定</span></a>
+      <a class="btn btn-red nav-new" href="#/new">${icon('plus')}<span>${L('加新食譜', 'New recipe')}</span></a>
+      <a class=${cls('tab', 'tab-settings', active === 'settings' && 'on')} href="#/settings" aria-current=${active === 'settings' ? 'page' : null}>${icon('sliders')}<span class="tab-label">${L('設定', 'Settings')}</span></a>
+      <button type="button" class="lang-btn nav-lang" data-act="cycle-lang" aria-label=${L('轉語言', 'Change language')}>${icon('globe')}<span class="lang-full">${(LANGS.find((x) => x.id === lang()) || LANGS[0]).label}</span><span class="lang-short">${(LANGS.find((x) => x.id === lang()) || LANGS[0]).short}</span></button>
     </div>`;
 }
 
 const loadingMarkup = () => html`<div class="loading" aria-busy="true">
-  <span class="sr-only">載入緊…</span>
+  <span class="sr-only">${L('載入緊…', 'Loading…')}</span>
   <div class="skel skel-title"></div><div class="skel skel-photo"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div>
 </div>`;
 
@@ -110,7 +113,7 @@ function flush() {
     closeSheetDialog();
   }
   const t = ui.loading ? '' : view.title(route);
-  document.title = t && t !== '今日' ? `${t} · 煮意` : '煮意';
+  document.title = toOut(t && route.name !== 'today' ? `${t} · ${L('煮意', '煮意 Recipes')}` : L('煮意', '煮意 Recipes'));
   for (const fn of afterRender.splice(0)) fn();
 }
 
@@ -165,11 +168,18 @@ window.addEventListener('hashchange', onRoute);
 
 const GLOBAL = {
   actions: {
+    'cycle-lang'() {
+      const ids = LANGS.map((x) => x.id);
+      updateSettings({ lang: ids[(ids.indexOf(lang()) + 1) % ids.length] });
+    },
+    'set-lang'({ lang: next }) {
+      updateSettings({ lang: next });
+    },
     async fav({ id }) {
       const r = await toggleFavorite(id);
       if (!r) return;
       buzz(8);
-      announce(r.favorite ? `已將「${r.title}」加入最愛` : `已將「${r.title}」移出最愛`);
+      announce(r.favorite ? L(`已將「${r.title}」加入最愛`, `Added “${r.title}” to favourites`) : L(`已將「${r.title}」移出最愛`, `Removed “${r.title}” from favourites`));
     },
     back({ fallback }) {
       back(fallback || '/');
@@ -193,7 +203,7 @@ async function run(fn, ...args) {
     await fn(...args);
   } catch (err) {
     console.error(err);
-    toast('出咗啲問題，請再試一次。');
+    toast(L('出咗啲問題，請再試一次。', 'Something went wrong. Please try again.'));
   }
 }
 
@@ -269,6 +279,9 @@ sheetEl.addEventListener('click', (e) => {
 
 const darkMQ = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 function applyTheme() {
+  const before = lang();
+  setLang(state.settings.lang);
+  if (lang() !== before) relocalize();
   const t = state.settings.theme;
   const root = document.documentElement;
   if (t === 'light' || t === 'dark') root.dataset.theme = t;
@@ -299,7 +312,7 @@ function registerSW() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   const ready = (worker) => {
     ui.updateReady = true;
-    toast('有新版本，撳「更新」就用到。', { action: { label: '更新', run: () => worker.postMessage('skip-waiting') }, duration: 20000 });
+    toast(L('有新版本，撳「更新」就用到。', 'A new version is ready. Tap Update to use it.'), { action: { label: L('更新', 'Update'), run: () => worker.postMessage('skip-waiting') }, duration: 20000 });
   };
   navigator.serviceWorker
     .register('sw.js')
@@ -347,7 +360,7 @@ async function boot() {
     await init();
   } catch (err) {
     console.error(err);
-    toast('開唔到資料庫，今次改嘅嘢可能唔會儲存。', { duration: 9000 });
+    toast(L('開唔到資料庫，今次改嘅嘢可能唔會儲存。', 'Could not open storage. Changes may not be saved this time.'), { duration: 9000 });
   }
   ui.loading = false;
   applyTheme();
@@ -370,7 +383,7 @@ async function boot() {
     if (!document.hidden) scheduleRender(); // 隔咗夜返嚟，「今日」要更新
   });
   scheduleRender();
-  if (!state.persistent) toast('呢個瀏覽模式唔可以長期儲存資料（例如私密瀏覽），關咗就會唔見。', { duration: 9000 });
+  if (!state.persistent) toast(L('呢個瀏覽模式唔可以長期儲存資料（例如私密瀏覽），關咗就會唔見。', 'This browsing mode (e.g. private browsing) can’t keep data. It will be gone when you close it.'), { duration: 9000 });
   registerSW();
 }
 

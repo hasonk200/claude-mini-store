@@ -1,4 +1,6 @@
 // 步驟文字：找出時間（變成計時器）、找出提到的材料（煮食模式顯示份量）、整理貼上的步驟。純函式。
+import { L } from '../i18n.js';
+import { foldChar } from './text.js';
 
 const NUM = '(?:\\d+(?:\\.\\d+)?|[零〇一二兩两三四五六七八九十百]+)';
 const RANGE = `(${NUM})(?:\\s*(?:-|–|—|~|～|至|到)\\s*(${NUM}))?`;
@@ -89,10 +91,10 @@ export function formatDuration(seconds) {
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   const parts = [];
-  if (h) parts.push(`${h} 小時`);
-  if (m) parts.push(`${m} 分鐘`);
-  if (sec && !h) parts.push(`${sec} 秒`);
-  return parts.join(' ') || '0 秒';
+  if (h) parts.push(L(`${h} 小時`, `${h} hr`));
+  if (m) parts.push(L(`${m} 分鐘`, `${m} min`));
+  if (sec && !h) parts.push(L(`${sec} 秒`, `${sec} sec`));
+  return parts.join(' ') || L('0 秒', '0 sec');
 }
 
 /** 倒數顯示：「4:05」「1:02:09」。 */
@@ -107,9 +109,27 @@ export function formatClock(ms) {
 
 // ---------- 步驟中提到的材料 ----------
 
-// 位置不變的比較用字：只做一對一替換，所以 index 仍然對得上原文。
-const FOLD = { 蕃: '番', 葱: '蔥', 麪: '麵', 鷄: '雞' };
-const fold = (s) => [...String(s)].map((ch) => FOLD[ch] || ch.toLowerCase()).join('');
+// 位置不變的比較用字：只做一對一替換（異體字、简轉繁、細楷），所以 index 仍然對得上原文。
+const fold = (s) => [...String(s)].map((ch) => foldChar(ch.toLowerCase())).join('');
+const LATIN_END = /[a-z]$/;
+const isWordChar = (ch) => /[a-z0-9]/.test(ch || '');
+
+// 英文材料名：全名、單複數、後面幾個字（light soy sauce → soy sauce → sauce）。
+function latinNamesFor(name) {
+  const words = fold(name).replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+  const out = new Set();
+  for (let k = words.length; k >= 1; k--) {
+    const n = words.slice(words.length - k).join(' ');
+    if (n.length < 3) continue;
+    out.add(n);
+    if (/ies$/.test(n)) out.add(n.replace(/ies$/, 'y'));
+    else if (/(o|ch|sh|x)es$/.test(n)) out.add(n.replace(/es$/, ''));
+    else if (/[^s]s$/.test(n)) out.add(n.slice(0, -1));
+    else if (/y$/.test(n)) out.add(n.replace(/y$/, 'ies'));
+    else out.add(`${n}s`);
+  }
+  return [...out];
+}
 
 const PREP_SUFFIX = /(碎|片|絲|粒|塊|段|末|蓉|茸|條|丁|球)$/u;
 // 常見的「長名 → 步驟裡的短講法」。
@@ -121,6 +141,7 @@ const SHORT_NAMES = {
 const SINGLE_FIRST = new Set(['蒜', '薑', '蔥']);
 
 function namesFor(name) {
+  if (/^[\x00-\x7f]+$/.test(name)) return latinNamesFor(name);
   const base = fold(name).replace(/\s+/g, '');
   const out = new Set([base]);
   const noPrep = base.replace(PREP_SUFFIX, '');
@@ -154,7 +175,9 @@ export function findMentions(stepText, items) {
       const at = text.indexOf(c.n, from);
       if (at < 0) break;
       let free = true;
-      for (let i = at; i < at + c.n.length; i++) if (taken[i]) { free = false; break; }
+      // 英文字要成個字配對：onion 唔可以配到 onions 入面嘅一半（眾數另外有候選）。
+      if (LATIN_END.test(c.n) && (isWordChar(text[at - 1]) || isWordChar(text[at + c.n.length]))) free = false;
+      for (let i = at; free && i < at + c.n.length; i++) if (taken[i]) { free = false; break; }
       if (free) {
         for (let i = at; i < at + c.n.length; i++) taken[i] = true;
         hits.push({ index: at, length: c.n.length, item: c.item });

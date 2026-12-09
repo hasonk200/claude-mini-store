@@ -1,34 +1,35 @@
 // 食譜資料：分類、釉色、檢查與清理、自動揀碗上的字、由文字匯入。純函式。
+import { L } from '../i18n.js';
 import { clip } from './text.js';
 import { parseSteps } from './steps.js';
 import { ingredientItems } from './ingredients.js';
 import { isISODate } from './dates.js';
 
 export const CATEGORIES = [
-  { id: 'main', label: '餸菜' },
-  { id: 'veg', label: '蔬菜' },
-  { id: 'rice', label: '粉麵飯' },
-  { id: 'soup', label: '湯' },
-  { id: 'snack', label: '小食' },
-  { id: 'dessert', label: '甜品' },
-  { id: 'drink', label: '飲品' },
-  { id: 'breakfast', label: '早餐' },
+  { id: 'main', get label() { return L('餸菜', 'Mains'); } },
+  { id: 'veg', get label() { return L('蔬菜', 'Veg'); } },
+  { id: 'rice', get label() { return L('粉麵飯', 'Rice & noodles'); } },
+  { id: 'soup', get label() { return L('湯', 'Soup'); } },
+  { id: 'snack', get label() { return L('小食', 'Snacks'); } },
+  { id: 'dessert', get label() { return L('甜品', 'Desserts'); } },
+  { id: 'drink', get label() { return L('飲品', 'Drinks'); } },
+  { id: 'breakfast', get label() { return L('早餐', 'Breakfast'); } },
 ];
 export const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 export const categoryLabel = (id) => (CATEGORIES.find((c) => c.id === id) || CATEGORIES[0]).label;
 
 export const GLAZES = [
-  { id: 'cobalt', label: '青花' },
-  { id: 'celadon', label: '青瓷' },
-  { id: 'copper', label: '釉裡紅' },
-  { id: 'amber', label: '醬釉' },
+  { id: 'cobalt', get label() { return L('青花', 'Cobalt'); } },
+  { id: 'celadon', get label() { return L('青瓷', 'Celadon'); } },
+  { id: 'copper', get label() { return L('釉裡紅', 'Copper red'); } },
+  { id: 'amber', get label() { return L('醬釉', 'Soy brown'); } },
 ];
 export const GLAZE_IDS = GLAZES.map((g) => g.id);
 
 export const DIFFICULTY = [
-  { id: 1, label: '易' },
-  { id: 2, label: '中' },
-  { id: 3, label: '考功夫' },
+  { id: 1, get label() { return L('易', 'Easy'); } },
+  { id: 2, get label() { return L('中', 'Medium'); } },
+  { id: 3, get label() { return L('考功夫', 'Tricky'); } },
 ];
 export const difficultyLabel = (n) => (DIFFICULTY.find((d) => d.id === n) || DIFFICULTY[0]).label;
 
@@ -60,8 +61,8 @@ export function minutesLabel(min) {
   if (!min) return '';
   const h = Math.floor(min / 60);
   const m = min % 60;
-  if (!h) return `${m} 分鐘`;
-  return m ? `${h} 小時 ${m} 分鐘` : `${h} 小時`;
+  if (!h) return L(`${m} 分鐘`, `${m} min`);
+  return m ? L(`${h} 小時 ${m} 分鐘`, `${h} hr ${m} min`) : L(`${h} 小時`, `${h} hr`);
 }
 
 let counter = 0;
@@ -234,10 +235,10 @@ export function parseRecipeText(text) {
 export function recipeToText(r, { items, servings } = {}) {
   const lines = [r.title];
   if (r.summary) lines.push(r.summary);
-  lines.push('', `材料（${servings || r.servings} 人份）`);
+  lines.push('', L(`材料（${servings || r.servings} 人份）`, `Ingredients (serves ${servings || r.servings})`));
   lines.push(...(items || []));
-  lines.push('', '做法');
+  lines.push('', L('做法', 'Method'));
   r.steps.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
-  if (r.tips) lines.push('', '小貼士', r.tips);
+  if (r.tips) lines.push('', L('小貼士', 'Tips'), r.tips);
   return lines.join('\n');
 }
