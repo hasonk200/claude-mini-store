@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>洗衣指南</title>
-<meta name="claude:search" content="溫暖的洗衣指南 App：17 種衣物的洗、烘、晾方法，每種都有真實相片和洗標符號。可以搜尋衣物、按可烘或要手洗篩選、用「今天洗什麼」把衣服自動分缸，還有洗標圖鑑、北美洗衣機設定對照、污漬急救和洗衣小提示。藍天晾衣繩主題，桌面和手機各有版面。Laundry care guide, care label decoder, stain removal tips.">
+<meta name="claude:search" content="溫暖的洗衣指南 App：17 種衣物的洗、烘、晾方法，每種都有真實相片和洗標符號。可以搜尋衣物、按可烘或要手洗篩選、用「今天洗什麼」把衣服自動分缸，還有洗標圖鑑、北美洗衣機設定對照、污漬急救和洗衣小提示。藍天晾衣繩主題，桌面和手機各有版面。可切換繁體中文、簡體中文和英文。Laundry care guide in English and Chinese, care label decoder, stain removal tips.">
 <meta name="theme-color" content="#8DCDF3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1F45" media="(prefers-color-scheme: dark)">
+<script>try{var l=JSON.parse(localStorage.getItem('wg.lang'));if(l==='en')document.documentElement.lang='en';else if(l==='sc')document.documentElement.lang='zh-Hans'}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="洗衣指南">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE  everyday and warm: a friend who knows fabrics, short plain sentences
    IDEA   a sunny laundry day: browse a clothesline, and every garment wears its own woven care label
@@ -71,6 +72,19 @@ svg text{font-family:var(--bf)}
 .nav a[aria-current=true]{background:var(--bg)}
 .sbtn{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:color-mix(in srgb,var(--bg) 60%,transparent)}
 .sbtn svg{width:20px;height:20px}
+.lang{flex:none;display:flex;gap:2px;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.lang button{min-width:40px;height:40px;padding:0 10px;border:0;border-radius:999px;background:transparent;font-weight:700;font-size:14.5px}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:root[lang=en] .zh,:root:not([lang=en]) .en{display:none!important}
+:root[lang=zh-Hans]{--hf:"Huninn","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;--bf:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[lang=en] .how div{grid-template-columns:54px minmax(0,1fr)}
+:root[lang=en] .how dt{width:54px;border-radius:999px;font:700 13px/1 var(--bf)}
+:root[lang=en] .freq li{grid-template-columns:9.5em minmax(0,1fr)}
+:root[lang=en] .freq b{white-space:normal;font-size:17px}
+:root[lang=en] .care li{grid-template-columns:6.6em minmax(0,1fr)}
+:root[lang=en] .stack td{grid-template-columns:7em minmax(0,1fr)}
+:root[lang=en] .hero h1{letter-spacing:0}
+
 
 /* hero */
 .hero{position:relative;overflow-x:clip;background:linear-gradient(var(--sky),var(--sky2));padding-top:clamp(18px,4vw,56px)}
@@ -328,8 +342,10 @@ td .dry{margin-right:4px}
 @media (max-width:720px){
   :root{--hdr:54px}
   .nav{display:none}
-  .sbtn{margin-left:auto}
+  .lang{margin-left:auto}
   .brand{font-size:20px}
+  :root[lang=en] .hero h1{font-size:37px}
+  .brand{white-space:nowrap}
   .lead{font-size:16.5px}
   .hint{display:none}
   .c1{left:52%;top:6px;width:64px}
@@ -371,20 +387,25 @@ td .dry{margin-right:4px}
   .chip{padding:0 13px;font-size:14.5px}
   .pick{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pk{font-size:14px}
+  .brand{font-size:18px}
+  :root[lang=en] .brand{font-size:16px}
+  :root[lang=en] .hero h1{font-size:33px}
+  .top{gap:10px}
 }
 </style>
 </head>
 <body>
-<a class="skip" href="#guide">跳到衣物指南</a>
+<a class="skip" href="#guide"><span class="zh">跳到衣物指南</span><span class="en">Skip to the garment guide</span></a>
 <header class="top" id="top">
-  <a class="brand" href="#hero" aria-label="洗衣指南，回到最上面">
+  <a class="brand" href="#hero" aria-label="洗衣指南，回到最上面" data-en-aria-label="Laundry Guide, back to top">
     <svg viewBox="0 0 22 60" aria-hidden="true"><rect x="2" width="8.6" height="60" rx="3" style="fill:var(--wood)"/><rect x="11.4" width="8.6" height="60" rx="3" style="fill:var(--wood2)"/><rect y="19" width="22" height="7" rx="3.5" fill="#9AA6B4"/></svg>
-    <span>洗衣指南</span>
+    <span class="zh">洗衣指南</span><span class="en">Laundry Guide</span>
   </a>
-  <nav class="nav" aria-label="主要分頁">
-    <a href="#guide">衣物</a><a href="#chart">速查表</a><a href="#sort">今天洗什麼</a><a href="#symbols">洗標</a><a href="#tips">小提示</a>
+  <nav class="nav" aria-label="主要分頁" data-en-aria-label="Main sections">
+    <a href="#guide"><span class="zh">衣物</span><span class="en">Clothes</span></a><a href="#chart"><span class="zh">速查表</span><span class="en">Chart</span></a><a href="#sort"><span class="zh">今天洗什麼</span><span class="en">Today’s wash</span></a><a href="#symbols"><span class="zh">洗標</span><span class="en">Labels</span></a><a href="#tips"><span class="zh">小提示</span><span class="en">Tips</span></a>
   </nav>
-  <button class="sbtn" id="sbtn" type="button" aria-label="搜尋衣物"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+  <div class="lang" role="group" aria-label="語言 Language"><button type="button" data-l="zh" aria-pressed="true" lang="zh-Hant">繁</button><button type="button" data-l="sc" aria-pressed="false" lang="zh-Hans">简</button><button type="button" data-l="en" aria-pressed="false" lang="en">EN</button></div>
+  <button class="sbtn" id="sbtn" type="button" aria-label="搜尋衣物" data-en-aria-label="Search garments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
 </header>
 
 <main>
@@ -394,34 +415,35 @@ td .dry{margin-right:4px}
   <svg class="cloud c2" viewBox="0 0 120 50" aria-hidden="true"><g fill="currentColor"><circle cx="34" cy="32" r="16"/><circle cx="60" cy="24" r="22"/><circle cx="88" cy="32" r="15"/><rect x="18" y="30" width="86" height="18" rx="9"/></g></svg>
   <div class="hi">
     <div>
-      <h1 id="hero-h">洗衣指南</h1>
-      <p class="lead">17 種衣物怎樣洗、怎樣烘、怎樣晾，配上相片和洗標符號，一眼就看懂。</p>
+      <h1 id="hero-h"><span class="zh">洗衣指南</span><span class="en">Laundry Guide</span></h1>
+      <p class="lead"><span class="zh">17 種衣物怎樣洗、怎樣烘、怎樣晾，配上相片和洗標符號，一眼就看懂。</span><span class="en">How to wash, dry and hang 17 kinds of clothes, with photos and care symbols you can read at a glance.</span></p>
     </div>
     <div class="finder">
       <label class="search" for="q">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-        <input id="q" type="search" placeholder="想洗什麼？例如 牛仔褲、毛衣" aria-label="搜尋衣物" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+        <input id="q" type="search" placeholder="想洗什麼？例如 牛仔褲、毛衣" data-en-placeholder="What to wash? e.g. jeans, sweater" aria-label="搜尋衣物" data-en-aria-label="Search garments" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
       </label>
-      <ul class="sugg" id="sugg" role="listbox" aria-label="搜尋結果" hidden></ul>
-      <p class="hint">中英文都可以，例如 legging、羽絨、冷衫、Heattech</p>
+      <ul class="sugg" id="sugg" role="listbox" aria-label="搜尋結果" data-en-aria-label="Search results" hidden></ul>
+      <p class="hint"><span class="zh">中英文都可以，例如 legging、羽絨、冷衫、Heattech</span><span class="en">English or Chinese both work, e.g. leggings, down, 冷衫, Heattech</span></p>
     </div>
   </div>
   <div class="line">
-    <button class="lbtn" id="lprev" type="button" aria-label="往左看" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="scroller" id="scroller" tabindex="0" aria-label="晾衣繩上的衣物相片，可以左右滑動">
+    <button class="lbtn" id="lprev" type="button" aria-label="往左看" data-en-aria-label="Scroll left" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="scroller" id="scroller" tabindex="0" aria-label="晾衣繩上的衣物相片，可以左右滑動" data-en-aria-label="Garment photos on a clothesline, scroll sideways">
       <div class="track" id="track"><svg class="rope" id="rope" aria-hidden="true"></svg></div>
     </div>
-    <button class="lbtn" id="lnext" type="button" aria-label="往右看" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="lbtn" id="lnext" type="button" aria-label="往右看" data-en-aria-label="Scroll right" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </section>
 
 <section class="band" id="guide" aria-labelledby="guide-h">
   <div class="wrap">
     <div class="sh">
-      <h2 id="guide-h">衣物指南</h2>
-      <p>按材質分成四組。卡片上的小圖是洗標符號，依序是洗、烘、晾、熨。標著 <span class="addn">補充</span> 的是額外的保養知識。</p>
+      <h2 id="guide-h"><span class="zh">衣物指南</span><span class="en">Garment guide</span></h2>
+      <p class="zh">按材質分成四組。卡片上的小圖是洗標符號，依序是洗、烘、晾、熨。標著 <span class="addn">補充</span> 的是額外的保養知識。</p>
+      <p class="en">Grouped by material. The little icons are care symbols, in order: wash, dry, hang, iron. Anything marked <span class="addn">Extra</span> is bonus care know-how.</p>
     </div>
-    <div class="chips" id="chips" role="group" aria-label="篩選衣物"></div>
+    <div class="chips" id="chips" role="group" aria-label="篩選衣物" data-en-aria-label="Filter garments"></div>
     <p class="count" id="count" aria-live="polite"></p>
     <div id="groups"></div>
   </div>
@@ -430,31 +452,31 @@ td .dry{margin-right:4px}
 <section class="band chartb" id="chart" aria-labelledby="chart-h">
   <div class="wrap">
     <div class="sh">
-      <h2 id="chart-h">完整洗衣晾衣速查表</h2>
-      <p>一張表看完 17 種衣物。點衣物名稱可以跳到它的卡片。</p>
+      <h2 id="chart-h"><span class="zh">完整洗衣晾衣速查表</span><span class="en">Quick wash &amp; dry chart</span></h2>
+      <p><span class="zh">一張表看完 17 種衣物。點衣物名稱可以跳到它的卡片。</span><span class="en">All 17 garments in one table. Tap a name to jump to its card.</span></p>
     </div>
     <div class="tw">
       <table class="stack">
-        <thead><tr><th scope="col">衣物類型</th><th scope="col">洗法建議</th><th scope="col">洗衣袋</th><th scope="col">可烘乾？</th><th scope="col">晾乾方式</th><th scope="col">小提示</th></tr></thead>
+        <thead><tr><th scope="col"><span class="zh">衣物類型</span><span class="en">Garment</span></th><th scope="col"><span class="zh">洗法建議</span><span class="en">How to wash</span></th><th scope="col"><span class="zh">洗衣袋</span><span class="en">Wash bag</span></th><th scope="col"><span class="zh">可烘乾？</span><span class="en">Tumble dry?</span></th><th scope="col"><span class="zh">晾乾方式</span><span class="en">How to dry</span></th><th scope="col"><span class="zh">小提示</span><span class="en">Tip</span></th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <p class="chart-note">「洗衣袋」一欄指滾筒洗衣機用的洗衣袋。</p>
+    <p class="chart-note"><span class="zh">「洗衣袋」一欄指滾筒洗衣機用的洗衣袋。</span><span class="en">“Wash bag” means a mesh laundry bag for the machine drum.</span></p>
   </div>
 </section>
 
 <section class="band sortb" id="sort" aria-labelledby="sort-h">
   <div class="wrap pl">
     <div>
-      <h2 id="sort-h">今天洗什麼？</h2>
-      <p class="intro">點選今天要洗的衣服，幫你分好每一缸要用什麼模式，洗完哪些可以烘、哪些要晾。已先選好一個常見的洗衣日，可以隨意加減。</p>
-      <div class="pick" id="pick" role="group" aria-label="今天要洗的衣服"></div>
+      <h2 id="sort-h"><span class="zh">今天洗什麼？</span><span class="en">What are you washing today?</span></h2>
+      <p class="intro"><span class="zh">點選今天要洗的衣服，幫你分好每一缸要用什麼模式，洗完哪些可以烘、哪些要晾。已先選好一個常見的洗衣日，可以隨意加減。</span><span class="en">Tap the clothes you’re washing and it splits them into loads with the right cycle, then tells you what can go in the dryer and what to hang. A typical laundry day is already picked; add or remove anything.</span></p>
+      <div class="pick" id="pick" role="group" aria-label="今天要洗的衣服" data-en-aria-label="Clothes to wash today"></div>
       <div class="acts">
-        <button class="btn" type="button" id="pDemo">常見的一天</button>
-        <button class="btn" type="button" id="pClear">清空</button>
-        <label class="sw" for="useDryer"><input type="checkbox" id="useDryer" checked>家裡有烘乾機</label>
+        <button class="btn" type="button" id="pDemo"><span class="zh">常見的一天</span><span class="en">A typical day</span></button>
+        <button class="btn" type="button" id="pClear"><span class="zh">清空</span><span class="en">Clear</span></button>
+        <label class="sw" for="useDryer"><input type="checkbox" id="useDryer" checked><span class="zh">家裡有烘乾機</span><span class="en">I have a dryer</span></label>
       </div>
-      <div class="plbar" id="plBar"><span id="plBarT"></span><a href="#plOut">看分法</a></div>
+      <div class="plbar" id="plBar"><span id="plBarT"></span><a href="#plOut"><span class="zh">看分法</span><span class="en">See plan</span></a></div>
     </div>
     <div class="out" id="plOut" aria-live="polite" tabindex="-1"></div>
   </div>
@@ -463,53 +485,60 @@ td .dry{margin-right:4px}
 <section class="band" id="symbols" aria-labelledby="sym-h">
   <div class="wrap">
     <div class="sh">
-      <h2 id="sym-h">洗標圖鑑</h2>
-      <p>衣服內側那張小布標，記住三個規則就看懂大部分。下面整理了常見的國際洗標（ISO 3758），也附上北美洗衣機要怎樣選。</p>
+      <h2 id="sym-h"><span class="zh">洗標圖鑑</span><span class="en">Care label guide</span></h2>
+      <p><span class="zh">衣服內側那張小布標，記住三個規則就看懂大部分。下面整理了常見的國際洗標（ISO 3758），也附上北美洗衣機要怎樣選。</span><span class="en">That little tag inside your clothes: learn three rules and you can read most of it. Below are the common international symbols (ISO 3758), plus which settings to pick on North American machines.</span></p>
     </div>
     <div class="rules">
-      <div class="rule"><span class="ex" data-sym="i1 i2 i3"></span><h3>點越多，溫度越高</h3><p>熨斗、烘乾機、北美洗標的盆子裡都用點代表溫度。</p></div>
-      <div class="rule"><span class="ex" data-sym="w30 w30-1 w30-2"></span><h3>線越多，越要溫柔</h3><p>盆子下面一條線用溫和模式，兩條線用柔洗。</p></div>
-      <div class="rule"><span class="ex" data-sym="tx bx"></span><h3>打叉就是不要</h3><p>不可烘、不可漂白、不可熨，看到叉就停手。</p></div>
+      <div class="rule"><span class="ex" data-sym="i1 i2 i3"></span><h3><span class="zh">點越多，溫度越高</span><span class="en">More dots, more heat</span></h3><p><span class="zh">熨斗、烘乾機、北美洗標的盆子裡都用點代表溫度。</span><span class="en">Irons, dryers and the tubs on North American labels all use dots for temperature.</span></p></div>
+      <div class="rule"><span class="ex" data-sym="w30 w30-1 w30-2"></span><h3><span class="zh">線越多，越要溫柔</span><span class="en">More lines, more gentle</span></h3><p><span class="zh">盆子下面一條線用溫和模式，兩條線用柔洗。</span><span class="en">One line under the tub means a mild cycle; two lines means a gentle cycle.</span></p></div>
+      <div class="rule"><span class="ex" data-sym="tx bx"></span><h3><span class="zh">打叉就是不要</span><span class="en">A cross means don’t</span></h3><p><span class="zh">不可烘、不可漂白、不可熨，看到叉就停手。</span><span class="en">No dryer, no bleach, no iron: if you see a cross, stop.</span></p></div>
     </div>
     <div id="cats"></div>
     <div class="label-photo">
-      <img src="photos/x-label.webp" alt="一張真絲衣服的洗標，印著洗滌、漂白、烘乾、熨燙和乾洗符號" loading="lazy" width="800" height="600">
-      <div>
+      <img src="photos/x-label.webp" alt="一張真絲衣服的洗標，印著洗滌、漂白、烘乾、熨燙和乾洗符號" data-en-alt="A silk care label printed with wash, bleach, dry, iron and dry-clean symbols" loading="lazy" width="800" height="600">
+      <div class="zh">
         <h3>洗標由左到右，就是照顧的順序</h3>
         <p>大部分洗標都按同一個次序排：</p>
         <ol><li>洗滌（盆子）</li><li>漂白（三角形）</li><li>乾燥（方形）</li><li>熨燙（熨斗）</li><li>專業清洗（圓形）</li></ol>
         <p class="note">這張真絲洗標的意思是：手洗、不可漂白、不可烘乾、低溫熨、可以乾洗。</p>
       </div>
+      <div class="en">
+        <h3>Read a label left to right: that’s the order of care</h3>
+        <p>Most labels follow the same order:</p>
+        <ol><li>Washing (tub)</li><li>Bleaching (triangle)</li><li>Drying (square)</li><li>Ironing (iron)</li><li>Professional care (circle)</li></ol>
+        <p class="note">This silk label means: hand wash, no bleach, no tumble dry, iron on low, dry clean OK.</p>
+      </div>
     </div>
     <div class="na-wrap">
       <div>
-        <h3>北美洗衣機怎樣選</h3>
+        <h3><span class="zh">北美洗衣機怎樣選</span><span class="en">Washer settings (North America)</span></h3>
         <div class="tw"><table>
-          <thead><tr><th scope="col">洗標</th><th scope="col">選這個</th><th scope="col">大約水溫</th></tr></thead>
+          <thead><tr><th scope="col"><span class="zh">洗標</span><span class="en">Label</span></th><th scope="col"><span class="zh">選這個</span><span class="en">Choose</span></th><th scope="col"><span class="zh">大約水溫</span><span class="en">About</span></th></tr></thead>
           <tbody>
-            <tr><td>30°C 以下，或 1 點</td><td>Cold</td><td>15–27°C</td></tr>
-            <tr><td>40°C，或 2 點</td><td>Warm</td><td>32–43°C</td></tr>
-            <tr><td>50°C 以上，或 3 點以上</td><td>Hot</td><td>49°C 以上</td></tr>
-            <tr><td>盆下沒有線</td><td>Normal / Heavy Duty</td><td></td></tr>
-            <tr><td>盆下一條線</td><td>Perm Press / Casual</td><td></td></tr>
-            <tr><td>盆下兩條線</td><td>Delicates / Gentle</td><td></td></tr>
-            <tr><td>手洗</td><td>Hand Wash 模式</td><td>機上有才用</td></tr>
+            <tr><td><span class="zh">30°C 以下，或 1 點</span><span class="en">Up to 30°C, or 1 dot</span></td><td>Cold</td><td>15–27°C</td></tr>
+            <tr><td><span class="zh">40°C，或 2 點</span><span class="en">40°C, or 2 dots</span></td><td>Warm</td><td>32–43°C</td></tr>
+            <tr><td><span class="zh">50°C 以上，或 3 點以上</span><span class="en">50°C+, or 3+ dots</span></td><td>Hot</td><td><span class="zh">49°C 以上</span><span class="en">49°C+</span></td></tr>
+            <tr><td><span class="zh">盆下沒有線</span><span class="en">No line under the tub</span></td><td>Normal / Heavy Duty</td><td></td></tr>
+            <tr><td><span class="zh">盆下一條線</span><span class="en">One line</span></td><td>Perm Press / Casual</td><td></td></tr>
+            <tr><td><span class="zh">盆下兩條線</span><span class="en">Two lines</span></td><td>Delicates / Gentle</td><td></td></tr>
+            <tr><td><span class="zh">手洗</span><span class="en">Hand wash</span></td><td><span class="zh">Hand Wash 模式</span><span class="en">Hand Wash cycle</span></td><td><span class="zh">機上有才用</span><span class="en">If your machine has it</span></td></tr>
           </tbody>
         </table></div>
       </div>
       <div>
-        <h3>北美烘乾機怎樣選</h3>
+        <h3><span class="zh">北美烘乾機怎樣選</span><span class="en">Dryer settings (North America)</span></h3>
         <div class="tw"><table>
-          <thead><tr><th scope="col">洗標</th><th scope="col">選這個</th></tr></thead>
+          <thead><tr><th scope="col"><span class="zh">洗標</span><span class="en">Label</span></th><th scope="col"><span class="zh">選這個</span><span class="en">Choose</span></th></tr></thead>
           <tbody>
-            <tr><td>圓圈裡 1 點</td><td>Low / Delicates</td></tr>
-            <tr><td>圓圈裡 2 點</td><td>Medium / Perm Press</td></tr>
-            <tr><td>圓圈裡 3 點</td><td>High / Normal</td></tr>
-            <tr><td>實心圓</td><td>Air Fluff / No Heat</td></tr>
-            <tr><td>打叉</td><td>不要放進烘乾機</td></tr>
+            <tr><td><span class="zh">圓圈裡 1 點</span><span class="en">1 dot in the circle</span></td><td>Low / Delicates</td></tr>
+            <tr><td><span class="zh">圓圈裡 2 點</span><span class="en">2 dots</span></td><td>Medium / Perm Press</td></tr>
+            <tr><td><span class="zh">圓圈裡 3 點</span><span class="en">3 dots</span></td><td>High / Normal</td></tr>
+            <tr><td><span class="zh">實心圓</span><span class="en">Filled circle</span></td><td>Air Fluff / No Heat</td></tr>
+            <tr><td><span class="zh">打叉</span><span class="en">Crossed out</span></td><td><span class="zh">不要放進烘乾機</span><span class="en">Keep it out of the dryer</span></td></tr>
           </tbody>
         </table></div>
-        <p class="winter"><b>冬天小心水太冷。</b>冬天的自來水可能只有 5–10°C，洗衣精不容易溶。洗標 30°C 的衣服選 Cold 或 Warm 都可以（機上有 Tap Cold 的話避開它），也可以先用溫水溶好洗衣精。</p>
+        <p class="winter zh"><b>冬天小心水太冷。</b>冬天的自來水可能只有 5–10°C，洗衣精不容易溶。洗標 30°C 的衣服選 Cold 或 Warm 都可以（機上有 Tap Cold 的話避開它），也可以先用溫水溶好洗衣精。</p>
+        <p class="winter en"><b>Watch out for icy water in winter.</b> Winter tap water can be just 5–10°C, so detergent doesn’t dissolve well. For 30°C labels, Cold or Warm are both fine (skip Tap Cold if your machine has it), or dissolve the detergent in warm water first.</p>
       </div>
     </div>
   </div>
@@ -518,43 +547,49 @@ td .dry{margin-right:4px}
 <section class="band tipsb" id="tips" aria-labelledby="tips-h">
   <div class="wrap">
     <div class="sh">
-      <h2 id="tips-h">通用小提示</h2>
-      <p>從洗之前到烘乾機，每一步記住幾件事就夠了。</p>
+      <h2 id="tips-h"><span class="zh">通用小提示</span><span class="en">General tips</span></h2>
+      <p><span class="zh">從洗之前到烘乾機，每一步記住幾件事就夠了。</span><span class="en">From before the wash to the dryer, a few things to remember at each step.</span></p>
     </div>
     <div class="tg">
-      <article class="tc"><img src="photos/x-basket.webp" alt="洗衣籃裡睡著的貓" loading="lazy" width="800" height="600"><h3>洗之前</h3>
-        <ul class="bub"><li>深色跟淺色分開洗，避免染色</li><li>有鈕扣和拉鍊先扣好、拉上，再翻面洗</li><li>局部污漬先預處理，再放進去洗</li></ul></article>
-      <article class="tc"><img src="photos/x-detergent.webp" alt="一堆綠色洗衣球" loading="lazy" width="800" height="600"><h3>洗的時候</h3>
-        <ul class="bub"><li>先加水溶好洗衣精，再放衣服，不要搞反</li><li>運動機能衣、毛衣不要加柔軟精，會破壞纖維功能</li><li>混洗時加衣物消毒液（如滴露），殺菌效果等同分開洗</li></ul>
-        <p class="more"><span class="addn">補充</span>滾筒洗衣機的洗衣精倒進洗衣精盒就好，機器會先溶；洗衣球直接放滾筒最底，再放衣服。</p></article>
-      <article class="tc"><img src="photos/x-pegs.webp" alt="藍天下晾衣繩上的彩色衣夾" loading="lazy" width="800" height="600"><h3>晾的時候</h3>
-        <ul class="bub"><li>洗完不要悶在洗衣機裡，要立刻拿出來晾</li><li>深色、有印花衣服：反面晾，避免長時間烈日直曬</li><li>怕變形的衣服（毛衣）：平放陰乾，不要吊掛</li><li>陰天、高濕度（尤其是多倫多冬天／春天）：開除濕機加電風扇，效果比陰天室外更快</li></ul></article>
-      <article class="tc"><img src="photos/x-balls.webp" alt="三顆羊毛烘衣球" loading="lazy" width="800" height="600"><h3>烘乾機</h3>
-        <ul class="bub"><li>原則：<b>棉、毛巾類可烘；毛、絲、彈性、印花、機能衣不要烘</b></li><li>一律低溫最安全；加烘衣球可打散羽絨，也能縮短烘乾時間</li><li>如果有疑問，就看洗標：□ 裡面有 ○ ＝ 可烘；打叉 ＝ 不可烘。<a href="#symbols">看洗標圖鑑</a></li></ul></article>
+      <article class="tc"><img src="photos/x-basket.webp" alt="洗衣籃裡睡著的貓" data-en-alt="A cat asleep in a laundry basket" loading="lazy" width="800" height="600"><h3><span class="zh">洗之前</span><span class="en">Before washing</span></h3>
+        <ul class="bub zh"><li>深色跟淺色分開洗，避免染色</li><li>有鈕扣和拉鍊先扣好、拉上，再翻面洗</li><li>局部污漬先預處理，再放進去洗</li></ul>
+        <ul class="bub en"><li>Wash darks and lights separately so colours don’t run</li><li>Do up buttons and zips, then turn clothes inside out</li><li>Pre-treat stains before they go in</li></ul></article>
+      <article class="tc"><img src="photos/x-detergent.webp" alt="一堆綠色洗衣球" data-en-alt="A pile of green laundry pods" loading="lazy" width="800" height="600"><h3><span class="zh">洗的時候</span><span class="en">While washing</span></h3>
+        <ul class="bub zh"><li>先加水溶好洗衣精，再放衣服，不要搞反</li><li>運動機能衣、毛衣不要加柔軟精，會破壞纖維功能</li><li>混洗時加衣物消毒液（如滴露），殺菌效果等同分開洗</li></ul>
+        <ul class="bub en"><li>Dissolve the detergent in water first, then add the clothes, not the other way round</li><li>No fabric softener for sportswear or sweaters; it ruins what the fibres do</li><li>Washing a mixed load? Add a laundry sanitiser (like Dettol); it kills germs as well as washing separately</li></ul>
+        <p class="more zh"><span class="addn">補充</span>滾筒洗衣機的洗衣精倒進洗衣精盒就好，機器會先溶；洗衣球直接放滾筒最底，再放衣服。</p>
+        <p class="more en"><span class="addn">Extra</span>Front loaders: pour detergent into the drawer and the machine dissolves it. Pods go straight in the bottom of the drum, before the clothes.</p></article>
+      <article class="tc"><img src="photos/x-pegs.webp" alt="藍天下晾衣繩上的彩色衣夾" data-en-alt="Colourful clothes pegs on a line against a blue sky" loading="lazy" width="800" height="600"><h3><span class="zh">晾的時候</span><span class="en">Hanging out</span></h3>
+        <ul class="bub zh"><li>洗完不要悶在洗衣機裡，要立刻拿出來晾</li><li>深色、有印花衣服：反面晾，避免長時間烈日直曬</li><li>怕變形的衣服（毛衣）：平放陰乾，不要吊掛</li><li>陰天、高濕度（尤其是多倫多冬天／春天）：開除濕機加電風扇，效果比陰天室外更快</li></ul>
+        <ul class="bub en"><li>Don’t leave washed clothes sitting in the machine; hang them out right away</li><li>Dark and printed clothes: hang inside out, out of long, strong sun</li><li>Clothes that lose shape (sweaters): dry flat in the shade, never hang</li><li>Grey, humid days (especially Toronto in winter and spring): a dehumidifier plus a fan dries faster than outside on a cloudy day</li></ul></article>
+      <article class="tc"><img src="photos/x-balls.webp" alt="三顆羊毛烘衣球" data-en-alt="Three wool dryer balls" loading="lazy" width="800" height="600"><h3><span class="zh">烘乾機</span><span class="en">The dryer</span></h3>
+        <ul class="bub zh"><li>原則：<b>棉、毛巾類可烘；毛、絲、彈性、印花、機能衣不要烘</b></li><li>一律低溫最安全；加烘衣球可打散羽絨，也能縮短烘乾時間</li><li>如果有疑問，就看洗標：□ 裡面有 ○ ＝ 可烘；打叉 ＝ 不可烘。<a href="#symbols">看洗標圖鑑</a></li></ul>
+        <ul class="bub en"><li>Rule of thumb: <b>cotton and towels can go in; wool, silk, stretch, prints and sportswear should not</b></li><li>Low heat is always safest; dryer balls break up down and shorten drying time</li><li>Not sure? Check the label: a circle in a square = dryer OK; crossed out = no dryer. <a href="#symbols">See the label guide</a></li></ul></article>
     </div>
 
     <div class="sub" id="stains">
-      <h3>污漬急救</h3>
-      <p>先做第一步，就救回一大半。之後照衣服的洗標洗。</p>
-      <ul class="srules"><li>越快處理越好</li><li>用按的吸，不要擦</li><li>由外往內處理</li><li>血、奶、汗用冷水</li><li>污漬沒去掉前不要烘</li></ul>
+      <h3><span class="zh">污漬急救</span><span class="en">Stain rescue</span></h3>
+      <p><span class="zh">先做第一步，就救回一大半。之後照衣服的洗標洗。</span><span class="en">Do the first step and you’ve saved most of it. Then wash as the label says.</span></p>
+      <ul class="srules zh"><li>越快處理越好</li><li>用按的吸，不要擦</li><li>由外往內處理</li><li>血、奶、汗用冷水</li><li>污漬沒去掉前不要烘</li></ul>
+      <ul class="srules en"><li>The sooner the better</li><li>Blot, don’t rub</li><li>Work from the outside in</li><li>Cold water for blood, milk and sweat</li><li>No dryer until it’s gone</li></ul>
       <div class="stains">
-        <article class="st" style="--c:#8E1B1B"><h4><span class="blob"></span>血漬</h4><p class="first">馬上用冷水從背面沖。</p><p>不要用熱水，熱會讓血裡的蛋白質凝固。之後抹洗衣精輕搓、泡冷水 30 分鐘；淺色衣物可以用少量雙氧水點一點，先在不顯眼處試。</p></article>
-        <article class="st" style="--c:#7A4A22"><h4><span class="blob"></span>咖啡、茶</h4><p class="first">紙巾吸乾，冷水從背面沖。</p><p>洗衣精直接塗上搓開，放 10 分鐘再洗。留下的黃漬用含氧漂白劑加溫水浸泡。</p></article>
-        <article class="st" style="--c:#D9A21B"><h4><span class="blob"></span>油漬、醬汁</h4><p class="first">先吸，再撒玉米粉或爽身粉吸油 15 分鐘。</p><p>洗碗精直接塗上輕搓，再用洗標容許的最高水溫洗。</p></article>
-        <article class="st" style="--c:#E3C55B"><h4><span class="blob"></span>汗漬黃斑</h4><p class="first">含氧漂白劑加溫水，浸 1 小時以上。</p><p>領口、腋下先用洗碗精刷一刷再洗。不要用含氯漂白水，黃斑會更黃。</p></article>
-        <article class="st" style="--c:#7B1E4A"><h4><span class="blob"></span>紅酒、果汁</h4><p class="first">紙巾按壓吸乾，冷水從背面沖。</p><p>洗衣精處理後再洗；淺色衣物可以用含氧漂白劑浸泡。</p></article>
-        <article class="st" style="--c:#23408E"><h4><span class="blob"></span>原子筆墨水</h4><p class="first">下面墊紙巾，用消毒酒精沾棉花棒按壓。</p><p>墨水轉到紙巾上就換位置，直到不再掉色，再用洗衣精洗。</p></article>
-        <article class="st" style="--c:#C98B6B"><h4><span class="blob"></span>粉底、口紅</h4><p class="first">卸妝油或卸妝水按壓溶開。</p><p>再用洗碗精搓開，照洗標洗。</p></article>
-        <article class="st" style="--c:#E0A100"><h4><span class="blob"></span>咖哩、薑黃</h4><p class="first">刮掉表面，洗碗精搓開，冷水沖。</p><p>洗好後濕濕地放在太陽下曬，陽光會慢慢淡化黃色（只適合不怕曬的衣服）。</p></article>
-        <article class="st" style="--c:#5E7D2B"><h4><span class="blob"></span>泥巴、草漬</h4><p class="first">泥巴等它乾了再刷掉，不要趁濕擦。</p><p>草漬用含酵素的洗衣精先處理 15 分鐘再洗。</p></article>
-        <article class="st" style="--c:#E38FB0"><h4><span class="blob"></span>口香糖、蠟</h4><p class="first">用冰塊冰一冰，或放進冷凍庫讓它變硬。</p><p>用鈍刀刮掉。蠟可以墊廚房紙，用熨斗低溫把蠟吸走（洗標容許熨燙才可以）。</p></article>
+        <article class="st" style="--c:#8E1B1B"><h4><span class="blob"></span><span class="zh">血漬</span><span class="en">Blood</span></h4><p class="first zh">馬上用冷水從背面沖。</p><p class="zh">不要用熱水，熱會讓血裡的蛋白質凝固。之後抹洗衣精輕搓、泡冷水 30 分鐘；淺色衣物可以用少量雙氧水點一點，先在不顯眼處試。</p><p class="first en">Rinse right away with cold water from the back.</p><p class="en">Never hot water: heat sets the protein in blood. Rub in detergent gently and soak in cold water for 30 minutes. On light fabrics, dab on a little hydrogen peroxide; test a hidden spot first.</p></article>
+        <article class="st" style="--c:#7A4A22"><h4><span class="blob"></span><span class="zh">咖啡、茶</span><span class="en">Coffee, tea</span></h4><p class="first zh">紙巾吸乾，冷水從背面沖。</p><p class="zh">洗衣精直接塗上搓開，放 10 分鐘再洗。留下的黃漬用含氧漂白劑加溫水浸泡。</p><p class="first en">Blot dry, then rinse with cold water from the back.</p><p class="en">Work detergent straight in, wait 10 minutes, then wash. Soak any yellow mark left in oxygen bleach and warm water.</p></article>
+        <article class="st" style="--c:#D9A21B"><h4><span class="blob"></span><span class="zh">油漬、醬汁</span><span class="en">Grease, sauce</span></h4><p class="first zh">先吸，再撒玉米粉或爽身粉吸油 15 分鐘。</p><p class="zh">洗碗精直接塗上輕搓，再用洗標容許的最高水溫洗。</p><p class="first en">Blot, then cover with cornstarch or baby powder for 15 minutes to soak up the oil.</p><p class="en">Rub in dish soap gently, then wash at the hottest temperature the label allows.</p></article>
+        <article class="st" style="--c:#E3C55B"><h4><span class="blob"></span><span class="zh">汗漬黃斑</span><span class="en">Yellow sweat stains</span></h4><p class="first zh">含氧漂白劑加溫水，浸 1 小時以上。</p><p class="zh">領口、腋下先用洗碗精刷一刷再洗。不要用含氯漂白水，黃斑會更黃。</p><p class="first en">Soak in oxygen bleach and warm water for an hour or more.</p><p class="en">Scrub collars and underarms with dish soap before washing. Skip chlorine bleach; it makes the yellow worse.</p></article>
+        <article class="st" style="--c:#7B1E4A"><h4><span class="blob"></span><span class="zh">紅酒、果汁</span><span class="en">Red wine, juice</span></h4><p class="first zh">紙巾按壓吸乾，冷水從背面沖。</p><p class="zh">洗衣精處理後再洗；淺色衣物可以用含氧漂白劑浸泡。</p><p class="first en">Press with a paper towel to blot, then rinse with cold water from the back.</p><p class="en">Treat with detergent, then wash; soak light fabrics in oxygen bleach.</p></article>
+        <article class="st" style="--c:#23408E"><h4><span class="blob"></span><span class="zh">原子筆墨水</span><span class="en">Ballpoint ink</span></h4><p class="first zh">下面墊紙巾，用消毒酒精沾棉花棒按壓。</p><p class="zh">墨水轉到紙巾上就換位置，直到不再掉色，再用洗衣精洗。</p><p class="first en">Put a paper towel underneath and dab with rubbing alcohol on a cotton swab.</p><p class="en">Move to a clean bit of towel as the ink transfers, until no more comes off, then wash with detergent.</p></article>
+        <article class="st" style="--c:#C98B6B"><h4><span class="blob"></span><span class="zh">粉底、口紅</span><span class="en">Foundation, lipstick</span></h4><p class="first zh">卸妝油或卸妝水按壓溶開。</p><p class="zh">再用洗碗精搓開，照洗標洗。</p><p class="first en">Dab with cleansing oil or micellar water to dissolve it.</p><p class="en">Then work in dish soap and wash as the label says.</p></article>
+        <article class="st" style="--c:#E0A100"><h4><span class="blob"></span><span class="zh">咖哩、薑黃</span><span class="en">Curry, turmeric</span></h4><p class="first zh">刮掉表面，洗碗精搓開，冷水沖。</p><p class="zh">洗好後濕濕地放在太陽下曬，陽光會慢慢淡化黃色（只適合不怕曬的衣服）。</p><p class="first en">Scrape off the excess, work in dish soap, rinse with cold water.</p><p class="en">After washing, dry it damp in the sun; sunlight slowly fades the yellow (only for clothes that can take sun).</p></article>
+        <article class="st" style="--c:#5E7D2B"><h4><span class="blob"></span><span class="zh">泥巴、草漬</span><span class="en">Mud, grass</span></h4><p class="first zh">泥巴等它乾了再刷掉，不要趁濕擦。</p><p class="zh">草漬用含酵素的洗衣精先處理 15 分鐘再洗。</p><p class="first en">Let mud dry, then brush it off; don’t rub it while wet.</p><p class="en">Pre-treat grass with an enzyme detergent for 15 minutes, then wash.</p></article>
+        <article class="st" style="--c:#E38FB0"><h4><span class="blob"></span><span class="zh">口香糖、蠟</span><span class="en">Gum, wax</span></h4><p class="first zh">用冰塊冰一冰，或放進冷凍庫讓它變硬。</p><p class="zh">用鈍刀刮掉。蠟可以墊廚房紙，用熨斗低溫把蠟吸走（洗標容許熨燙才可以）。</p><p class="first en">Harden it with an ice cube or in the freezer.</p><p class="en">Scrape it off with a blunt knife. For wax, lay kitchen paper over it and iron on low to lift it out (only if the label allows ironing).</p></article>
       </div>
     </div>
 
     <div class="two">
       <div>
-        <h3 class="sub-h" style="font-size:clamp(26px,3vw,34px);margin-bottom:14px">多久洗一次</h3>
-        <ul class="freq">
+        <h3 class="sub-h" style="font-size:clamp(26px,3vw,34px);margin-bottom:14px"><span class="zh">多久洗一次</span><span class="en">How often to wash</span></h3>
+        <ul class="freq zh">
           <li><b>每穿一次</b><span>內衣褲、襪子、運動衣、瑜珈褲、貼身 T-shirt</span></li>
           <li><b>穿 2–4 次</b><span>胸圍、睡衣、襯衫、帽 T</span></li>
           <li><b>穿 3–5 次</b><span>牛仔褲、毛衣（有穿底衫）、長褲</span></li>
@@ -562,12 +597,20 @@ td .dry{margin-right:4px}
           <li><b>每 1–2 週</b><span>床單、枕套、被套</span></li>
           <li><b>每季 1–2 次</b><span>外套、羽絨外套（季尾洗一次就好）、被芯和枕芯</span></li>
         </ul>
-        <p class="note">以上是大約的建議。流汗、弄髒或有味道，就提早洗。</p>
+        <ul class="freq en">
+          <li><b>Every wear</b><span>Underwear, socks, sportswear, leggings, close-fitting T-shirts</span></li>
+          <li><b>Every 2–4 wears</b><span>Bras, pyjamas, shirts, hoodies</span></li>
+          <li><b>Every 3–5 wears</b><span>Jeans, sweaters (worn over a layer), trousers</span></li>
+          <li><b>Every 3–4 uses</b><span>Bath towels</span></li>
+          <li><b>Every 1–2 weeks</b><span>Sheets, pillowcases, duvet covers</span></li>
+          <li><b>1–2 times a season</b><span>Coats, down jackets (once at the end of the season), duvets and pillows</span></li>
+        </ul>
+        <p class="note"><span class="zh">以上是大約的建議。流汗、弄髒或有味道，就提早洗。</span><span class="en">These are rough guides. If it’s sweaty, dirty or smelly, wash it sooner.</span></p>
       </div>
       <div>
-        <h3 style="font-size:clamp(26px,3vw,34px);margin-bottom:14px">洗衣機保養</h3>
-        <img class="machine" src="photos/x-machine.webp" alt="洗衣機滾筒裡的衣服" loading="lazy" width="800" height="600">
-        <ul class="care">
+        <h3 style="font-size:clamp(26px,3vw,34px);margin-bottom:14px"><span class="zh">洗衣機保養</span><span class="en">Machine care</span></h3>
+        <img class="machine" src="photos/x-machine.webp" alt="洗衣機滾筒裡的衣服" data-en-alt="Clothes in a washing machine drum" loading="lazy" width="800" height="600">
+        <ul class="care zh">
           <li><b>每次</b><span>洗完打開機門或上蓋，讓滾筒和門邊膠圈風乾，不容易發霉發臭。</span></li>
           <li><b>每次</b><span>烘完清理烘乾機的棉絮網。棉絮積多了烘得慢，還有火警風險。</span></li>
           <li><b>每次</b><span>不要塞太滿：滾筒放到大約四分之三，上面留一個手掌的空間。</span></li>
@@ -575,7 +618,15 @@ td .dry{margin-right:4px}
           <li><b>每月</b><span>跑一次筒槽清潔（Tub Clean），或用洗衣槽清潔劑空機高溫洗一次。</span></li>
           <li><b>每月</b><span>拆出洗衣精盒沖洗，去掉殘留的洗衣精和柔軟精。</span></li>
         </ul>
-        <p class="note">HE（高效率）洗衣機要用標示 HE 的洗衣精，份量照瓶身，多放反而洗不乾淨。</p>
+        <ul class="care en">
+          <li><b>Every time</b><span>Leave the door or lid open after washing so the drum and door seal can dry; less mould, less smell.</span></li>
+          <li><b>Every time</b><span>Clean the dryer’s lint filter after each load. Built-up lint slows drying and is a fire risk.</span></li>
+          <li><b>Every time</b><span>Don’t overfill: about three-quarters full, with a hand’s width of space on top.</span></li>
+          <li><b>Weekly</b><span>Wipe the water out of the door seal and pull out trapped hair and lint.</span></li>
+          <li><b>Monthly</b><span>Run a Tub Clean cycle, or an empty hot wash with washer cleaner.</span></li>
+          <li><b>Monthly</b><span>Take out the detergent drawer and rinse off old detergent and softener.</span></li>
+        </ul>
+        <p class="note"><span class="zh">HE（高效率）洗衣機要用標示 HE 的洗衣精，份量照瓶身，多放反而洗不乾淨。</span><span class="en">HE (high-efficiency) washers need detergent marked HE. Use the dose on the bottle; more just makes the wash less clean.</span></p>
       </div>
     </div>
   </div>
@@ -584,17 +635,18 @@ td .dry{margin-right:4px}
 
 <footer class="band foot">
   <div class="wrap">
-    <p><b>洗標永遠優先。</b>這份指南整理自洗衣筆記，並補充國際洗標（ISO 3758）與常見的衣物保養做法。同一類衣服不同品牌可能不一樣，洗標寫得更嚴格的話，就照洗標。</p>
-    <details class="cred"><summary>相片來源（Wikimedia Commons，自由授權）</summary><ul id="credits"></ul></details>
+    <p class="zh"><b>洗標永遠優先。</b>這份指南整理自洗衣筆記，並補充國際洗標（ISO 3758）與常見的衣物保養做法。同一類衣服不同品牌可能不一樣，洗標寫得更嚴格的話，就照洗標。</p>
+    <p class="en"><b>The care label always wins.</b> This guide is built from laundry notes, plus the international care symbols (ISO 3758) and common garment care. The same kind of garment can differ by brand; if the label is stricter, follow the label.</p>
+    <details class="cred"><summary><span class="zh">相片來源（Wikimedia Commons，自由授權）</span><span class="en">Photo credits (Wikimedia Commons, freely licensed)</span></summary><ul id="credits"></ul></details>
   </div>
 </footer>
 
-<nav class="tabs" aria-label="快速切換">
-  <a href="#guide"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M17 6l-11 7 4 9 6-3v19h16V19l6 3 4-9-11-7c-1 3.5-4 5.5-7 5.5S18 9.5 17 6z"/></svg>衣物</a>
-  <a href="#chart"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="34" height="30" rx="4"/><path d="M7 17h34M7 27h34M19 7v30"/></svg>速查</a>
-  <a href="#sort"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 16h36l-4 21H10z"/><path d="M15 16l4-9M33 16l-4-9M16 23v7M24 23v7M32 23v7"/></svg>分堆</a>
-  <a href="#symbols"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 13q4.75-5.5 9.5 0t9.5 0t9.5 0t9.5 0M5 13l4.6 21.5h28.8L43 13"/></svg>洗標</a>
-  <a href="#tips"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="22" r="8"/><path d="M24 4v5M24 35v5M6 22h5M37 22h5M11 9l3.5 3.5M33.5 31.5L37 35M37 9l-3.5 3.5M14.5 31.5L11 35"/></svg>提示</a>
+<nav class="tabs" aria-label="快速切換" data-en-aria-label="Quick sections">
+  <a href="#guide"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M17 6l-11 7 4 9 6-3v19h16V19l6 3 4-9-11-7c-1 3.5-4 5.5-7 5.5S18 9.5 17 6z"/></svg><span class="zh">衣物</span><span class="en">Clothes</span></a>
+  <a href="#chart"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="34" height="30" rx="4"/><path d="M7 17h34M7 27h34M19 7v30"/></svg><span class="zh">速查</span><span class="en">Chart</span></a>
+  <a href="#sort"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 16h36l-4 21H10z"/><path d="M15 16l4-9M33 16l-4-9M16 23v7M24 23v7M32 23v7"/></svg><span class="zh">分堆</span><span class="en">Sort</span></a>
+  <a href="#symbols"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 13q4.75-5.5 9.5 0t9.5 0t9.5 0t9.5 0M5 13l4.6 21.5h28.8L43 13"/></svg><span class="zh">洗標</span><span class="en">Labels</span></a>
+  <a href="#tips"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="22" r="8"/><path d="M24 4v5M24 35v5M6 22h5M37 22h5M11 9l3.5 3.5M33.5 31.5L37 35M37 9l-3.5 3.5M14.5 31.5L11 35"/></svg><span class="zh">提示</span><span class="en">Tips</span></a>
 </nav>
 
 <script>
@@ -772,18 +824,165 @@ const G=[
  prog:'care',pn:'濕布擦拭',dryer:null,hang:'wipe',dn:'自然陰乾，不可日曬',f:{shade:1},
  t:['皮革/合成皮','擦拭清潔，不能機洗','—',['no','絕對不可'],'自然陰乾，不可日曬','熱和陽光會讓皮革龜裂硬化']}
 ];
+/* English copy for every garment; the Chinese above is kept exactly as in the notes */
+const EN={
+tee:{name:'Plain cotton T-shirt',short:'T-shirt',pk:'Plain tee',alt:'T-shirts and a striped top drying on a clothesline in the sun',
+ sym:['30°C normal','Low heat','Air dry','Medium iron'],
+ wash:'A <b>30°C normal cycle</b> is all it needs.',tumble:'Yes, on <b>low heat</b>.',
+ air:'Air-dry somewhere breezy or in the shade. If it goes in the sun, keep it to <b>2–3 hours</b>.',
+ tip:'<b>Turn darks inside out</b> to stop them fading. If it has a print, high heat will crack and peel it!',
+ pn:'Darks inside out',drn:'Low heat',dn:'Breezy spot, 2–3 h of sun max',
+ t:['Cotton T-shirt (plain)','Machine wash (30°C, normal)','Not needed',['yes','Low heat'],'Air-dry or shade; a little sun is fine (2–3 h)','Wash darks inside out to stop fading']},
+'tee-print':{name:'Printed T-shirt',short:'Print tee',pk:'Printed tee',alt:'A T-shirt printed with a folk embroidery pattern',
+ sym:['Inside out, gentle','Inside out, short','Inside out, shade','Avoid the print'],
+ wash:'Machine wash on <b>gentle</b> or hand wash, and turn it <b>inside out</b>.',tumble:'Careful: <b>inside out, low heat, short time</b>.',
+ air:'Hang inside out, out of strong sun.',tip:'High heat makes <b>prints crack and peel</b>.',
+ more:'Iron it inside out too, and never let the iron touch the print.',
+ pn:'Inside out',drn:'Inside out, low, short',dn:'Inside out, out of strong sun',
+ t:['Printed T-shirt','Machine (gentle) or hand wash','Just turn inside out',['mid','Inside out, low, short'],'Hang inside out, avoid strong sun','High heat cracks and peels prints']},
+jeans:{name:'Jeans',short:'Jeans',pk:'Jeans',alt:'A stack of tagged jeans in a shop',
+ sym:['Cold, gentle','Inside out, low–med','Hang inside out'],
+ wash:'Use <b>cold water or a gentle cycle</b>, and always turn them <b>inside out</b>.',tumble:'Yes, <b>inside out on low–medium</b>.',
+ air:'Hang inside out somewhere breezy; 2–3 hours of sun is fine.',
+ tip:'To keep their shape, <b>wash only every 3–5 wears</b>, not every day.',
+ more:'New dark jeans bleed most in the first few washes, so wash them on their own.',
+ pn:'Inside out, cold',drn:'Inside out, low–medium',dn:'Inside out, up to 2–3 h of sun',
+ t:['Jeans','Machine (cold/gentle) or hand wash','Not needed',['yes','Inside out, low–med'],'Hang inside out; 2–3 h of sun is fine','Wash only every 3–5 wears']},
+undies:{name:'Cotton underwear',short:'Undies',pk:'Underwear',alt:'Green and white striped cotton boxer shorts',
+ sym:['40°C normal','Low–medium','Air dry'],
+ wash:'Best in a <b>lingerie wash bag</b>; machine or hand wash both work.',tumble:'Can take <b>low to medium</b> heat.',
+ air:'Air-dry, or a short spell in the sun.',tip:'If anyone has an infection, these <b>must be washed separately</b> to avoid cross-contamination.',
+ pn:'In a lingerie bag',drn:'Low–medium',dn:'Breezy, or a little sun',
+ t:['Cotton underwear','Machine or hand wash','Lingerie bag',['yes','Low–medium'],'Air-dry or a little sun','Wash separately if anyone has an infection']},
+socks:{name:'Cotton sports socks',short:'Socks',pk:'Socks',alt:'A pile of colourful wool socks on a wooden floor',
+ sym:['40°C normal','Low–medium','Air dry'],
+ wash:'Machine or hand wash both work.',tumble:'Yes, <b>low to medium</b>.',air:'Air-dry.',
+ tip:'Put them <b>all in one wash bag</b> before they go in the machine, and you’ll never lose the other sock again!',
+ more:'Turn them inside out and shake out sand and lint first; the inside gets cleaner too.',
+ pn:'In a wash bag',drn:'Low–medium',dn:'Air-dry',
+ t:['Cotton sports socks','Machine or hand wash','Wash bag',['yes','Low–medium'],'Air-dry','One wash bag means no more lost socks']},
+towels:{name:'Towels / sheets / duvet covers',short:'Towels',pk:'Towels & bedding',alt:'Neatly folded white and orange towels',
+ sym:['60°C normal','Medium–high','Full sun'],
+ wash:'<b>Normal cycle</b>; these handle heat best.',tumble:'The <b>best thing to tumble dry</b>. Use <b>medium–high</b> heat to kill germs.',
+ air:'Full sun is fine, and best for killing germs.',
+ more:'Washing sheets and pillowcases at 60°C cuts dust mites. Go easy on softener for towels; too much makes them less absorbent.',
+ drn:'Medium–high',dn:'Full sun',
+ t:['Towels / sheets / duvet covers','Machine wash (normal)','Not needed',['yes','Medium–high'],'Full sun is fine, best for germs','Made for the dryer; high heat kills germs']},
+sport:{name:'Quick-dry sportswear',short:'Sportswear',pk:'Sportswear',alt:'A red sports top and a black sports skort',
+ sym:['Gentle','No tumble dry','Shade, hang'],
+ wash:'<b>Gentle cycle</b> or hand wash.',tumble:'<b>Never tumble dry!</b>',air:'<b>Air-dry in the shade</b> only; just hang it up.',
+ tip:'<b>No fabric softener, ever!</b> It clogs the fibres and ruins the sweat-wicking.',
+ more:'Wash soon after exercise; sitting in the hamper lets sweat smell set into the fibres.',
+ pn:'No softener',dn:'Shade, just hang it',
+ t:['Quick-dry / wicking sportswear','Machine (gentle) or hand wash','Not ideal',['no','Air-dry only'],'Shade, just hang it','Softener clogs fibres and kills wicking']},
+leggings:{name:'Yoga pants / leggings',short:'Leggings',pk:'Leggings',alt:'A row of mannequin legs in brightly patterned leggings',
+ sym:['Hand wash','No tumble dry','Shade, no sun','No iron'],
+ wash:'<b>Hand wash</b> is best. If machine washing, skip the drum wash bag (it squeezes them too much).',tumble:'<b>Do not tumble dry</b>.',
+ air:'<b>Shade only</b>, no sun.',
+ tip:'They contain <b>spandex (elastane)</b>, which hates heat. High heat snaps the fibres and makes them baggy.',
+ pn:'Or gentle cycle, but no wash bag',dn:'Shade, no sun',
+ t:['Yoga pants / leggings','Hand wash or gentle','Not recommended',['no','Air-dry only'],'Shade, no sun','Spandex fibres hate heat']},
+heattech:{name:'Heattech / thermal underwear',short:'Thermals',pk:'Heattech',alt:'A navy thermal top on a hanger',
+ sym:['Inside out, gentle','Low heat','Air dry'],
+ wash:'<b>Turn inside out</b>, then use a gentle cycle.',tumble:'<b>Low heat</b> only; air-drying is even better.',air:'Air-dry.',
+ tip:'Contains stretch fibres, so keep it away from high heat in the dryer.',
+ pn:'Inside out',drn:'Low; air-dry is better',dn:'Air-dry',
+ t:['Heattech / thermals','Machine (gentle), inside out','Not needed',['yes','Low heat'],'Air-dry','Stretch fibres: no high heat']},
+wool:{name:'Wool / knit sweater',short:'Sweater',pk:'Wool sweater',alt:'Someone wearing a blue wool sweater',
+ sym:['Hand wash, press','No bleach','No tumble dry','Dry flat, shade'],
+ wash:'<b>Hand wash only!</b> Press and squeeze gently; never scrub or rub hard.',tumble:'No tumble drying; shade only.',
+ air:'<b>Dry flat in the shade only</b> (on a towel or mesh rack). Never hang it, or its weight will stretch the neck and hem out of shape.',
+ more:'Use a mild wool detergent at 30°C or below. Roll it up in a big towel and press to soak up the water, then lay it flat: it dries faster and keeps its shape.',
+ pn:'Press, don’t scrub',dn:'On a towel or mesh rack',
+ t:['Wool / knit sweater','<b>Hand wash only</b> (press, don’t scrub)','—',['no','Shade only'],'Dry <b>flat</b> on a towel or rack in the shade; never hang','Hanging stretches it out of shape']},
+cashmere:{name:'Cashmere',short:'Cashmere',pk:'Cashmere',alt:'A fluffy cashmere goat under a blue sky',
+ sym:['Dry clean best','Careful hand wash','No tumble dry','Dry flat, shade'],
+ wash:'<b>Dry cleaning is best</b>, or a very careful hand wash in lukewarm water.',tumble:'<b>Never tumble dry</b>.',air:'Dry flat in the shade only.',
+ more:'Remove pills gently with a sweater comb. Store it folded flat, never on a hanger.',
+ pn:'Dry clean, or a very careful hand wash',dn:'Dry flat in the shade',
+ t:['Cashmere','<b>Hand wash only</b>','—',['no','Shade only'],'Dry flat in the shade','Dry clean, or hand wash very carefully']},
+lace:{name:'Lace / chiffon / tulle',short:'Lace',pk:'Lace & chiffon',alt:'Strips of lace with the sun shining through',
+ sym:['Hand wash','No tumble dry','Cool shade'],
+ wash:'Hand wash is best. If you must machine wash, use a <b>fine mesh bag and cold water</b>.',tumble:'Do not tumble dry.',
+ air:'Hang somewhere cool and breezy, out of the sun.',tip:'A machine’s fast spin can easily <b>snag or tear</b> it. High risk.',
+ pn:'Machine only in a fine mesh bag, cold',dn:'Cool, breezy spot',
+ t:['Lace / chiffon / tulle','<b>Hand wash only</b>','Fine mesh bag',['no','Air-dry only'],'Cool and breezy, no sun','Machine spin snags and tears']},
+silk:{name:'Silk',short:'Silk',pk:'Silk',alt:'A thin silk scarf with a floral pattern',
+ sym:['Gentle hand wash','No bleach','No tumble dry','Cool shade'],
+ wash:'<b>Gentle hand wash</b> only.',tumble:'Do not tumble dry.',air:'Dry in the shade; it <b>must be somewhere cool</b>.',
+ tip:'Silk really hates the sun: <b>sunlight dulls its sheen and fades the colour</b>.',
+ more:'Use a mild or silk detergent. Don’t wring it; press the water out with a towel.',
+ pn:'Mild detergent, no wringing',dn:'Cool shade, no sun',
+ t:['Silk','<b>Hand wash only</b>','—',['no','Air-dry only'],'Shade, no strong sun','Sun dulls the sheen and fades colour']},
+hosiery:{name:'Stockings / tights',short:'Tights',pk:'Tights',alt:'A pair of nylon stockings and their packet',
+ sym:['Hand wash only','No tumble dry','Shade'],
+ wash:'<b>Hand wash only</b>; if you use a bag, make it a fine mesh one.',tumble:'Do not tumble dry.',air:'Air-dry in the shade.',
+ tip:'Machine washing has a very high risk of <b>runs and snags</b>.',
+ more:'Take off rings before hand washing; fingernails snag them easily too.',
+ pn:'Take rings off first',dn:'Air-dry in the shade',
+ t:['Stockings / tights','<b>Hand wash only</b>','Fine mesh bag',['no','Air-dry only'],'Air-dry in the shade','Machines cause runs and snags']},
+down:{name:'Down jacket',short:'Down',pk:'Down jacket',alt:'A wall full of colourful down jackets',
+ sym:['On its own, low spin','Low + dryer balls','Hang, pat it'],
+ wash:'<b>Machine wash on its own</b>, with a <b>low spin</b>.',
+ tumble:'<b>Low to medium</b> heat. The key is adding <b>dryer balls or tennis balls</b> to break up the down; otherwise it clumps and takes forever to dry.',
+ air:'If air-drying: hang it somewhere breezy and pat it now and then.',
+ more:'Make sure it’s completely dry before you put it away; damp down clumps and smells musty. A down detergent is best.',
+ pn:'Low spin',drn:'Low–medium + dryer balls',dn:'Hang in a breeze, pat now and then',
+ t:['Down jacket','Machine (on its own, low spin)','Not recommended',['yes','Low–med + dryer balls'],'If air-drying: hang in a breeze, pat now and then','Add tennis or dryer balls or it never dries']},
+sequin:{name:'Sequins / beads / heat-transfer prints',short:'Sequins',pk:'Sequins & prints',alt:'Close-up of gold sequins',
+ sym:['Inside out, in a bag','No tumble dry','Shade, no sun','No iron'],
+ wash:'Turn <b>inside out</b> and put it in a wash bag, or hand wash.',tumble:'<b>Do not tumble dry</b>.',air:'Dry in the shade, out of the sun.',
+ tip:'Heat melts the glue, so sequins and heat-transfer decorations <b>fall off</b>.',
+ pn:'Inside out in a bag, or hand wash',dn:'Shade, no sun',
+ t:['Sequins / beads / heat-transfer prints','Hand wash, or gentle in a bag','Recommended',['no','Air-dry only'],'Shade, no sun','Heat makes decorations fall off or melt']},
+leather:{name:'Leather / faux leather',short:'Leather',pk:'Leather',alt:'A well-worn dark leather jacket',
+ sym:['Do not wash','No tumble dry','Shade, no sun','Keep from heat'],
+ wash:'<b>Never machine wash!</b> Wipe dirt off with a damp cloth.',tumble:'<b>Never</b> tumble dry.',air:'Let it dry naturally in the shade, out of the sun.',
+ tip:'Keep it away from heat and sunlight, or the leather will <b>crack and peel</b>.',
+ more:'Hang it on a wide-shouldered hanger and skip the plastic cover (leather needs to breathe). Real leather likes a conditioner now and then.',
+ pn:'Wipe with a damp cloth',dn:'Shade, no sun',
+ t:['Leather / faux leather','Wipe clean, never machine wash','—',['no','Never'],'Dry naturally in the shade, no sun','Heat and sun crack and harden leather']}
+};
+for(const x of G)x.en=EN[x.id];
+const GEN={daily:['Everyday machine wash','Tough, with a few quirks'],func:['Performance & stretch','Keep away from heat and softener'],deli:['Delicates','Hand wash, handle gently'],spec:['Special items','Balls and care']};
+for(const g of GROUPS)g.en={name:GEN[g.id][0],sub:GEN[g.id][1]};
 const byId=Object.fromEntries(G.map(x=>[x.id,x]));
-const GNAME=Object.fromEntries(GROUPS.map(g=>[g.id,g.name]));
-const DRYTXT={yes:'可以烘',mid:'小心烘',no:'不能烘'};
-const PILL={yes:'可以',mid:'小心',no:'不行'};
-const img=(id,alt='',lazy=true)=>`<img src="photos/${id}.webp" alt="${alt}"${lazy?' loading="lazy" decoding="async"':''} width="800" height="600">`;
+
+/* language: zh = Traditional (original), sc = Simplified (converted), en = English */
+const T2S='丟丢並并來来個个倫伦側侧僅仅優优兒儿內内兩两凍冻別别則则劑剂動动務务問问單单嚴严圍围圓圆國国圖图塊块塗涂塵尘墊垫壓压壞坏夠够夾夹妝妆嬌娇實实寧宁寫写寬宽專专尋寻對对導导廚厨庫库張张彈弹後后從从徹彻悶闷捲卷掛挂採采換换損损擠挤擰拧擺摆摺折數数斷断時时暫暂曬晒會会條条業业極极標标樣样機机橫横欄栏權权殘残殺杀氣气沒没沖冲涼凉淨净淺浅減减溫温滌涤滾滚滿满漬渍潔洁澤泽濕湿為为熱热燙烫爾尔牆墙狀状獨独畫画疊叠發发盡尽種种稱称積积筆笔篩筛籃篮約约紅红紋纹納纳紗纱紙纸紡纺細细組组結结絕绝給给絨绒統统絲丝綠绿維维網网綸纶緊紧線线緞缎縮缩織织繩绳纖纤脫脱膠胶與与舊旧萬万著着蓋盖薑姜藍蓝處处號号蟎螨蠟蜡衛卫補补裝装裡里褲裤褸褛襪袜襯衬見见規规記记設设許许試试話话詳详請请謹谨識识議议變变讓让貓猫貴贵貼贴質质軟软輕轻轉转這这週周進进運运過过達达遠远適适遷迁選选還还邊边醬酱釘钉針针鈍钝鈕钮鍊链鐘钟鑑鉴長长門门開开間间陰阴陽阳隨随險险際际隻只雙双離离電电頁页順顺須须預预領领頭头顆颗題题額额顏颜類类顧顾顯显風风飾饰養养馬马髒脏體体髮发鬆松鵝鹅麼么黃黄點点齊齐龍龙龜龟乾干幾几幫帮';
+const S2={};for(let i=0;i<T2S.length;i+=2)S2[T2S[i]]=T2S[i+1];
+const toS=s=>String(s).replace(/[㐀-鿿]/g,c=>S2[c]||c);
+let lang=store.get('wg.lang','zh');if(!['zh','sc','en'].includes(lang))lang='zh';
+const EL=()=>lang==='en';
+const T=(zh,en)=>EL()?en:zh;
+const L=(x,k)=>EL()&&x.en&&x.en[k]!=null?x.en[k]:x[k];
+const GNAME=id=>L(GROUPS.find(g=>g.id===id),'name');
+const DRYTXT={yes:['可以烘','Dryer OK'],mid:['小心烘','Dryer, careful'],no:['不能烘','No dryer']};
+const PILL={yes:['可以','Yes'],mid:['小心','Careful'],no:['不行','No']};
+const tr=a=>T(a[0],a[1]);
+const img=(id,alt='',lazy=true)=>`<img src="photos/${id}.webp" alt="${esc(alt)}"${lazy?' loading="lazy" decoding="async"':''} width="800" height="600">`;
+
+/* simplified Chinese: convert visible text and labels in place, keep the originals to switch back */
+const orig=new Map();
+const ATTRS=['aria-label','placeholder','alt'];
+function convertSC(rootEl){
+  const w=document.createTreeWalker(rootEl,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const v=n.nodeValue;if(!/[㐀-鿿]/.test(v))continue;const s=toS(v);if(s!==v){if(!orig.has(n))orig.set(n,v);n.nodeValue=s}}
+  for(const a of ATTRS)for(const el of rootEl.querySelectorAll(`[${a}]`)){const v=el.getAttribute(a);const s=toS(v);if(s!==v){if(!el.hasAttribute('data-tc-'+a))el.setAttribute('data-tc-'+a,v);el.setAttribute(a,s)}}
+}
+function restoreTC(){
+  for(const [n,v] of orig)if(n.isConnected)n.nodeValue=v;orig.clear();
+  for(const a of ATTRS)for(const el of $$(`[data-tc-${a}]`)){el.setAttribute(a,el.getAttribute('data-tc-'+a));el.removeAttribute('data-tc-'+a)}
+}
+const fix=el=>{if(lang==='sc'&&el)convertSC(el)};
 
 /* clothesline */
 const LINE=['tee','jeans','socks','towels','wool','cashmere','down','leggings','silk'];
 const ROT=[-3,2.5,-1.5,3,-2.5,1.5,-3,2,-1];
 const PEG='<svg class="peg" viewBox="0 0 22 60" aria-hidden="true"><rect x="2" width="8.6" height="60" rx="3" style="fill:var(--wood)"/><rect x="11.4" width="8.6" height="60" rx="3" style="fill:var(--wood2)"/><rect x="3.4" y="2" width="2.2" height="56" rx="1.1" fill="#fff" opacity=".35"/><rect y="19" width="22" height="7" rx="3.5" fill="#9AA6B4"/><rect x="1" y="19.6" width="20" height="2" rx="1" fill="#E7ECF1"/></svg>';
 const track=$('#track'),rope=$('#rope'),scroller=$('#scroller');
-track.insertAdjacentHTML('beforeend',LINE.map((id,i)=>{const x=byId[id];return `<a class="hang" href="#g-${id}" style="--r:${ROT[i]}deg;--i:${i}"><span class="pc">${PEG}${img(id,x.alt,false)}<b>${x.short}</b></span></a>`}).join(''));
+track.insertAdjacentHTML('beforeend',LINE.map((id,i)=>`<a class="hang" href="#g-${id}" data-id="${id}" style="--r:${ROT[i]}deg;--i:${i}"><span class="pc">${PEG}${img(id,'',false)}<b></b></span></a>`).join(''));
+function renderLine(){for(const h of $$('.hang',track)){const x=byId[h.dataset.id];$('img',h).alt=L(x,'alt');$('b',h).textContent=L(x,'short')}}
 let ropeW=0;
 function drawRope(){
   const W=track.scrollWidth,H=track.offsetHeight;if(!W||W===ropeW)return;ropeW=W;
@@ -806,36 +1005,43 @@ scroller.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefaul
 
 /* guide cards */
 function card(x){
+  const cap=(t,i)=>EL()?x.en.sym[i]:t;
+  const more=L(x,'more'),tip=L(x,'tip');
   return `<article class="g" id="g-${x.id}" data-id="${x.id}" style="--g:var(--${x.g})">
-<div class="ph">${img(x.id,x.alt)}</div>
+<div class="ph">${img(x.id,L(x,'alt'))}</div>
 <div class="lab">
-<div class="lt"><h4>${x.name}</h4><span class="dry ${x.dry}">${DRYTXT[x.dry]}</span></div>
-<ul class="sy" aria-label="洗標">${x.sym.map(([c,t])=>`<li>${sym(c)}<span>${t}</span></li>`).join('')}</ul>
-<dl class="how"><div><dt>洗</dt><dd>${x.wash}</dd></div><div><dt>烘</dt><dd>${x.tumble}</dd></div><div><dt>晾</dt><dd>${x.air}</dd></div></dl>
-${x.tip?`<p class="tip">${x.tip}</p>`:''}${x.more?`<p class="more"><span class="addn">補充</span>${x.more}</p>`:''}
+<div class="lt"><h4>${L(x,'name')}</h4><span class="dry ${x.dry}">${tr(DRYTXT[x.dry])}</span></div>
+<ul class="sy" aria-label="${T('洗標','Care symbols')}">${x.sym.map(([c,t],i)=>`<li>${sym(c)}<span>${cap(t,i)}</span></li>`).join('')}</ul>
+<dl class="how"><div><dt>${T('洗','Wash')}</dt><dd>${L(x,'wash')}</dd></div><div><dt>${T('烘','Dry')}</dt><dd>${L(x,'tumble')}</dd></div><div><dt>${T('晾','Hang')}</dt><dd>${L(x,'air')}</dd></div></dl>
+${tip?`<p class="tip">${tip}</p>`:''}${more?`<p class="more"><span class="addn">${T('補充','Extra')}</span>${more}</p>`:''}
 </div></article>`;
 }
-$('#groups').innerHTML=GROUPS.map(gr=>{const items=G.filter(x=>x.g===gr.id);return `<section class="grp" id="grp-${gr.id}" style="--g:var(--${gr.id})" aria-labelledby="gh-${gr.id}">
-<div class="gh"><span class="gico">${sym(gr.icon)}</span><h3 id="gh-${gr.id}">${gr.name}</h3><p>${gr.sub}</p><p class="gn"><span data-n>${items.length}</span> 種衣物</p></div>
-<div class="cards">${items.map(card).join('')}</div></section>`}).join('');
-
 const FILTERS={all:()=>true,tumble:x=>x.dry!=='no',notumble:x=>x.dry==='no',hand:x=>!!x.f.hand,bag:x=>!!x.f.bag,nosoft:x=>!!x.f.nosoft,shade:x=>!!x.f.shade};
-const FNAME={all:'全部',tumble:'可以烘',notumble:'不能烘',hand:'要手洗',bag:'用洗衣袋',nosoft:'別加柔軟精',shade:'怕太陽'};
-$('#chips').innerHTML=Object.keys(FILTERS).map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${k==='all'}">${FNAME[k]} <small>${G.filter(FILTERS[k]).length}</small></button>`).join('');
+const FNAME={all:['全部','All'],tumble:['可以烘','Dryer OK'],notumble:['不能烘','No dryer'],hand:['要手洗','Hand wash'],bag:['用洗衣袋','Wash bag'],nosoft:['別加柔軟精','No softener'],shade:['怕太陽','Avoid sun']};
 let filt='all';
+function renderGroups(){
+  $('#groups').innerHTML=GROUPS.map(gr=>{const items=G.filter(x=>x.g===gr.id);return `<section class="grp" id="grp-${gr.id}" style="--g:var(--${gr.id})" aria-labelledby="gh-${gr.id}">
+<div class="gh"><span class="gico">${sym(gr.icon)}</span><h3 id="gh-${gr.id}">${L(gr,'name')}</h3><p>${L(gr,'sub')}</p><p class="gn"><span data-n>${items.length}</span> ${T('種衣物','garments')}</p></div>
+<div class="cards">${items.map(card).join('')}</div></section>`}).join('');
+  $('#chips').innerHTML=Object.keys(FILTERS).map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${k===filt}">${tr(FNAME[k])} <small>${G.filter(FILTERS[k]).length}</small></button>`).join('');
+  applyFilter(filt);
+}
 function applyFilter(f){
   filt=f;const fn=FILTERS[f];let n=0;
   for(const el of $$('.g')){const ok=fn(byId[el.dataset.id]);el.hidden=!ok;if(ok)n++}
   for(const gr of $$('.grp')){const c=$$('.g:not([hidden])',gr).length;gr.hidden=!c;$('[data-n]',gr).textContent=c}
   for(const b of $$('.chip'))b.setAttribute('aria-pressed',String(b.dataset.f===f));
-  $('#count').textContent=f==='all'?`共 ${G.length} 種衣物`:`${FNAME[f]}：${n} 種衣物`;
+  $('#count').textContent=f==='all'?T(`共 ${G.length} 種衣物`,`${G.length} garments`):T(`${FNAME[f][0]}：${n} 種衣物`,`${FNAME[f][1]}: ${n} garments`);
+  fix($('#count'));
 }
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)applyFilter(b.dataset.f)});
-applyFilter('all');
 
 /* quick table, in the order of the original notes */
 const TORDER=['tee','tee-print','jeans','undies','socks','sport','heattech','leggings','down','wool','cashmere','lace','silk','hosiery','towels','sequin','leather'];
-$('#tbody').innerHTML=TORDER.map(id=>{const t=byId[id].t;return `<tr><td class="nm"><a href="#g-${id}">${img(id,'')}<span>${t[0]}</span></a></td><td data-l="洗法"><span>${t[1]}</span></td><td data-l="洗衣袋"><span>${t[2]}</span></td><td data-l="可烘乾？"><span><span class="dry ${t[3][0]}">${PILL[t[3][0]]}</span>${t[3][1]}</span></td><td data-l="晾乾方式"><span>${t[4]}</span></td><td data-l="小提示"><span>${t[5]}</span></td></tr>`}).join('');
+function renderTable(){
+  const H=EL()?['How to wash','Wash bag','Tumble dry?','How to dry','Tip']:['洗法','洗衣袋','可烘乾？','晾乾方式','小提示'];
+  $('#tbody').innerHTML=TORDER.map(id=>{const t=L(byId[id],'t');return `<tr><td class="nm"><a href="#g-${id}">${img(id,'')}<span>${t[0]}</span></a></td><td data-l="${H[0]}"><span>${t[1]}</span></td><td data-l="${H[1]}"><span>${t[2]}</span></td><td data-l="${H[2]}"><span><span class="dry ${t[3][0]}">${tr(PILL[t[3][0]])}</span>${t[3][1]}</span></td><td data-l="${H[3]}"><span>${t[4]}</span></td><td data-l="${H[4]}"><span>${t[5]}</span></td></tr>`}).join('');
+}
 
 /* symbol dictionary */
 const CATS=[
@@ -846,20 +1052,29 @@ const CATS=[
   {h:'熨燙',p:'熨斗裡的點越多，溫度越高。',items:[['i1','低溫 110°C','尼龍、壓克力'],['i2','中溫 150°C','羊毛、絲、聚酯'],['i3','高溫 200°C','棉、麻'],['ix','不可熨燙','']]},
   {h:'專業清洗',p:'圓形代表交給洗衣店，字母是洗法。',items:[['pP','可以乾洗','一般乾洗溶劑'],['pF','可以乾洗','只限石油系溶劑'],['pW','專業濕洗',''],['px','不可乾洗','']]}
 ];
-$('#cats').innerHTML=CATS.map(c=>`<div class="cat"><div><h3>${c.h}</h3><p>${c.p}</p></div><ul class="tiles">${c.items.map(([s,b,n])=>`<li class="tile">${sym(s)}<b>${b}</b>${n?`<span>${n}</span>`:''}</li>`).join('')}</ul></div>`).join('');
+const CATS_EN=[
+  {h:'Washing',p:'A tub means it can be washed in water. The number is the max temperature; more lines underneath means gentler.',items:[['w30','Max 30°C','Cold setting'],['w40','Max 40°C','Warm setting'],['w60','Max 60°C','Hot setting'],['w30-1','30°C, mild','Perm Press'],['w30-2','30°C, very gentle','Delicates'],['wd1','1 dot: cold','Common on US labels'],['wh','Hand wash only','Max 40°C'],['wx','Do not wash','Dry clean or wipe']]},
+  {h:'Bleaching',p:'A triangle means bleach.',items:[['bA','Any bleach','Any bleach is fine'],['bO','Oxygen bleach only','No chlorine bleach'],['bx','Do not bleach','']]},
+  {h:'Tumble drying',p:'A circle in a square is the dryer; more dots means hotter.',items:[['t1','Low heat','Low'],['t2','Medium heat','Medium'],['t3','High heat','High, US labels'],['t0','No heat','Air Fluff'],['tx','Do not tumble dry','']]},
+  {h:'Natural drying',p:'A square on its own is natural drying: a vertical line means hang, a horizontal one means flat, a corner slash means shade.',items:[['nl','Line dry',''],['nd','Drip dry','Hang without spinning'],['nf','Dry flat','Common for sweaters'],['nls','Line dry in shade',''],['nfs','Dry flat in shade',''],['nus','Line dry','US style']]},
+  {h:'Ironing',p:'More dots in the iron means hotter.',items:[['i1','Low 110°C','Nylon, acrylic'],['i2','Medium 150°C','Wool, silk, polyester'],['i3','High 200°C','Cotton, linen'],['ix','Do not iron','']]},
+  {h:'Professional care',p:'A circle means leave it to the cleaners; the letter is the method.',items:[['pP','Dry clean','Standard solvents'],['pF','Dry clean','Petroleum solvents only'],['pW','Professional wet clean',''],['px','Do not dry clean','']]}
+];
+function renderCats(){$('#cats').innerHTML=(EL()?CATS_EN:CATS).map(c=>`<div class="cat"><div><h3>${c.h}</h3><p>${c.p}</p></div><ul class="tiles">${c.items.map(([s,b,n])=>`<li class="tile">${sym(s)}<b>${b}</b>${n?`<span>${n}</span>`:''}</li>`).join('')}</ul></div>`).join('')}
 for(const el of $$('[data-sym]'))el.innerHTML=el.dataset.sym.split(' ').map(sym).join('');
 
-/* search */
+/* search: matches Traditional, Simplified and English names */
 const q=$('#q'),sugg=$('#sugg');
-const norm=s=>s.toLowerCase().replace(/[\s\/／()（）-]+/g,'');
+const norm=s=>toS(s).toLowerCase().replace(/[\s\/／()（）-]+/g,'');
 let hits=[],act=-1;
 function closeSugg(){sugg.hidden=true;q.setAttribute('aria-expanded','false');q.removeAttribute('aria-activedescendant')}
 function mark(){$$('li[data-id]',sugg).forEach((li,i)=>li.setAttribute('aria-selected',String(i===act)));if(act>=0)q.setAttribute('aria-activedescendant','sg-'+hits[act].id)}
 function showSugg(){
   const v=norm(q.value);
   if(!v){closeSugg();return}
-  hits=G.filter(x=>norm(x.name+x.alias+x.short).includes(v)).slice(0,6);act=hits.length?0:-1;
-  sugg.innerHTML=hits.length?hits.map(x=>`<li role="option" id="sg-${x.id}" data-id="${x.id}" aria-selected="false">${img(x.id,'',false)}<span><b>${x.name}</b><small>${GNAME[x.g]}，${DRYTXT[x.dry]}</small></span></li>`).join(''):`<li class="none" role="option" aria-disabled="true">找不到「${esc(q.value)}」。試試：外套、襪、絲、運動</li>`;
+  hits=G.filter(x=>norm(x.name+x.alias+x.short+x.en.name+x.en.short+x.en.pk).includes(v)).slice(0,6);act=hits.length?0:-1;
+  sugg.innerHTML=hits.length?hits.map(x=>`<li role="option" id="sg-${x.id}" data-id="${x.id}" aria-selected="false">${img(x.id,'',false)}<span><b>${L(x,'name')}</b><small>${GNAME(x.g)}${T('，',', ')}${tr(DRYTXT[x.dry])}</small></span></li>`).join(''):`<li class="none" role="option" aria-disabled="true">${T(`找不到「${esc(q.value)}」。試試：外套、襪、絲、運動`,`No match for “${esc(q.value)}”. Try: jacket, socks, silk, sport`)}</li>`;
+  fix(sugg);
   sugg.hidden=false;q.setAttribute('aria-expanded','true');mark();
 }
 function go(id){
@@ -883,61 +1098,63 @@ $('#sbtn').addEventListener('click',()=>{window.scrollTo({top:0,behavior:reduce?
 
 /* planner */
 const PROG={
-  hot:{t:'60°C 一般模式',na:'北美洗衣機：Hot ＋ Normal',s:'w60',n:'最耐高溫的一缸，順便殺菌。'},
-  normal:{t:'30°C 一般模式',na:'北美洗衣機：Cold ＋ Normal',s:'w30',n:''},
-  gentle:{t:'冷水或 30°C 柔洗',na:'北美洗衣機：Cold ＋ Delicates',s:'w30-2',n:'全部翻面再洗。'},
-  solo:{t:'羽絨單獨一缸',na:'北美洗衣機：Cold ＋ Delicates 或 Bulky，低轉速',s:'w30-1',n:'不要和其他衣服一起洗。'},
-  hand:{t:'手洗盆',na:'冷水或 30°C 以下溫水，中性洗劑',s:'wh',n:'輕按、擠壓，不要用力搓。'},
-  care:{t:'不下水',na:'送乾洗，或用濕布擦拭',s:'wx',n:''}
+  hot:{t:['60°C 一般模式','60°C normal'],na:['北美洗衣機：Hot ＋ Normal','North American washer: Hot + Normal'],s:'w60',n:['最耐高溫的一缸，順便殺菌。','The toughest load; it kills germs too.']},
+  normal:{t:['30°C 一般模式','30°C normal'],na:['北美洗衣機：Cold ＋ Normal','North American washer: Cold + Normal'],s:'w30',n:['','']},
+  gentle:{t:['冷水或 30°C 柔洗','Cold or 30°C gentle'],na:['北美洗衣機：Cold ＋ Delicates','North American washer: Cold + Delicates'],s:'w30-2',n:['全部翻面再洗。','Turn everything inside out first.']},
+  solo:{t:['羽絨單獨一缸','Down jacket on its own'],na:['北美洗衣機：Cold ＋ Delicates 或 Bulky，低轉速','North American washer: Cold + Delicates or Bulky, low spin'],s:'w30-1',n:['不要和其他衣服一起洗。','Don’t wash it with anything else.']},
+  hand:{t:['手洗盆','Hand-wash basin'],na:['冷水或 30°C 以下溫水，中性洗劑','Cold or lukewarm water under 30°C, mild detergent'],s:'wh',n:['輕按、擠壓，不要用力搓。','Press and squeeze; don’t scrub.']},
+  care:{t:['不下水','No water'],na:['送乾洗，或用濕布擦拭','Dry clean, or wipe with a damp cloth'],s:'wx',n:['','']}
 };
 const DRY={
-  high:{t:'烘乾機：中高溫',na:'High 或 Normal',s:'t2'},
-  low:{t:'烘乾機：低溫',na:'Low 或 Delicates',s:'t1'},
-  balls:{t:'烘乾機：放烘衣球',na:'Low，放 2–3 顆烘衣球或網球',s:'t1'},
-  line:{t:'吊掛晾乾',na:'',s:'nl'},
-  flat:{t:'平放陰乾',na:'',s:'nfs'},
-  wipe:{t:'擦好自然陰乾',na:'',s:'nls'}
+  high:{t:['烘乾機：中高溫','Dryer: medium–high'],na:['High 或 Normal','High or Normal'],s:'t2'},
+  low:{t:['烘乾機：低溫','Dryer: low'],na:['Low 或 Delicates','Low or Delicates'],s:'t1'},
+  balls:{t:['烘乾機：放烘衣球','Dryer: with dryer balls'],na:['Low，放 2–3 顆烘衣球或網球','Low, with 2–3 dryer or tennis balls'],s:'t1'},
+  line:{t:['吊掛晾乾','Hang to dry'],na:['',''],s:'nl'},
+  flat:{t:['平放陰乾','Dry flat in the shade'],na:['',''],s:'nfs'},
+  wipe:{t:['擦好自然陰乾','Wipe, then air-dry'],na:['',''],s:'nls'}
 };
 const DEMO=['tee','jeans','socks','undies','towels','sport','wool'];
 let pick=new Set(store.get('wg.pick',DEMO).filter(id=>byId[id]));
 const dryerBox=$('#useDryer');
 dryerBox.checked=store.get('wg.dryer',true);
-$('#pick').innerHTML=G.map(x=>`<button type="button" class="pk" data-id="${x.id}" aria-pressed="false">${img(x.id,'')}<span>${x.pk}</span></button>`).join('');
-const chip=(x,note)=>`<li>${img(x.id,'')}<span>${x.pk}${note?` <small>${note}</small>`:''}</span></li>`;
+function renderPick(){$('#pick').innerHTML=G.map(x=>`<button type="button" class="pk" data-id="${x.id}" aria-pressed="${pick.has(x.id)}">${img(x.id,'')}<span>${L(x,'pk')}</span></button>`).join('')}
+const chip=(x,note)=>`<li>${img(x.id,'')}<span>${L(x,'pk')}${note?` <small>${note}</small>`:''}</span></li>`;
 function renderPlan(){
   for(const b of $$('.pk'))b.setAttribute('aria-pressed',String(pick.has(b.dataset.id)));
   store.set('wg.pick',[...pick]);store.set('wg.dryer',dryerBox.checked);
   const sel=G.filter(x=>pick.has(x.id)),out=$('#plOut');
   if(!sel.length){
-    out.innerHTML='<div class="empty"><h3>還沒選衣服</h3><p>點選今天要洗的衣服，或按「常見的一天」看看例子。</p></div>';
-    $('#plBarT').textContent='還沒選衣服';return;
+    out.innerHTML=T('<div class="empty"><h3>還沒選衣服</h3><p>點選今天要洗的衣服，或按「常見的一天」看看例子。</p></div>','<div class="empty"><h3>Nothing picked yet</h3><p>Tap the clothes you’re washing, or press “A typical day” to see an example.</p></div>');
+    $('#plBarT').textContent=T('還沒選衣服','Nothing picked yet');fix(out);fix($('#plBar'));return;
   }
   const loads=Object.keys(PROG).map(k=>({k,items:sel.filter(x=>x.prog===k)})).filter(l=>l.items.length);
   const machine=loads.filter(l=>l.k!=='hand'&&l.k!=='care').length;
   const dg={high:[],low:[],balls:[],line:[],flat:[],wipe:[]};
-  for(const x of sel){if(x.dryer&&dryerBox.checked)dg[x.dryer].push([x,x.drn]);else dg[x.hang].push([x,x.dn])}
+  for(const x of sel){if(x.dryer&&dryerBox.checked)dg[x.dryer].push([x,L(x,'drn')]);else dg[x.hang].push([x,L(x,'dn')])}
   const extra=[];const hand=loads.find(l=>l.k==='hand'),care=loads.find(l=>l.k==='care');
-  if(hand)extra.push(`手洗 ${hand.items.length} 件`);if(care)extra.push(`不下水 ${care.items.length} 件`);
-  const head=machine?`洗衣機分 ${machine} 缸`:'今天不用洗衣機';
+  if(hand)extra.push(T(`手洗 ${hand.items.length} 件`,`${hand.items.length} to hand wash`));
+  if(care)extra.push(T(`不下水 ${care.items.length} 件`,`${care.items.length} kept out of water`));
+  const head=machine?T(`洗衣機分 ${machine} 缸`,`${machine} machine load${machine>1?'s':''}`):T('今天不用洗衣機','No machine needed today');
   let num=0;
-  const warn=['每一缸都記得深淺分開，避免染色。','洗完立刻拿出來晾或烘，不要悶在洗衣機裡。'];
+  const warn=[T('每一缸都記得深淺分開，避免染色。','Keep darks and lights apart in every load so colours don’t run.'),T('洗完立刻拿出來晾或烘，不要悶在洗衣機裡。','Take clothes out as soon as the wash ends; don’t leave them sitting in the machine.')];
   const ns=sel.filter(x=>x.f.nosoft);
-  if(ns.length)warn.push(`這幾件不要加柔軟精：${ns.map(x=>x.pk).join('、')}。`);
-  if(pick.has('undies'))warn.push('如果有人身體有感染症狀，內衣物要分開洗。');
-  if(pick.has('down'))warn.push('羽絨要完全乾透才收起來，半乾會結塊、有霉味。');
-  if(dg.high.length&&(dg.low.length||dg.balls.length))warn.push('毛巾床單和其他衣服分開烘，溫度才不用遷就。');
-  out.innerHTML=`<div class="rh"><h3>${head}</h3><p>已選 ${sel.length} 件${extra.length?'，另外'+extra.join('、'):''}</p></div>
-<ol class="loads">${loads.map(l=>{const p=PROG[l.k];const label=(l.k==='hand'||l.k==='care')?'另外':`第 ${++num} 缸`;return `<li class="load"><div class="ic">${sym(p.s)}<span>${label}</span></div><div><h4>${p.t}</h4><p class="na">${p.na}</p><ul class="its">${l.items.map(x=>chip(x,x.pn)).join('')}</ul>${p.n?`<p class="ln">${p.n}</p>`:''}</div></li>`}).join('')}</ol>
-<h3 style="font-size:22px">洗完之後</h3>
-<div class="after">${Object.keys(DRY).filter(k=>dg[k].length).map(k=>`<section class="af"><header>${sym(DRY[k].s)}<div><h4>${DRY[k].t}</h4>${DRY[k].na?`<small>${DRY[k].na}</small>`:''}</div></header><ul>${dg[k].map(([x,n])=>`<li>${x.pk} <small>${n}</small></li>`).join('')}</ul></section>`).join('')}</div>
+  if(ns.length)warn.push(T(`這幾件不要加柔軟精：${ns.map(x=>x.pk).join('、')}。`,`No fabric softener for: ${ns.map(x=>x.en.pk).join(', ')}.`));
+  if(pick.has('undies'))warn.push(T('如果有人身體有感染症狀，內衣物要分開洗。','If anyone has an infection, wash underwear separately.'));
+  if(pick.has('down'))warn.push(T('羽絨要完全乾透才收起來，半乾會結塊、有霉味。','Down must be completely dry before you put it away, or it clumps and smells musty.'));
+  if(dg.high.length&&(dg.low.length||dg.balls.length))warn.push(T('毛巾床單和其他衣服分開烘，溫度才不用遷就。','Dry towels and bedding apart from other clothes, so neither has to compromise on heat.'));
+  const picked=T(`已選 ${sel.length} 件${extra.length?'，另外'+extra.join('、'):''}`,`${sel.length} picked${extra.length?', plus '+extra.join(' and '):''}`);
+  out.innerHTML=`<div class="rh"><h3>${head}</h3><p>${picked}</p></div>
+<ol class="loads">${loads.map(l=>{const p=PROG[l.k];const label=(l.k==='hand'||l.k==='care')?T('另外','Extra'):T(`第 ${++num} 缸`,`Load ${++num}`);return `<li class="load"><div class="ic">${sym(p.s)}<span>${label}</span></div><div><h4>${tr(p.t)}</h4><p class="na">${tr(p.na)}</p><ul class="its">${l.items.map(x=>chip(x,L(x,'pn'))).join('')}</ul>${tr(p.n)?`<p class="ln">${tr(p.n)}</p>`:''}</div></li>`}).join('')}</ol>
+<h3 style="font-size:22px">${T('洗完之後','After washing')}</h3>
+<div class="after">${Object.keys(DRY).filter(k=>dg[k].length).map(k=>`<section class="af"><header>${sym(DRY[k].s)}<div><h4>${tr(DRY[k].t)}</h4>${tr(DRY[k].na)?`<small>${tr(DRY[k].na)}</small>`:''}</div></header><ul>${dg[k].map(([x,n])=>`<li>${L(x,'pk')} <small>${n}</small></li>`).join('')}</ul></section>`).join('')}</div>
 <ul class="warn">${warn.map(w=>`<li>${w}</li>`).join('')}</ul>`;
-  $('#plBarT').textContent=`已選 ${sel.length} 件，${head}`;
+  $('#plBarT').textContent=T(`已選 ${sel.length} 件，${head}`,`${sel.length} picked, ${head}`);
+  fix(out);fix($('#plBar'));
 }
 $('#pick').addEventListener('click',e=>{const b=e.target.closest('.pk');if(!b)return;const id=b.dataset.id;pick.has(id)?pick.delete(id):pick.add(id);renderPlan()});
 $('#pDemo').addEventListener('click',()=>{pick=new Set(DEMO);renderPlan()});
 $('#pClear').addEventListener('click',()=>{pick.clear();renderPlan()});
 dryerBox.addEventListener('change',renderPlan);
-renderPlan();
 
 /* photo credits */
 const CREDITS=[
@@ -965,8 +1182,25 @@ const CREDITS=[
 {"id":"x-label","title":"Pflegesymbole Etikett.jpg","page":"https://commons.wikimedia.org/wiki/File:Pflegesymbole_Etikett.jpg","artist":"GinetexGermany","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0"},
 {"id":"x-machine","title":"Washing Machine Details - Flickr - dejankrsmanovic.jpg","page":"https://commons.wikimedia.org/wiki/File:Washing_Machine_Details_-_Flickr_-_dejankrsmanovic.jpg","artist":"Dejan Krsmanovic","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0"}
 ];
-const CLABEL={'x-basket':'洗之前','x-detergent':'洗的時候','x-pegs':'晾的時候','x-balls':'烘乾機','x-label':'洗標','x-machine':'洗衣機保養'};
-$('#credits').innerHTML=CREDITS.map(c=>`<li>${esc(byId[c.id]?byId[c.id].name:CLABEL[c.id]||c.id)}：<a href="${esc(c.page)}">${esc(c.title)}</a>，${esc(c.artist||'作者不詳')}，${c.licenseUrl?`<a href="${esc(c.licenseUrl)}">${esc(c.license)}</a>`:esc(c.license)}，已裁切</li>`).join('');
+const CLABEL={'x-basket':['洗之前','Before washing'],'x-detergent':['洗的時候','While washing'],'x-pegs':['晾的時候','Hanging out'],'x-balls':['烘乾機','The dryer'],'x-label':['洗標','Care labels'],'x-machine':['洗衣機保養','Machine care']};
+function renderCredits(){$('#credits').innerHTML=CREDITS.map(c=>`<li>${esc(byId[c.id]?L(byId[c.id],'name'):tr(CLABEL[c.id]||[c.id,c.id]))}${T('：',': ')}<a href="${esc(c.page)}">${esc(c.title)}</a>${T('，',', ')}${esc(c.artist||T('作者不詳','unknown author'))}${T('，',', ')}${c.licenseUrl?`<a href="${esc(c.licenseUrl)}">${esc(c.license)}</a>`:esc(c.license)}${T('，已裁切',', cropped')}</li>`).join('')}
+
+/* language switch */
+const root=document.documentElement;
+function applyStatic(){
+  root.lang=lang==='en'?'en':lang==='sc'?'zh-Hans':'zh-Hant';
+  document.title=T('洗衣指南','Laundry Guide');
+  for(const a of ATTRS)for(const el of $$(`[data-en-${a}]`)){if(!el.hasAttribute(`data-zh-${a}`))el.setAttribute(`data-zh-${a}`,el.getAttribute(a)||'');el.setAttribute(a,el.getAttribute(`data-${EL()?'en':'zh'}-${a}`))}
+  for(const b of $$('.lang button'))b.setAttribute('aria-pressed',String(b.dataset.l===lang));
+}
+function setLang(l){
+  lang=l;store.set('wg.lang',l);
+  restoreTC();applyStatic();
+  renderLine();renderGroups();renderTable();renderCats();renderPick();renderPlan();renderCredits();closeSugg();
+  if(lang==='sc'){document.title=toS(document.title);convertSC(document.body)}
+}
+$('.lang').addEventListener('click',e=>{const b=e.target.closest('button[data-l]');if(b&&b.dataset.l!==lang)setLang(b.dataset.l)});
+setLang(lang);
 
 /* header state and section tracking */
 const topIO=new IntersectionObserver(([e])=>$('#top').classList.toggle('scrolled',!e.isIntersecting));

@@ -1,4 +1,4 @@
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = 'washing-guide-' + VERSION;
 const PHOTOS = ['tee','tee-print','jeans','undies','socks','towels','sport','leggings','heattech','wool','cashmere','lace','silk','hosiery','down','sequin','leather','x-basket','x-detergent','x-pegs','x-balls','x-label','x-machine'].map(p => './photos/' + p + '.webp');
 const SHELL = ['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-192.png','./icons/icon-512.png', ...PHOTOS];
