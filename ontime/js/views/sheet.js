@@ -141,7 +141,7 @@ function newShiftForm(data, wd, no = 2) {
   return `<form class="form" data-form="new-shift"><input type="hidden" name="wd" value="${wd}"><input type="hidden" name="jobId" value="${esc(defaultJobId)}">
     <div class="sheet-step-title"><span class="step-no">${no}</span>新增班次：幾點開工、幾點收工？</div>
     ${jobPicker}
-    ${recent.length ? `<div class="btn-wrap">${recent.map((r) => `<button type="button" class="btn btn-soft btn-sm" data-action="shift-range" data-from="${r.from}" data-to="${r.to}">${r.key}</button>`).join('')}</div>` : ''}
+    ${recent.length ? `<div class="btn-wrap">${recent.map((r) => `<button type="button" class="btn btn-soft btn-sm" data-action="shift-range" data-from="${esc(r.from)}" data-to="${esc(r.to)}">${esc(r.key)}</button>`).join('')}</div>` : ''}
     <div class="btn-wrap rec-day-pills" role="group" aria-label="開工日期快捷">
       <button type="button" class="btn btn-soft btn-sm" data-action="newshift-day" data-date="${wd}" aria-pressed="true">當日 ${fmtMD(wd)}</button>
       <button type="button" class="btn btn-soft btn-sm" data-action="newshift-day" data-date="${nextWd}" aria-pressed="false">${icon('moon', 13, 2.2)} 夜班隔天 ${fmtMD(nextWd)}</button>
@@ -293,7 +293,7 @@ function recordForm(ctx, { wd, step, sid, sess, title }) {
       <label class="field field-strong"><span>${isBreak ? '開始時間' : '時間'}</span><input type="time" name="time" value="${toTimeInput(t)}" required></label></div>
       ${quickBtns}
       <div class="cross-note" id="rec-preview" data-wd="${wd}" aria-live="polite">${freePreviewText(t, wd)}</div>`;
-  return `<form class="form" data-form="record" id="record-form" ${anchored ? `data-anchored="1" data-s-start="${sess.start}" data-s-end="${sess.end ?? ''}"` : ''}><input type="hidden" name="wd" value="${wd}"><input type="hidden" name="step" value="${step}"><input type="hidden" name="sid" value="${anchored ? esc(sess.id) : ''}">${isBreak ? `<input type="hidden" name="origBreakStart" value="${savedBreak ? savedBreak.start : ''}">` : ''}
+  return `<form class="form" data-form="record" id="record-form" ${anchored ? `data-anchored="1" data-s-start="${esc(sess.start)}" data-s-end="${esc(sess.end ?? '')}"` : ''}><input type="hidden" name="wd" value="${wd}"><input type="hidden" name="step" value="${step}"><input type="hidden" name="sid" value="${anchored ? esc(sess.id) : ''}">${isBreak ? `<input type="hidden" name="origBreakStart" value="${esc(savedBreak ? savedBreak.start : '')}">` : ''}
       ${title(`「${LABEL[step]}」在什麼時候？`)}
       ${timeBlock}
       ${isBreak ? `<div class="field-pair"><label class="field"><span>結束日期</span><input type="date" name="endDate" value="${toDateInput(breakEnd)}"></label><label class="field"><span>結束時間（可空白）</span><input type="time" name="endTime" value="${toTimeInput(breakEnd)}"></label></div>` : ''}
@@ -330,7 +330,7 @@ function refSheet(ctx) {
     ? `<label class="fine"><input type="checkbox" name="mainSleep" ${sleep.mainSleep ? 'checked' : ''}> 當作工作日分界（不到 4 小時也算）</label>`
     : '';
   const canVerify = ref.type !== 'shift' && !ui.sheet.plan;
-  const origT = `<input type="hidden" name="origT" value="${t}">`;
+  const origT = `<input type="hidden" name="origT" value="${esc(t)}">`;
   // 上次儲存失敗時，顯示你剛填的時間，不要跳回原本的時間。
   const shown = ui.sheet.draftT ?? t;
   // 休息、冇班次的行程：可以改歸屬工作日（有班次的行程跟班次走）。
@@ -621,8 +621,8 @@ function tripSheet(ctx) {
     const brkCount = (st.trip.session.breaks || []).length;
     const brkMs = tripWorkBreakMs(st);
     return `<div class="trip-detail-links">
-      <button type="button" class="trip-detail-chip" data-action="open-record" data-wd="${st.workday}" data-sid="${sid}" data-step="${rideStep}">${icon('bus', 15, 2)}<span><strong>交通與上車地點</strong><small>${esc(rideSummary || '補記巴士、地鐵或車站')}</small></span>${icon('right', 14, 2)}</button>
-      <button type="button" class="trip-detail-chip" data-action="open-record" data-wd="${st.workday}" data-sid="${sid}" data-step="break">${icon('cup', 15, 2)}<span><strong>班內休息</strong><small>${brkCount ? `已記 ${brkCount} 段 · ${fmtDur(brkMs)}` : '補記這班的休息時間'}</small></span>${icon('right', 14, 2)}</button>
+      <button type="button" class="trip-detail-chip" data-action="open-record" data-wd="${st.workday}" data-sid="${esc(sid)}" data-step="${rideStep}">${icon('bus', 15, 2)}<span><strong>交通與上車地點</strong><small>${esc(rideSummary || '補記巴士、地鐵或車站')}</small></span>${icon('right', 14, 2)}</button>
+      <button type="button" class="trip-detail-chip" data-action="open-record" data-wd="${st.workday}" data-sid="${esc(sid)}" data-step="break">${icon('cup', 15, 2)}<span><strong>班內休息</strong><small>${brkCount ? `已記 ${brkCount} 段 · ${fmtDur(brkMs)}` : '補記這班的休息時間'}</small></span>${icon('right', 14, 2)}</button>
     </div>`;
   })() : '';
 

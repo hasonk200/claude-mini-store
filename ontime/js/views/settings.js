@@ -11,9 +11,9 @@ function jobsCard(data, ui) {
   const editing = ui.jobEdit ? data.jobs.find((j) => j.id === ui.jobEdit) : null;
   const list = data.jobs.map((j) => {
     const used = data.sessions.some((s) => s.jobId === j.id);
-    return `<li><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(j.name)}</strong><span>${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${j.rate}/小時` : ''}</span></div>
-      <button type="button" class="btn btn-line btn-sm" data-action="job-edit" data-id="${j.id}" aria-label="修改 ${esc(j.name)}">修改</button>
-      ${used ? '' : `<button type="button" class="icon-btn icon-btn-sm" data-action="job-delete" data-id="${j.id}" aria-label="刪除 ${esc(j.name)}">${icon('trash', 16)}</button>`}</li>`;
+    return `<li><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(j.name)}</strong><span>${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${esc(j.rate)}/小時` : ''}</span></div>
+      <button type="button" class="btn btn-line btn-sm" data-action="job-edit" data-id="${esc(j.id)}" aria-label="修改 ${esc(j.name)}">修改</button>
+      ${used ? '' : `<button type="button" class="icon-btn icon-btn-sm" data-action="job-delete" data-id="${esc(j.id)}" aria-label="刪除 ${esc(j.name)}">${icon('trash', 16)}</button>`}</li>`;
   }).join('');
   const j = editing || {};
   return `<section class="card" aria-label="工作設定"><div class="card-head"><h2 class="card-title">工作設定</h2></div>
@@ -23,7 +23,7 @@ function jobsCard(data, ui) {
       <div class="field-pair"><label class="field"><span>名稱</span><input name="name" value="${esc(j.name || '')}" placeholder="例如：倉庫夜班" required></label>
       <label class="field"><span>顏色</span><select name="color"><option value="work"${j.color !== 'deliv' ? ' selected' : ''}>橙色（主要工作）</option><option value="deliv"${j.color === 'deliv' ? ' selected' : ''}>綠色（外送／第二份）</option></select></label></div>
       <div class="field-pair"><label class="field"><span>計算方式</span><select name="payMode">${Object.entries(PAY).map(([k, v]) => `<option value="${k}"${(j.payMode || 'hourly') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="field" data-job-rate ${j.payMode && j.payMode!=='hourly'?'hidden':''}><span>每小時薪金（時薪工作）</span><input type="number" name="rate" step="0.01" min="0" value="${j.rate ?? ''}" inputmode="decimal"></label></div>
+      <label class="field" data-job-rate ${j.payMode && j.payMode!=='hourly'?'hidden':''}><span>每小時薪金（時薪工作）</span><input type="number" name="rate" step="0.01" min="0" value="${esc(j.rate ?? '')}" inputmode="decimal"></label></div>
       <p class="fine">改時薪只影響之後的出勤；舊紀錄保留當時的計薪快照。</p>
       <div class="btn-wrap"><button class="btn btn-ink" type="submit">${editing ? '儲存修改' : '新增工作'}</button>${editing ? '<button class="btn btn-line" type="button" data-action="job-cancel">取消</button>' : ''}</div>
     </form></details></section>`;
@@ -67,12 +67,12 @@ function dataCard(data) {
     <h3 class="set-group">還原</h3>
     <div class="set-list">
       <fieldset class="radio-row set-radio"><legend>先揀匯入方式</legend>
-        <label><input type="radio" name="importMode" value="merge" checked> 合併：只加入新的紀錄</label>
+        <label><input type="radio" name="importMode" value="merge" checked> 合併：加入備份的紀錄；同一筆用較新的版本</label>
         <label><input type="radio" name="importMode" value="replace"> 取代：用備份覆蓋目前資料</label>
       </fieldset>
       <label class="set-row">${setIcon('upload')}<span class="set-txt"><strong>匯入 JSON／完整 CSV 備份</strong><small>會按上面揀選嘅方式還原檔案</small></span>${icon('right', 16, 2)}<input type="file" accept=".csv,.json,application/json,text/csv" data-action="import-json" hidden></label>
       ${setRow('temp-open', 'list', '從臨時版匯入', '將臨時版記低嘅紀錄搬入嚟')}
-      ${setRow('recovery-download', 'cloud', '下載上次取代前的備份', '用「取代」之前自動留低嗰份')}
+      ${setRow('recovery-download', 'cloud', '下載上次匯入前的備份', '匯入或清除之前自動留低嗰份')}
     </div>
     <h3 class="set-group">維護</h3>
     <div class="set-list">
@@ -110,15 +110,15 @@ export function settingsView(ctx) {
   const { data, ui } = ctx;
   const st = data.settings;
   const ver = ui.appVersion || '2.41.0';
-  const profileSub = `${st.name ? `${esc(st.name)} · ` : ''}去程 ${st.commuteOutMin ?? 45} 分／回程 ${st.commuteBackMin ?? 45} 分`;
+  const profileSub = `${st.name ? `${esc(st.name)} · ` : ''}去程 ${esc(st.commuteOutMin ?? 45)} 分／回程 ${esc(st.commuteBackMin ?? 45)} 分`;
   return `${pageHead('我的', '個人設定、工作與資料')}
     <div class="grid-2">
       <div class="stack">
         <details class="card card-fold" aria-label="個人設定"><summary><div><h2 class="card-title">個人設定</h2><span class="muted small">${profileSub}</span></div></summary>
           <div class="card-fold-body"><form class="form" data-form="settings">
             <label class="field"><span>稱呼（選填）</span><input name="name" value="${esc(st.name || '')}"></label>
-            <div class="field-pair"><label class="field"><span>預估去程（分鐘）</span><input type="number" name="commuteOutMin" min="0" max="300" value="${st.commuteOutMin ?? 45}"></label>
-            <label class="field"><span>預估回程（分鐘）</span><input type="number" name="commuteBackMin" min="0" max="300" value="${st.commuteBackMin ?? 45}"></label></div>
+            <div class="field-pair"><label class="field"><span>預估去程（分鐘）</span><input type="number" name="commuteOutMin" min="0" max="300" value="${esc(st.commuteOutMin ?? 45)}"></label>
+            <label class="field"><span>預估回程（分鐘）</span><input type="number" name="commuteBackMin" min="0" max="300" value="${esc(st.commuteBackMin ?? 45)}"></label></div>
             <p class="fine">只用來估算睡前未安排時間；實際通勤以你的打卡為準。</p>
             <button class="btn btn-ink" type="submit">儲存</button>
           </form></div></details>

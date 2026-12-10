@@ -316,13 +316,13 @@ function eventTable(data, wd, now, ui) {
     <div class="inspector-title">${bubble(sel.icon, sel.kind, { plan: sel.plan, iconSize: 18 })}<div><strong>${esc(sel.title)}</strong><span>${sel.plan ? '計畫時間 · 尚未發生，不計入實際時數' : '實際時間'}</span></div></div>
     <dl class="dl"><dt>實際日期</dt><dd>${wdOf(sel.t)} ${fmtMD(dateKey(sel.t))} ${fmtTime(sel.t)}</dd><dt>所屬工作日</dt><dd>${fmtDayMD(wd)}</dd>${sel.detail ? `<dt>備註</dt><dd>${esc(sel.detail)}</dd>` : ''}</dl>
     ${editable ? `<form class="form" data-form="ref-time">
-      <input type="hidden" name="type" value="${esc(r.type)}"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="field" value="${esc(r.field || '')}"><input type="hidden" name="origT" value="${sel.t}">
+      <input type="hidden" name="type" value="${esc(r.type)}"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="field" value="${esc(r.field || '')}"><input type="hidden" name="origT" value="${esc(sel.t)}">
       <div class="field-pair"><label class="field"><span>日期</span><input type="date" name="date" value="${toDateInput(sel.t)}" required></label>
       <label class="field"><span>時間</span><input type="time" name="time" value="${toTimeInput(sel.t)}" required></label></div>
       ${canVerify ? verifyToggle(sel.verified) : ''}
       <button class="btn btn-ink btn-block" type="submit">${sel.plan && r.type !== 'shift' ? '更新時間' : '修改這個時間'}</button>
     </form>` : ''}
-    ${canDelete ? `<button type="button" class="btn btn-line btn-block" data-action="edit-ref" data-ref="${esc(refKey(r))}" data-t="${sel.t}" data-title="${esc(sel.title)}" data-plan="${sel.plan ? 1 : 0}">更多修改／刪除</button>` : ''}
+    ${canDelete ? `<button type="button" class="btn btn-line btn-block" data-action="edit-ref" data-ref="${esc(refKey(r))}" data-t="${esc(sel.t)}" data-title="${esc(sel.title)}" data-plan="${sel.plan ? 1 : 0}">更多修改／刪除</button>` : ''}
     <p class="fine">只會改這一個時間；其他打卡、收入、休息與備註保持不變。</p>
   </aside>`;
   return `<div class="grid-2-1">

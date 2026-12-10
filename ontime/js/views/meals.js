@@ -84,12 +84,12 @@ export function mealsView(ctx) {
   const sessions = sessionsOfWorkday(data, wd);
   const pendingHTML = pending.map((m) => `<section class="card card-suggest"><div class="card-head"><span class="eyebrow c-meal">計畫 · 未確認</span><span class="muted small">${wdOf(m.start)} ${fmtMD(dateKey(m.start))}</span></div>
     <strong class="suggest-title">${fmtTime(m.start)} ${esc(m.name || '用餐')}</strong>
-    <div class="btn-pair"><button type="button" class="btn btn-ink" data-action="meal-confirm" data-id="${m.id}">確認已吃</button><button type="button" class="btn btn-line" data-action="meal-delete" data-id="${m.id}">沒有吃</button></div></section>`).join('');
+    <div class="btn-pair"><button type="button" class="btn btn-ink" data-action="meal-confirm" data-id="${esc(m.id)}">確認已吃</button><button type="button" class="btn btn-line" data-action="meal-delete" data-id="${esc(m.id)}">沒有吃</button></div></section>`).join('');
   // 點整筆就打開修改；刪除放在修改面板裡（次要動作）。時間、內容、相片固定在同一位置。
   const list = meals.map((m) => {
     const during = sessions.some((s) => m.start >= s.start && m.start <= (s.end ?? now));
     const fresh = ui.flash === `meal:${m.id}`;
-    return `<li class="${fresh ? 'is-flash' : ''}"><button type="button" class="rec-row meal-row" data-action="meal-open" data-id="${m.id}" aria-label="修改這一餐：${esc(m.name || '用餐')} ${wdOf(m.start)} ${fmtTime(m.start)}">
+    return `<li class="${fresh ? 'is-flash' : ''}"><button type="button" class="rec-row meal-row" data-action="meal-open" data-id="${esc(m.id)}" aria-label="修改這一餐：${esc(m.name || '用餐')} ${wdOf(m.start)} ${fmtTime(m.start)}">
       <span class="rec-date"><strong>${fmtTime(m.start)}</strong><small>${m.end ? `至 ${fmtTime(m.end)}` : wdOf(m.start)}</small></span>
       <span class="rec-span"><strong>${esc(m.name || '用餐')}</strong><small>${[m.place, m.note].filter(Boolean).map(esc).join(' · ') || `${wdOf(m.start)} ${fmtMD(dateKey(m.start))}`}</small>
         <span class="rec-tags">${m.workdayManual && m.workdayDate ? `<span class="chip chip-soft">手動歸屬</span>` : ''}${m.confirmed ? '' : stateTag('plan')}${during ? '<span class="chip chip-work">工作中</span>' : ''}${fresh ? '<span class="saved-tag" role="status">已更新</span>' : ''}</span></span>

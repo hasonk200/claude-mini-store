@@ -83,6 +83,7 @@ export async function load() {
     db = await openDB();
     const saved = await idbGet(KEY);
     if (saved) setRaw(normalize(saved));
+    if (channel) channel.onmessage = (e) => { if (e.data?.type === 'saved') refreshFromDisk(); };
   } catch (e) {
     saveError = '這個瀏覽器不能使用本機儲存，關閉頁面後紀錄會消失';
   }
@@ -114,19 +115,97 @@ function emit() {
   for (const fn of listeners) fn(view);
 }
 
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+// 逐筆合併兩份完整資料（包括刪除標記）：同一筆取 updatedAt 較新嘅一份，一樣新就用 primary；
+// 只喺一邊有嘅都保留。took 係由 secondary 拎咗幾多筆（0 即係 secondary 冇新嘢）。
+// 唔會深層複製：紀錄物件一律當唔可改（每次修改都係新物件）。
+export function mergeRecords(primary, secondary) {
+  const out = { ...primary };
+  let took = 0;
+  for (const k of RECORD_KEYS) {
+    const list = primary[k] || [];
+    const map = new Map(list.map((x) => [keyOf(x), x]));
+    let changed = false;
+    for (const x of secondary[k] || []) {
+      const key = keyOf(x);
+      const cur = map.get(key);
+      if (cur && (x.updatedAt || 0) <= (cur.updatedAt || 0)) continue;
+      // 保留本機已有的相片，避免雲端版本（沒有相片）把它清走
+      map.set(key, cur && cur.photo && !x.photo && x.hasPhoto !== false && !x.deletedAt ? { ...x, photo: cur.photo } : x);
+      changed = true;
+      took++;
+    }
+    out[k] = changed ? [...map.values()] : list;
+  }
+  if ((secondary.settings?.updatedAt || 0) > (primary.settings?.updatedAt || 0)) { out.settings = { ...secondary.settings }; took++; }
+  return { out, took };
+}
+
+// 同一部機開咗幾個分頁／視窗：每個分頁記憶體入面都有一份資料。
+// 儲存時喺同一個 IndexedDB 交易入面「讀最新 → 逐筆合併 → 寫返」，唔會蓋走其他分頁啱啱存嘅紀錄；
+// 存完用 BroadcastChannel 通知其他分頁即刻讀返最新。
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`ontime-store:${DB_NAME}`) : null;
+channel?.unref?.(); // Node 測試環境：唔好因為呢條頻道令程式唔肯結束（瀏覽器冇呢個方法）
+let saving = Promise.resolve();
+
+function idbMergePut(mine) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const os = tx.objectStore(STORE);
+    let result = { out: mine, took: 0 };
+    const r = os.get(KEY);
+    r.onsuccess = () => {
+      if (r.result) result = mergeRecords(mine, normalize(r.result));
+      os.put(result.out, KEY);
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// 將另一個分頁（或者磁碟上）較新嘅紀錄收入記憶體；有新嘢先重畫。
+export function absorb(disk) {
+  const { out, took } = mergeRecords(data, disk);
+  if (!took) return 0;
+  setRaw(out);
+  emit();
+  return took;
+}
+
+// 其他分頁存咗嘢：讀返磁碟最新版本，收埋較新嘅紀錄。
+export async function refreshFromDisk() {
+  if (!db) return 0;
+  try {
+    const saved = await idbGet(KEY);
+    return saved ? absorb(normalize(saved)) : 0;
+  } catch { return 0; }
+}
+
+function persist() {
+  const run = async () => {
     if (!db) return;
+    const mine = data;
     try {
-      await idbPut(KEY, data);
+      const { out, took } = await idbMergePut(mine);
       lastSaved = Date.now();
       saveError = null;
+      if (took) {
+        // 等緊寫入嗰陣本分頁可能又改咗嘢：同最新嘅記憶體再合併一次，唔好蓋走。
+        if (data === mine) setRaw(out); else setRaw(mergeRecords(data, out).out);
+      }
+      channel?.postMessage({ type: 'saved', at: lastSaved });
     } catch (e) {
       saveError = '儲存失敗：裝置空間可能不足';
     }
     emit();
-  }, 150);
+  };
+  saving = saving.then(run, run);
+  return saving;
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; persist(); }, 150);
 }
 
 // 比較修改前後：新增或改過的紀錄蓋上 updatedAt；被移除的紀錄改成刪除標記（deletedAt），方便各裝置逐筆合併。
@@ -165,15 +244,35 @@ export function purge(full, now = Date.now()) {
 }
 
 // mutator 修改「可見資料」的草稿；完成後自動蓋時間戳、保存並通知畫面。
-let previous = null;
+// 復原只記住「上一次修改改過邊幾筆、改之前係點」，
+// 咁其他分頁或者雲端喺中間合併入嚟嘅紀錄，復原時都唔會被誤刪。
+let lastChange = null;
 let stampedAt = 0;
 
+function changeOf(before, after) {
+  const lists = {};
+  let n = 0;
+  for (const k of RECORD_KEYS) {
+    const old = new Map((before[k] || []).map((x) => [keyOf(x), x]));
+    const rows = [];
+    for (const x of after[k] || []) {
+      const o = old.get(keyOf(x));
+      if (o && o.updatedAt === x.updatedAt && o.deletedAt === x.deletedAt) continue;
+      rows.push([keyOf(x), o || null]);
+    }
+    if (rows.length) { lists[k] = rows; n += rows.length; }
+  }
+  const settings = (before.settings?.updatedAt || 0) !== (after.settings?.updatedAt || 0) ? before.settings : undefined;
+  return n || settings ? { lists, settings } : null;
+}
+
 export function update(mutator) {
-  previous = data;
+  const before = data;
   const draft = structuredClone(view);
   mutator(draft);
   stampedAt = Date.now();
-  setRaw(stamp(data, draft, stampedAt));
+  setRaw(stamp(before, draft, stampedAt));
+  lastChange = changeOf(before, data);
   scheduleSave();
   emit();
 }
@@ -182,21 +281,37 @@ export function update(mutator) {
 // 復原本身也是一次新的修改：剛新增的紀錄得到刪除標記、被刪或被改的紀錄以新的時間戳還原，
 // 這樣雲端合併時不會把已復原的東西再帶回來。時間戳一定晚於被復原的那一次修改。
 export function undo(now = Date.now()) {
-  if (!previous) return false;
-  setRaw(stamp(data, visible(previous), Math.max(now, stampedAt + 1)));
-  previous = null;
+  if (!lastChange) return false;
+  const draft = structuredClone(view);
+  for (const [k, rows] of Object.entries(lastChange.lists)) {
+    const map = new Map(draft[k].map((x) => [keyOf(x), x]));
+    for (const [key, old] of rows) {
+      if (!old || old.deletedAt) map.delete(key);
+      else map.set(key, structuredClone(old));
+    }
+    draft[k] = [...map.values()];
+  }
+  if (lastChange.settings) draft.settings = structuredClone(lastChange.settings);
+  setRaw(stamp(data, draft, Math.max(now, stampedAt + 1)));
+  lastChange = null;
   scheduleSave();
   emit();
   return true;
 }
 
+export const canUndo = () => !!lastChange;
+
 // 取代整份資料（匯入、雲端合併後）；傳入的是包含刪除標記的完整資料。
 // 整份取代。預設會替「被移除的紀錄」留下刪除標記，
 // 否則雲端同步時會把它們從雲端再合併回來（取代等於沒發生）。
-export function replaceAll(next, { tombstone = true } = {}) {
-  previous = null;
+// undoable：用家自己做嘅匯入、清除，可以用「復原」一步還原；雲端合併就唔可以。
+export function replaceAll(next, { tombstone = true, undoable = false } = {}) {
+  const before = data;
+  const now = Date.now();
   const clean = normalize(next);
-  setRaw(tombstone ? stamp(data, clean) : clean);
+  setRaw(tombstone ? stamp(data, clean, now) : clean);
+  lastChange = undoable ? changeOf(before, data) : null;
+  if (undoable) stampedAt = now;
   scheduleSave();
   emit();
 }
@@ -209,9 +324,10 @@ export async function saveRecovery() {
 }
 export const readRecovery = () => db ? idbGet('before-replace') : null;
 
-export async function flush() {
-  clearTimeout(saveTimer);
-  if (db) await idbPut(KEY, data);
+// 即刻寫入（例如 App 轉去背景、分頁就嚟關）：唔使等 150 毫秒。
+export function flush() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; return persist(); }
+  return saving;
 }
 
 export const uid = (p = 'id') => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

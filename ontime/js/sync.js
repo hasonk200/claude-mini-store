@@ -60,23 +60,9 @@ function set(patch) { Object.assign(state, patch); for (const fn of listeners) f
 
 // 逐筆合併兩份資料：同一筆紀錄取 updatedAt 較新的一份（一樣新時以 primary 為準）；
 // 只在一邊有的紀錄都保留；刪除標記也會合併，所以刪除在各裝置都生效。
+// 規則同本機多分頁合併一樣（store.mergeRecords），呢度另外複製一份再清走過期嘅刪除標記。
 export function mergeData(primary, secondary) {
-  const out = structuredClone(primary);
-  for (const k of store.RECORD_KEYS) {
-    const map = new Map((out[k] || []).map((x) => [store.keyOf(x), x]));
-    for (const x of secondary[k] || []) {
-      const key = store.keyOf(x);
-      const cur = map.get(key);
-      if (!cur || (x.updatedAt || 0) > (cur.updatedAt || 0)) {
-        // 保留本機已有的相片，避免雲端版本（沒有相片）把它清走
-        const keep = cur && cur.photo && !x.photo && x.hasPhoto !== false && !x.deletedAt ? { ...x, photo: cur.photo } : x;
-        map.set(key, structuredClone(keep));
-      }
-    }
-    out[k] = [...map.values()];
-  }
-  if ((secondary.settings?.updatedAt || 0) > (out.settings?.updatedAt || 0)) out.settings = { ...secondary.settings };
-  return store.purge(out);
+  return store.purge(structuredClone(store.mergeRecords(primary, secondary).out));
 }
 
 // 上傳前移除相片，只留下「有相片」的標記。

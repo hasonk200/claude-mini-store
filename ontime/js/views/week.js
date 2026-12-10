@@ -114,9 +114,9 @@ function templatesCard(data, ui) {
   }
   const tpls = data.templates.map((t) => {
     const job = jobOf(data, t.jobId);
-    return `<div class="tpl k-${job?.color === 'deliv' ? 'deliv' : 'work'}"><i class="sw k-${job?.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(t.name || job?.name || '班次')}</strong><span>${esc(t.start)}–${esc(t.end)}${t.end <= t.start ? '（隔日）' : ''}</span></div><button type="button" class="icon-btn icon-btn-sm" data-action="tpl-delete" data-id="${t.id}" aria-label="刪除範本 ${esc(t.name)}">${icon('trash', 16)}</button></div>`;
+    return `<div class="tpl k-${job?.color === 'deliv' ? 'deliv' : 'work'}"><i class="sw k-${job?.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(t.name || job?.name || '班次')}</strong><span>${esc(t.start)}–${esc(t.end)}${t.end <= t.start ? '（隔日）' : ''}</span></div><button type="button" class="icon-btn icon-btn-sm" data-action="tpl-delete" data-id="${esc(t.id)}" aria-label="刪除範本 ${esc(t.name)}">${icon('trash', 16)}</button></div>`;
   }).join('');
-  const jobOpts = data.jobs.map((j) => `<option value="${j.id}">${esc(j.name)}</option>`).join('');
+  const jobOpts = data.jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.name)}</option>`).join('');
   return `<section class="card"><div class="card-head"><h2 class="card-title">範本</h2><span class="muted small">在月曆選日期後套用</span></div>
     <div class="tpl-list">${tpls || '<p class="muted">還沒有範本。</p>'}</div>
     ${data.jobs.length ? `<details class="more"><summary>新增範本</summary><form class="form" data-form="tpl-add">
@@ -178,7 +178,7 @@ function monthCalendar(data, ui, now) {
 function dayPanel(data, ui, now) {
   const keys = ui.batch ? ui.batchDays : ui.calDay ? [ui.calDay] : [];
   if (!keys.length) return `<div class="day-panel muted">${ui.batch ? '點選要排班的日期，再套用範本。' : '點一天查看或修改那天的班次。'}</div>`;
-  const tplBtns = data.templates.map((t) => `<button type="button" class="btn btn-soft btn-sm" data-action="tpl-apply" data-id="${t.id}">套用「${esc(t.name)}」</button>`).join('');
+  const tplBtns = data.templates.map((t) => `<button type="button" class="btn btn-soft btn-sm" data-action="tpl-apply" data-id="${esc(t.id)}">套用「${esc(t.name)}」</button>`).join('');
   if (ui.batch) {
     return `<div class="day-panel"><strong>已選 ${keys.length} 天</strong><div class="btn-wrap">${tplBtns || '<span class="muted">先建立範本</span>'}<button type="button" class="btn btn-line btn-sm" data-action="batch-off">標記休假</button><button type="button" class="btn btn-line btn-sm" data-action="batch-clear">清除選取</button><button type="button" class="btn btn-line" data-action="batch-remove">清除所選日的排班</button></div></div>`;
   }

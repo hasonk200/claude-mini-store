@@ -17,7 +17,7 @@ export function periodRange(ui, now) {
 // 收入：時薪顯示金額；按單已填就顯示金額同單數，未填就一粒「未填收入」掣開收入面板；不計薪唔顯示。
 function payOf(s, now) {
   if (s.payMode === 'hourly') return s.rate == null ? { label: '未設時薪', missing: true } : { amount: money(sessionPay(s, now)) };
-  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${s.orders} 單` : '' };
+  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${esc(s.orders)} 單` : '' };
   return null;
 }
 function payButton(s) { return `<button type="button" class="att-missing" data-action="income-open" data-id="${esc(s.id)}">未填收入</button>`; }
@@ -93,7 +93,7 @@ export function statsView(ctx) {
   }).join('');
 
   const jobs = [...new Set(st.sessions.map((s) => s.jobId))];
-  const filters = jobs.length > 1 ? `<div class="btn-wrap">${[['all', '全部'], ...jobs.map((id) => [id, jobOf(data, id)?.name ?? '工作'])].map(([id, n]) => `<button type="button" class="btn btn-sm ${jobFilter === id ? 'btn-ink' : 'btn-line'}" data-action="stats-job" data-id="${id}" aria-pressed="${jobFilter === id}">${esc(n)}</button>`).join('')}</div>` : '';
+  const filters = jobs.length > 1 ? `<div class="btn-wrap">${[['all', '全部'], ...jobs.map((id) => [id, jobOf(data, id)?.name ?? '工作'])].map(([id, n]) => `<button type="button" class="btn btn-sm ${jobFilter === id ? 'btn-ink' : 'btn-line'}" data-action="stats-job" data-id="${esc(id)}" aria-pressed="${jobFilter === id}">${esc(n)}</button>`).join('')}</div>` : '';
   const rows = st.sessions.filter((s) => jobFilter === 'all' || s.jobId === jobFilter).sort((a, b) => b.start - a.start).map((s) => {
     const split = Object.entries(splitWorkByDay(s, now));
     const job = jobOf(data, s.jobId);
@@ -121,7 +121,7 @@ export function statsView(ctx) {
       ${hasHourly
         ? `<div class="card kpi k-work-soft"><span>計薪 · 時薪</span><strong>${money(st.hourlyPay)}</strong><small>${st.hourlyKnown ? '用每班的計薪快照' : '部分班次未設時薪'}</small></div>`
         : `<div class="card kpi"><span>平均每班工時</span><strong>${st.sessions.length ? fmtDur(st.workMs / st.sessions.length) : '—'}</strong><small>${st.sessions.length} 班</small></div>`}
-      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${st.orders} 單 · ${missingOrders} 班未填` : '沒有按單班次'}</small></div>
+      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單 · ${missingOrders} 班未填` : '沒有按單班次'}</small></div>
       <div class="card kpi k-commute-soft"><span>通勤</span><strong>${fmtDur(st.commuteMs)}</strong><small>只計完整路程</small></div>
       <div class="card kpi k-sleep-soft"><span>平均睡眠</span><strong>${sleep.avg == null ? '—' : fmtDur(sleep.avg)}</strong><small>${sleep.count} 天有完整紀錄</small></div>
     </section>

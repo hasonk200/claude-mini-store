@@ -1,6 +1,6 @@
 import { decodeCSV } from './backup.js';
 // 使用者動作：每個函式只改它負責的那一筆資料。
-import { update, get, getRaw, uid, replaceAll, emptyData, normalize } from './store.js';
+import { update, get, getRaw, uid, replaceAll, emptyData, normalize, RECORD_KEYS } from './store.js';
 import { mergeData } from './sync.js';
 import { isLegacyBackup, convertLegacy } from './legacy.js';
 import { MIN, HOUR, dateKey, at, addDays, fmtTime, fromInputs } from './time.js';
@@ -682,13 +682,19 @@ export function saveJob(job) {
   });
 }
 
+// 刪除未開過工嘅工作：連同佢嘅班表同範本。有出勤紀錄嘅工作唔准刪（保留收入同工時）。
 export function deleteJob(id) {
+  const d0 = get();
+  if (!d0.jobs.some((j) => j.id === id)) return { ok: false, reason: 'missing' };
+  if (d0.sessions.some((s) => s.jobId === id)) return { ok: false, reason: 'used' };
+  const shifts = d0.shifts.filter((s) => s.jobId === id).length;
+  const templates = d0.templates.filter((t) => t.jobId === id).length;
   update((d) => {
-    if (d.sessions.some((s) => s.jobId === id)) return;
     d.jobs = d.jobs.filter((j) => j.id !== id);
     d.shifts = d.shifts.filter((s) => s.jobId !== id);
     d.templates = d.templates.filter((t) => t.jobId !== id);
   });
+  return { ok: true, shifts, templates };
 }
 
 export function saveTemplate(tpl) {
@@ -929,15 +935,31 @@ export function exportJSON() {
   return JSON.stringify({ app: 'ONTIME', exportedAt: new Date().toISOString(), data: getRaw() }, null, 2);
 }
 
+// 備份檔入面嘅紀錄編號同日期：編號唔可以有空白、引號、< > & 呢類字元，日期一定係 YYYY-MM-DD。
+// 唔啱嘅多數係被改過嘅檔案，成個唔匯入，免得畫面被塞入 HTML。
+const SAFE_ID = /^[^\s<>"'&`\\]{1,200}$/;
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+export function checkBackup(d) {
+  const bad = () => new Error('這個 ONTIME 備份有格式不正確的紀錄，已停止匯入');
+  for (const k of RECORD_KEYS) {
+    for (const x of d[k]) {
+      if (!x || typeof x !== 'object') throw bad();
+      for (const f of ['id', 'jobId', 'sessionId', 'shiftId']) if (x[f] != null && !SAFE_ID.test(String(x[f]))) throw bad();
+      for (const f of ['date', 'workdayDate']) if (x[f] != null && !DATE_KEY.test(String(x[f]))) throw bad();
+    }
+  }
+  return d;
+}
+
 export function parseBackup(text) {
   const input = String(text).replace(/^\uFEFF/, '');
   const obj = input.startsWith('OnTime CSV') ? decodeCSV(input) : JSON.parse(input);
-  if (isLegacyBackup(obj)) return convertLegacy(obj);
+  if (isLegacyBackup(obj)) return checkBackup(convertLegacy(obj));
   const raw = obj && obj.app === 'ONTIME' && obj.data ? obj.data : obj;
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sessions) || !Array.isArray(raw.sleeps)) {
     throw new Error('這不是 ONTIME 的備份檔');
   }
-  return normalize(raw);
+  return checkBackup(normalize(raw));
 }
 
 export function importJSON(text, mode = 'replace') {
@@ -947,11 +969,11 @@ export function importJSON(text, mode = 'replace') {
     const raw = getRaw();
     const empty = emptyData();
     const fresh = Object.keys(empty).every(k => JSON.stringify(raw[k]) === JSON.stringify(empty[k]));
-    replaceAll(incoming, { tombstone: !fresh });
+    replaceAll(incoming, { tombstone: !fresh, undoable: true });
     return;
   }
   // 合併：逐筆比較，較新的版本勝出；只在一邊有的紀錄都保留。
-  replaceAll(mergeData(getRaw(), incoming));
+  replaceAll(mergeData(getRaw(), incoming), { undoable: true });
 }
 
 const csvCell = (v) => {
@@ -983,7 +1005,7 @@ export function exportCSV(now = Date.now()) {
 }
 
 export function clearAll() {
-  replaceAll(emptyData());
+  replaceAll(emptyData(), { undoable: true });
 }
 
 // ---------- 示範資料：以「現在」為準，建立一個進行中的夜班 ----------

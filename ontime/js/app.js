@@ -459,6 +459,7 @@ async function afterRecovery(change) {
   asUser(change);
 }
 let replacingText = null;
+let jobToDelete = null;
 let removeIds = [];
 function removePlanned(ids) {
   store.update(d => {
@@ -514,13 +515,13 @@ const handlers = {
   'recovery-download': async () => {
     try {
       const data=await store.readRecovery();
-      if(!data){toast('這部裝置暫時沒有取代前的備份');return}
+      if(!data){toast('這部裝置暫時沒有匯入前的備份');return}
       download('ontime-before-replace.json',JSON.stringify({app:'ONTIME',data}),'application/json');
     } catch { toast('讀取安全備份失敗'); }
   },
   'replace-confirm': () => {
     const text=replacingText;
-    if(text) afterRecovery(()=>{act.importJSON(text,'replace');replacingText=null;ui.sheet=null;render();toast('已還原完整備份');});
+    if(text) afterRecovery(()=>{act.importJSON(text,'replace');replacingText=null;ui.sheet=null;render();toastUndo('已還原完整備份（已先自動備份）');});
   },
   'sync-in': () => { if(store.demoMode){toast('請先返回自己的紀錄再登入同步');return;} if (ui.sheet?.type === 'sync') ui.sheet = null; signIn(); render(); },
   'sync-open': () => { ui.sheet = { type: 'sync' }; render(); },
@@ -536,7 +537,7 @@ const handlers = {
     const step = el.dataset.step;
     const r = act.recordStep(step, nowFn());
     if (!r.ok) { toast('剛剛已經記過了，等一下再按'); return; }
-    toastUndo(`已記錄${el.textContent.replace(' · 現在', '').replace('記錄', '').trim()} ${fmtTime(nowFn())}`);
+    toastUndo(`已記錄${esc(el.textContent.replace(' · 現在', '').replace('記錄', '').trim())} ${fmtTime(nowFn())}`);
   },
   'meal-fill': (el) => {
     const input = el.closest('form')?.querySelector(`[name="${el.dataset.field}"]`);
@@ -903,7 +904,7 @@ const handlers = {
     if (ui.batch) ui.batchDays = [];
     toast(`已建立 ${keys.length} 天的班次`);
   },
-  'tpl-delete': (el) => act.deleteTemplate(el.dataset.id),
+  'tpl-delete': (el) => { act.deleteTemplate(el.dataset.id); render(); toastUndo('已刪除範本'); },
   'shift-delete': (el) => act.deleteShift(el.dataset.id),
   'day-off': (el) => act.toggleDayOff(el.dataset.key),
   'sleep-wd-clear': (el) => { act.setSleepWorkday(el.dataset.id, null); toast('改為按入睡日期'); },
@@ -999,12 +1000,32 @@ const handlers = {
   'stats-job': (el) => { ui.statsJob = el.dataset.id; render(); },
   'job-edit': (el) => { ui.jobEdit = el.dataset.id; render(); },
   'job-cancel': () => { ui.jobEdit = null; render(); },
-  'job-delete': (el) => act.deleteJob(el.dataset.id),
+  'job-delete': (el) => {
+    if (!el.dataset.confirmed) jobToDelete = el.dataset.id;
+    const d = store.get();
+    const job = d.jobs.find((j) => j.id === jobToDelete);
+    if (!job) { jobToDelete = null; toast('找不到這份工作'); return; }
+    const shifts = d.shifts.filter((s) => s.jobId === job.id);
+    const future = shifts.filter((s) => s.start >= nowFn()).length;
+    const tpls = d.templates.filter((t) => t.jobId === job.id).length;
+    const parts = [];
+    if (shifts.length) parts.push(`${shifts.length} 個班表${future ? `（其中 ${future} 個未到）` : ''}`);
+    if (tpls) parts.push(`${tpls} 個範本`);
+    const body = `${parts.length ? `會連同 ${parts.join('和')}一起刪除。` : '這份工作沒有班表和範本。'}刪除後可以即時「復原」。`;
+    if (confirmFirst(el, `刪除「${job.name}」？`, body, '刪除工作')) {
+      const r = act.deleteJob(job.id);
+      jobToDelete = null;
+      if (ui.jobEdit === job.id) ui.jobEdit = null;
+      render();
+      if (r.ok) toastUndo(`已刪除「${esc(job.name)}」${r.shifts || r.templates ? `，連同 ${[r.shifts ? `${r.shifts} 個班表` : '', r.templates ? `${r.templates} 個範本` : ''].filter(Boolean).join('和')}` : ''}`);
+      else toast(r.reason === 'used' ? '這份工作已有出勤紀錄，不能刪除' : '找不到這份工作');
+    }
+  },
   'export-json': () => { download(`ontime-backup-${dateKey(nowFn())}.json`, act.exportJSON(), 'application/json'); toast('已匯出 JSON 備份'); },
   'export-csv': () => { download(`ontime-${dateKey(nowFn())}.csv`, act.exportCSV(nowFn()), 'text/csv;charset=utf-8'); toast('已匯出 CSV'); },
   'demo': () => demoURL(true),
   'clear-all': el => {
-    if(confirmFirst(el,'清除全部紀錄？','會先保留完整本機備份。清除也會在已登入的裝置同步。','備份並清除')) afterRecovery(()=>{act.clearAll();render();toast('已備份並清除紀錄');});
+    if(confirmFirst(el,'清除全部紀錄？','會先保留完整本機備份。清除也會在已登入的裝置同步。','備份並清除')) afterRecovery(()=>{act.clearAll();render();toastUndo('已備份並清除紀錄');});
   },
   'install': async () => { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; ui.canInstall = false; render(); } }
 };
@@ -1930,8 +1951,8 @@ function bind() {
           showSheet('confirm',{action:'replace-confirm',title:'用備份取代所有紀錄？',body:'會先保存完整本機備份，再還原所選檔案。已登入時會同步至其他裝置。',confirm:'備份並還原'});
           el.value='';return;
         }
-        act.importJSON(text, mode);
-        toast(mode === 'replace' ? '已用備份取代目前資料' : '已合併備份中的新紀錄');
+        // 合併都會改到現有紀錄（同一筆用較新嘅版本），所以一樣先留安全備份，做完可以復原。
+        afterRecovery(() => { act.importJSON(text, 'merge'); render(); toastUndo('已合併備份（已先自動備份）'); });
       } catch (err) {
         toast(err.message && err.message.includes('ONTIME') ? err.message : '讀取失敗：檔案格式不正確');
       }

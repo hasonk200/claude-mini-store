@@ -38,7 +38,7 @@ function workdayList(data, wd, now) {
     return `${divider}<li class="tl-item${last ? ' is-last' : ''} k-${e.kind}">
       <div class="tl-time${e.plan ? ' is-plan-text' : ''}"><strong>${fmtTime(e.t)}</strong><span>${wdOf(e.t)}</span></div>
       <div class="tl-rail">${bubble(e.icon, e.kind, { plan: e.plan, iconSize: 18 })}<i></i></div>
-      <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
+      <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
         <strong>${esc(e.title)}</strong>${e.detail ? `<span>${esc(e.detail)}</span>` : ''}${e.pending ? stateTag('pending') : e.plan ? stateTag('plan') : ''}${e.verified ? stateTag('verified') : ''}
       </button>
       <div class="tl-vf">${e.plan ? '' : verifyBtn(e)}</div>
@@ -60,7 +60,7 @@ function verifiedNote(ev) {
 
 // 時間旁邊的小勾勾：點一下打勾（已驗證），再點取消。
 function verifyBtn(e) {
-  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已驗證' : '標成已驗證'}">${icon('check', 12, 3.4)}</button>`;
+  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已驗證' : '標成已驗證'}">${icon('check', 12, 3.4)}</button>`;
 }
 
 function workdaySummary(data, wd, now) {
