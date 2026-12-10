@@ -99,7 +99,10 @@ export function dayBoundaries(data) {
 
 // 某一刻屬於哪個工作日；附近沒有主睡眠紀錄時回傳 null，由呼叫者用舊規則。
 export function dayOf(data, t) {
-  const bs = dayBoundaries(data);
+  return dayOfIn(dayBoundaries(data), t);
+}
+// 同 dayOf 一樣，但用預先計好嘅起床邊界（一次過計好多筆時用，唔使逐筆重新檢查睡眠紀錄）。
+function dayOfIn(bs, t) {
   let lo = 0;
   let hi = bs.length - 1;
   let found = -1;
@@ -112,7 +115,7 @@ export function dayOf(data, t) {
 }
 
 // 補登時揀咗嘅工作日（workdayManual）優先；即時按掣的紀錄才用起床邊界推算。
-export const workdayOfSession = (s, data) => (s.workdayManual && s.workdayDate) || (data && dayOf(data, s.start)) || dateKey(s.start);
+export const workdayOfSession = (s, data, bs) => (s.workdayManual && s.workdayDate) || (data && dayOfIn(bs || dayBoundaries(data), s.start)) || dateKey(s.start);
 // 補舊班時收工留空 = 「待補收工」（endPending）：不是正在上班，也不會把工時一路算到現在。
 // 只有「收工留空、又沒標待補」的才是進行中的那一班。
 export const OPEN_LIMIT = 16 * HOUR;
@@ -429,7 +432,42 @@ export function currentWorkday(data, now) {
 
 // ---------- 工作日範圍與事件 ----------
 export function sessionsOfWorkday(data, wd) {
-  return data.sessions.filter((s) => workdayOfSession(s, data) === wd).sort((a, b) => a.start - b.start);
+  const bs = dayBoundaries(data);
+  return data.sessions.filter((s) => workdayOfSession(s, data, bs) === wd).sort((a, b) => a.start - b.start);
+}
+
+// 一次過計好每筆紀錄屬邊個工作日（週頁、月曆、用餐頁用）。
+// 結果同逐筆叫 sessionsOfWorkday／mealWorkday／sleepWorkday 一模一樣，
+// 但唔使每一日、每一餐都重新掃晒全部班次同睡眠：資料多嗰陣快好多。
+// 只用嚟畫畫面：拎到之後唔好改 data。
+export function workdayIndex(data, now) {
+  let byWd = null;
+  let meals = null;
+  let sleeps = null;
+  const sessionsOf = (wd) => {
+    if (!byWd) {
+      byWd = new Map();
+      const bs = dayBoundaries(data);
+      for (const s of data.sessions) {
+        const k = workdayOfSession(s, data, bs);
+        if (!byWd.has(k)) byWd.set(k, []);
+        byWd.get(k).push(s);
+      }
+      for (const list of byWd.values()) list.sort((a, b) => a.start - b.start);
+    }
+    return (byWd.get(wd) || []).slice();
+  };
+  return {
+    sessionsOf,
+    mealWorkday(m) {
+      if (!meals) meals = new Map(data.meals.map((x) => [x, mealWorkday(x, data, now, sessionsOf)]));
+      return meals.get(m) ?? mealWorkday(m, data, now, sessionsOf);
+    },
+    sleepWorkday(sl) {
+      if (!sleeps) sleeps = new Map(data.sleeps.map((x) => [x, sleepWorkday(x, data)]));
+      return sleeps.get(sl) ?? sleepWorkday(sl, data);
+    }
+  };
 }
 
 export function shiftsOfWorkday(data, wd) {
@@ -483,19 +521,20 @@ export function workdaySpan(data, wd, now) {
 
 // 用餐歸屬：你手動指定的工作日（workdayManual + workdayDate）優先，跟睡眠、班次一致；
 // 冇指定（包括舊資料）就照舊自動推算。
-export function mealWorkday(meal, data, now) {
+// sessionsOf：可以傳入預先計好嘅「某工作日有邊幾班」（見 workdayIndex），結果一樣，只係快啲。
+export function mealWorkday(meal, data, now, sessionsOf) {
   if (meal.workdayManual && meal.workdayDate) return meal.workdayDate;
-  return mealAutoWorkday(meal, data, now);
+  return mealAutoWorkday(meal, data, now, sessionsOf);
 }
 
 // 自動推算：起床邊界 → 前一日跨午夜的班有冇包住 → 用餐日期。
-export function mealAutoWorkday(meal, data, now) {
+export function mealAutoWorkday(meal, data, now, sessionsOf = (wd) => sessionsOfWorkday(data, wd)) {
   const byWake = dayOf(data, meal.start);
   if (byWake) return byWake;
   const wd = dateKey(meal.start);
   const prev = addDays(wd, -1);
   // 前一個工作日的班次可能跨過午夜，要先看它有沒有包住這一餐。
-  for (const s of sessionsOfWorkday(data, prev)) {
+  for (const s of sessionsOf(prev)) {
     const j = journeyOfSession(data, s);
     const end = Math.max(sessionEndAt(s, now), j?.home ?? 0, j?.leave ?? 0);
     if (meal.start >= (j?.out ?? s.start) && meal.start <= end) return prev;
@@ -575,8 +614,9 @@ export function workdayEvents(data, wd, now) {
       ref: { type: 'rest', id: r.id, field: 'start' }
     });
   }
+  const idx = workdayIndex(data, now);
   for (const m of data.meals) {
-    if (mealWorkday(m, data, now) !== wd) continue;
+    if (idx.mealWorkday(m) !== wd) continue;
     const during = sessions.some((s) => m.start >= s.start && m.start <= sessionEndAt(s, now));
     ev.push({
       t: m.start, kind: 'meal', icon: 'meal', title: (m.name || '用餐') + (during ? '（工作中）' : ''),

@@ -1,6 +1,6 @@
 import { esc, icon, verifyToggle, stateTag } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtMD, wdOfKey, toDateInput, toTimeInput, MIN, HOUR, fromInputs, normTime } from '../time.js';
-import { mealWorkday, mealAutoWorkday, sessionsOfWorkday, frequentMealValues, timeOnWorkday, lastMeal } from '../logic.js';
+import { mealAutoWorkday, sessionsOfWorkday, frequentMealValues, timeOnWorkday, lastMeal, workdayIndex } from '../logic.js';
 import { pageHead, dayNav, workdayField, workdayPreview } from './shared.js';
 
 function chips(values, field) {
@@ -79,7 +79,8 @@ export function mealPreview(data, t, now, { wd = null, mode = '' } = {}) {
 export function mealsView(ctx) {
   const { data, now, ui } = ctx;
   const wd = ctx.wd;
-  const meals = data.meals.filter((m) => mealWorkday(m, data, now) === wd).sort((a, b) => a.start - b.start);
+  const idx = workdayIndex(data, now);
+  const meals = data.meals.filter((m) => idx.mealWorkday(m) === wd).sort((a, b) => a.start - b.start);
   const pending = data.meals.filter((m) => !m.confirmed && m.start >= now - 3 * 60 * MIN).sort((a, b) => a.start - b.start);
   const sessions = sessionsOfWorkday(data, wd);
   const pendingHTML = pending.map((m) => `<section class="card card-suggest"><div class="card-head"><span class="eyebrow c-meal">計畫 · 未確認</span><span class="muted small">${wdOf(m.start)} ${fmtMD(dateKey(m.start))}</span></div>
