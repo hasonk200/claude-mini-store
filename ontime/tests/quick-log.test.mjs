@@ -175,7 +175,12 @@ test('首頁：狀態卡下面有三粒「一撳就記」；詳細預設收起�
   assert.match(html, /class="btn btn-lime btn-block main-act" data-action="quick-wake">我瞓醒喇/);
   assert.ok(pos('aria-label="現在狀態"') < pos('aria-label="一撳就記"'));
   assert.ok(pos('aria-label="一撳就記"') < pos('aria-label="下一件事"'));
-  for (const a of ['quick-meal', 'quick-wake', 'sleep-start']) assert.match(html, new RegExp(`class="tile life-tile lt-[a-z]+" data-action="${a}"`));
+  // 三格位置固定（食咗飯、瞓醒喇、去瞓）；同主掣「我瞓醒喇」一樣嗰格唔換走，只係淡化＋提你用上面主掣，照樣撳得。
+  for (const a of ['quick-meal', 'quick-wake', 'sleep-start']) assert.match(html, new RegExp(`class="tile life-tile lt-[a-z]+(?: is-dup)?" data-action="${a}"`));
+  assert.ok(pos('data-action="quick-meal"><span class="tile-icon') < pos('data-action="quick-wake"><span class="tile-icon'));
+  assert.ok(pos('data-action="quick-wake"><span class="tile-icon') < pos('data-action="sleep-start"><span class="tile-icon'));
+  assert.match(html, /class="tile life-tile lt-wake is-dup" data-action="quick-wake">.*?<small>↑ 用上面主掣<\/small>/s);
+  assert.equal((html.match(/ is-dup"/g) || []).length, 1);
   assert.match(html, /<details class="today-more" data-pref="todayMore"><summary/);
   assert.match(todayView({ data: d, now, ui: { todayMore: true }, wd: '2026-11-13', isDesktop: false }), /<details class="today-more" data-pref="todayMore" open>/);
   const sleeping = { ...d, sleeps: [...d.sleeps, slp('o', at('2026-11-13', '09:00'), null)] };

@@ -8,7 +8,7 @@ import * as act from './actions.js';
 import { icon, esc } from './ui.js';
 import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, endOnOrAfter, fmtDur } from './time.js';
 import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
-import { activeSession, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, workdayEvents, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
+import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, workdayEvents, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
 import { todayView, refKey, heroFor } from './views/today.js';
 import { phaseOf } from './views/shared.js';
 import { timelineView } from './views/timeline.js';
@@ -45,10 +45,11 @@ const ui = {
   drafts: loadDrafts(), heroCollapsed: loadPref('ontime-scene') !== 'on',
   todayMore: loadPref('ontime-today-more') === 'open',
   sleepFill: loadPref('ontime-sleep-fill') === 'open', sleepAttr: loadPref('ontime-sleep-attr') === 'open',
-  mealFill: loadPref('ontime-meal-fill') === 'open'
+  mealFill: loadPref('ontime-meal-fill') === 'open',
+  todoMore: loadPref('ontime-todo-more') === 'open', todoOld: loadPref('ontime-todo-old') === 'open'
 };
 // 可以展開／收起、而且會記住的區塊。
-const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill' };
+const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill', todoMore: 'ontime-todo-more', todoOld: 'ontime-todo-old' };
 
 // 只屬於這部裝置的小偏好（例如街景收起）；讀不到就用預設。
 function loadPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -581,9 +582,22 @@ const handlers = {
   'sync-out': () => { signOut(); toast('已登出，這部裝置上的紀錄仍然保留'); },
   'step': (el) => {
     const step = el.dataset.step;
-    const r = act.recordStep(step, nowFn());
+    const now = nowFn();
+    if (el.dataset.confirmed) { ui.sheet = null; render(); }
+    else if (step === 'clockOut') {
+      // 提早下班：有排班、而且比排班早 30 分鐘以上先問一句；冇排班或者正常收工就照舊一撳就記。
+      const early = earlyClockOut(store.get(), now);
+      if (early) {
+        const end = early.shift.end;
+        const endText = `${dateKey(end) !== dateKey(now) ? `${wdOf(end)} ` : ''}${fmtTime(end)}`;
+        showSheet('confirm', { title: '提早下班？', body: `距離排班 ${endText} 還有 ${fmtDur(early.ms)}，確定現在下班？`, confirm: '確認下班', tone: 'ink', action: 'step', step: 'clockOut' });
+        return;
+      }
+    }
+    const r = act.recordStep(step, now);
     if (!r.ok) { toast('剛剛已經記過了，等一下再按'); return; }
-    toastUndo(`已記錄${esc(el.textContent.replace(' · 現在', '').replace('記錄', '').trim())} ${fmtTime(nowFn())}`);
+    const label = el.dataset.confirmed ? STEP_LABEL[step] : el.textContent.replace(' · 現在', '').replace('記錄', '').trim();
+    toastUndo(`已記錄${esc(label)} ${fmtTime(now)}`);
   },
   'meal-fill': (el) => {
     const input = el.closest('form')?.querySelector(`[name="${el.dataset.field}"]`);

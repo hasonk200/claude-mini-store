@@ -2171,3 +2171,48 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
   .trip-group.is-back-group { flex: 1 1 100%; }
   .trip-gap.is-bridge[data-trip-gap="ride2"] { display: none; }
 }
+
+/* ---------- 2.51（4B）今天頁：主掣唔重複、快捷格壓矮、需要補的紀錄最多 3 項 ---------- */
+/* P12：三格快捷掣壓成約 64px 一行：圖示同名並排，下面一行細字 */
+.life-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; justify-items: start; column-gap: 7px; row-gap: 3px; min-height: 64px; padding: 9px 10px; }
+.life-tile .tile-icon { width: 26px; height: 26px; border-radius: 8px; }
+.life-tile .tile-icon svg { width: 17px; height: 17px; }
+.life-tile strong { margin-top: 0; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+.life-tile small { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.25; }
+@media (min-width: 1024px) { .life-tile { min-height: 64px; padding: 10px 14px; } }
+/* P3：同主掣做同一件事嗰格：位置唔變、照樣撳得，只係淡化，細字提你用上面主掣 */
+.life-tile.is-dup { background: transparent; box-shadow: inset 0 0 0 1.5px var(--lt); }
+.life-tile.is-dup .tile-icon { opacity: .45; }
+.life-tile.is-dup strong { color: var(--muted); }
+.life-tile.is-dup small { font-weight: 600; }
+
+/* P3、P4：需要補的紀錄 */
+.todo-hint { max-width: 8.5em; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--muted); text-align: right; }
+.todo-text .todo-link { color: var(--ink-2); font-size: 12px; }
+.todo-none { margin: 4px 0 2px; }
+details.todo-more { border-top: 1px solid var(--line-soft); }
+details.todo-more > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+details.todo-more > summary::-webkit-details-marker { display: none; }
+details.todo-more > summary::after { content: '展開'; order: 2; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
+details.todo-more[open] > summary::after { content: '收起'; }
+details.todo-more > summary small { order: 3; flex-basis: 100%; margin: -6px 0 8px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+details.todo-old > summary { color: var(--ink-2); }
+details.todo-more > .todo-list > .todo-row:first-child { border-top: 1px solid var(--line-soft); }
+
+/* 電腦版今天頁：最近 5 項＋前往時間線 */
+.table-foot { display: flex; padding: 12px 18px 6px; }
+@media (min-width: 1024px) { .table-foot { padding: 12px 22px 8px; } }
+
+/* P5：漏按去瞓時嘅「可能在睡」：淡色斜紋，唔係紀錄 */
+.band-seg.is-maybe { top: 5px; bottom: 5px; border-radius: 10px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 26%, transparent) 0 6px, color-mix(in srgb, var(--c) 10%, transparent) 6px 12px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+.band-tag.is-maybe { color: var(--hb-muted); font-weight: 600; }
+.seg-bar.is-maybe, .dayhero .lane-track .seg-bar.is-maybe { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 26%, transparent) 0 6px, color-mix(in srgb, var(--c) 10%, transparent) 6px 12px); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); color: var(--hb-fg, var(--ink)); }
+/* P12：手機今天頁時間帶框收緊間距（唔縮細任何掣），375×667 第一屏見到成排快捷掣 */
+@media (max-width: 1023px) {
+  .dayhero:not(.is-wide):not(.tl-band) { padding-bottom: 8px; }
+  .dayhero:not(.is-wide):not(.tl-band) .dh-band { margin-top: 12px; }
+  .dayhero:not(.is-wide):not(.tl-band) .band-tags { margin-top: 6px; }
+  .dayhero:not(.is-wide):not(.tl-band) .dh-status { margin-top: 8px; padding-top: 12px; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-body { gap: 10px; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-links { margin-top: -6px; }
+}

@@ -373,12 +373,12 @@ function refSheet(ctx) {
 }
 
 function confirmSheet(ctx) {
-  const { title, body, confirm, action, tone, cancel, cancelLabel } = ctx.ui.sheet;
+  const { title, body, confirm, action, tone, cancel, cancelLabel, step } = ctx.ui.sheet;
   const okClass = tone === 'ink' ? 'btn-ink' : 'btn-danger';
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
   <section class="sheet sheet-small" role="alertdialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2></div>
-    <div class="sheet-body"><p>${esc(body)}</p><div class="btn-pair"><button type="button" class="btn ${okClass}" data-action="${esc(action)}" data-confirmed="1">${esc(confirm)}</button><button type="button" class="btn btn-line" data-action="${esc(cancel || 'close-sheet')}">${esc(cancelLabel || '取消')}</button></div></div>
+    <div class="sheet-body"><p>${esc(body)}</p><div class="btn-pair"><button type="button" class="btn ${okClass}" data-action="${esc(action)}"${step ? ` data-step="${esc(step)}"` : ''} data-confirmed="1">${esc(confirm)}</button><button type="button" class="btn btn-line" data-action="${esc(cancel || 'close-sheet')}">${esc(cancelLabel || '取消')}</button></div></div>
   </section>`;
 }
 

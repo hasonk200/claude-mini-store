@@ -157,6 +157,16 @@ export function shiftOf(data, s) {
   return s && s.shiftId ? data.shifts.find((x) => x.id === s.shiftId) || null : null;
 }
 
+// 提早下班：進行中那班有對應排班，而且現在比排班下班早 30 分鐘以上，就回傳 { shift, ms }（ms = 還差幾耐）。
+// 冇排班、或者正常時間下班，回傳 null（唔使確認）。
+export const EARLY_OUT_MS = 30 * MIN;
+export function earlyClockOut(data, now) {
+  const s = activeSession(data);
+  const sh = s ? shiftOf(data, s) : null;
+  if (!sh || sh.end == null || sh.end - now < EARLY_OUT_MS) return null;
+  return { shift: sh, ms: sh.end - now };
+}
+
 export function jobOf(data, id) {
   return data.jobs.find((j) => j.id === id) || null;
 }
@@ -1044,18 +1054,23 @@ export function quickWakeState(data, now, sel = {}) {
 //  sleep = 去瞓（啱啱收工返到屋企，或者已經醒咗好耐）
 //  meal = 食咗飯（好耐冇食）
 const SILENT_GAP = 4 * HOUR;
-export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
-  if (latestOpenSleep(data)) return 'wakeNow';
-  if (activeSession(data)) return 'step';
-  if (cycle.journey && nextStep(cycle)) return 'step';
+// 最後一次瞓醒（lastWake），同最後一次「肯定醒住」的紀錄（lastSeen：瞓醒、上下班、通勤任何一步、已食的餐、休息）。
+// 冇紀錄就係 -Infinity。首頁主掣同時間帶「可能在睡」共用。
+export function lastSeenAwake(data, now) {
   const lastWake = data.sleeps.filter((s) => s.end != null && s.end <= now).reduce((m, s) => Math.max(m, s.end), -Infinity);
-  // 最後一次「肯定醒住」的紀錄：下班、通勤任何一步、食飯、休息。
   let lastSeen = lastWake;
   const see = (t) => { if (t != null && t <= now && t > lastSeen) lastSeen = t; };
   for (const s of data.sessions) { see(s.start); see(s.end); }
   for (const j of data.journeys) for (const k of JOURNEY_KEYS) see(j[k]);
   for (const m of data.meals) if (m.confirmed !== false) see(m.start);
   for (const r of data.rests || []) { see(r.start); see(r.end); }
+  return { lastWake, lastSeen };
+}
+export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
+  if (latestOpenSleep(data)) return 'wakeNow';
+  if (activeSession(data)) return 'step';
+  if (cycle.journey && nextStep(cycle)) return 'step';
+  const { lastWake, lastSeen } = lastSeenAwake(data, now);
   const hasAny = lastSeen > -Infinity;
   if (hasAny && now - lastSeen >= SILENT_GAP && now - lastWake >= 18 * HOUR) return 'wake';
   const outMs = ((data.settings?.commuteOutMin ?? 45) + 120) * MIN;

@@ -89,9 +89,18 @@ export function bandItems(data, a, b, now) {
   return out;
 }
 
+// 「可能在睡」：漏按去瞓時，由最後一次肯定醒住到而家嘅淡色一段（只係畫面提示，唔係紀錄，唔計任何時數）。
+function maybeSeg(maybe, a, b) {
+  if (!maybe || maybe.b <= a || maybe.a >= b || maybe.b <= maybe.a) return null;
+  return { a: Math.max(maybe.a, a), b: Math.min(maybe.b, b) };
+}
+const MAYBE_TITLE = (m) => `可能在睡 ${fmtTime(m.a)}–${fmtTime(m.b)}（未記錄，撳「我瞓醒喇」補上）`;
+
 // 單一色條（手機）或分行色條（桌面）。
-export function ribbon(data, a, b, now, { lanes = false } = {}) {
+export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
   const items = bandItems(data, a, b, now);
+  const mb = maybeSeg(maybe, a, b);
+  const maybeHTML = mb ? `<div class="seg-bar k-sleep is-maybe" style="left:${pct(mb.a, a, b)};width:${(((mb.b - mb.a) / (b - a)) * 100).toFixed(2)}%" title="${esc(MAYBE_TITLE(mb))}">${lanes && (mb.b - mb.a) / (b - a) > 0.12 ? '<span>可能在睡</span>' : ''}</div>` : '';
   const ticks = ticksFor(a, b, lanes);
   const showNow = now > a && now < b;
   const nowMark = showNow ? `<div class="now-line" style="left:${pct(now, a, b)}"><span class="now-pill">現在 ${fmtTime(now)}</span></div>` : '';
@@ -100,11 +109,11 @@ export function ribbon(data, a, b, now, { lanes = false } = {}) {
   if (!lanes) {
     const order = { sleep: 0, work: 1, deliv: 1, commute: 2, meal: 3 };
     const segs = items.sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9)).map((x) => segHTML({ ...x, label: '' }, a, b)).join('');
-    return `<div class="ribbon"><div class="ribbon-track">${grid}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
+    return `<div class="ribbon"><div class="ribbon-track">${grid}${maybeHTML}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
   }
   const rows = LANES.map(([key, label, kinds]) => {
     const segs = items.filter((x) => kinds.includes(x.kind)).map((x) => segHTML(x, a, b)).join('');
-    return `<div class="lane"><span class="lane-name">${label}</span><div class="lane-track">${grid}${segs}</div></div>`;
+    return `<div class="lane"><span class="lane-name">${label}</span><div class="lane-track">${grid}${key === 'sleep' ? maybeHTML : ''}${segs}</div></div>`;
   }).join('');
   const empty = items.length ? '' : '<div class="lanes-empty"><span>這段時間還沒有紀錄</span></div>';
   return `<div class="lanes${items.length ? '' : ' is-empty'}"><div class="lane-head"><span></span><div class="lane-labels">${labels}</div></div>${rows}<div class="lanes-now">${nowMark}${empty}</div></div>`;
@@ -179,8 +188,9 @@ export const phaseName = (t) => PHASE_NAME[phaseOf(t)];
 
 // 手機：一條橫向時間帶。上面係鐘數，中間係色條（睡眠、通勤、上班、食飯、計畫），下面係標籤，而家有一條指針。
 const TAG = { sleep: '瞓', work: '上班', deliv: '上班', commute: '通勤', meal: '食' };
-export function dayBand(data, a, b, now) {
+export function dayBand(data, a, b, now, { maybe = null } = {}) {
   const items = bandItems(data, a, b, now);
+  const mb = maybeSeg(maybe, a, b);
   const ticks = ticksFor(a, b, true);
   const nowIn = now > a && now < b;
   const fNow = nowIn ? (now - a) / (b - a) : -1;
@@ -204,33 +214,37 @@ export function dayBand(data, a, b, now) {
     const w = ((e0 - s0) / (b - a)) * 100;
     return `<span class="band-seg k-${x.kind}${x.plan ? ' is-plan' : ''}" style="left:${pct(s0, a, b)};width:${Math.max(w, 0.6).toFixed(2)}%" title="${esc(KIND[x.kind]?.label || '')} ${fmtTime(x.a)}–${fmtTime(x.b)}${x.plan ? '（計畫）' : ''}"></span>`;
   }).join('');
+  const maybeHTML = mb ? `<span class="band-seg k-sleep is-maybe" style="left:${pct(mb.a, a, b)};width:${Math.max(((mb.b - mb.a) / (b - a)) * 100, 0.6).toFixed(2)}%" title="${esc(MAYBE_TITLE(mb))}"></span>` : '';
   // 標籤：同類別（例如班內休息拆開嘅兩段上班）唔重複畫兩次「上班」，騰出空位俾食飯同通勤。
-  const cand = items.filter((x) => TAG[x.kind]).map((x) => {
+  // 「可能在睡」排最前，有位就一定寫出嚟。
+  const maybeCand = mb ? [{ x: { kind: 'sleep', maybe: true, plan: true }, mid: ((((mb.a + mb.b) / 2) - a) / (b - a)) * 100, w: ((mb.b - mb.a) / (b - a)) * 100 }] : [];
+  const cand = [...maybeCand, ...items.filter((x) => TAG[x.kind]).map((x) => {
     const s0 = Math.max(x.a, a);
     const e0 = Math.min(x.b, b);
     const mid = (((s0 + e0) / 2 - a) / (b - a)) * 100;
     return { x, mid, w: ((e0 - s0) / (b - a)) * 100 };
-  }).filter((c) => c.w >= 5 || c.x.kind === 'meal').sort((p, q) => (p.x.plan ? 1 : 0) - (q.x.plan ? 1 : 0) || q.w - p.w);
+  }).filter((c) => c.w >= 5 || c.x.kind === 'meal')].sort((p, q) => (q.x.maybe ? 1 : 0) - (p.x.maybe ? 1 : 0) || (p.x.plan ? 1 : 0) - (q.x.plan ? 1 : 0) || q.w - p.w);
+  const tagText = (x) => (x.maybe ? '可能在睡' : TAG[x.kind]);
   const kept = [];
   const seenLabels = new Set();
   for (const c of cand) {
-    const tagKey = `${TAG[c.x.kind]}:${c.x.plan ? 'p' : 'r'}`;
+    const tagKey = c.x.maybe ? 'maybe' : `${TAG[c.x.kind]}:${c.x.plan ? 'p' : 'r'}`;
     if (seenLabels.has(tagKey)) continue;
-    const half = (TAG[c.x.kind].length * 3.4 + 2.4);
+    const half = (tagText(c.x).length * 3.4 + 2.4);
     if (kept.some((k) => Math.abs(k.mid - c.mid) < half + k.half)) continue;
     seenLabels.add(tagKey);
     kept.push({ ...c, half });
   }
   const tags = kept.map((c) => {
     const anchor = c.mid < 5 ? '0' : c.mid > 95 ? '-100%' : '-50%';
-    return `<span class="band-tag k-${c.x.kind}${c.x.plan ? ' is-plan' : ''}" style="left:${c.mid.toFixed(2)}%;transform:translateX(${anchor})">${TAG[c.x.kind]}</span>`;
+    return `<span class="band-tag k-${c.x.kind}${c.x.plan ? ' is-plan' : ''}${c.x.maybe ? ' is-maybe' : ''}" style="left:${c.mid.toFixed(2)}%;transform:translateX(${anchor})">${tagText(c.x)}</span>`;
   }).join('');
   const needle = nowIn ? `<span class="band-now" style="left:${pct(now, a, b)}"><b style="transform:translateX(${fNow < 0.12 ? '0' : fNow > 0.88 ? '-100%' : '-50%'})">而家 ${fmtTime(now)}</b></span>` : '';
-  const label = `由 ${wdOf(a)} ${fmtTime(a)} 到 ${wdOf(b)} ${fmtTime(b)}；${items.filter((x) => !x.plan).length} 段紀錄`;
-  const emptyMsg = items.length ? '' : '<span class="band-empty" aria-hidden="true">這段時間未有紀錄</span>';
+  const label = `由 ${wdOf(a)} ${fmtTime(a)} 到 ${wdOf(b)} ${fmtTime(b)}；${items.filter((x) => !x.plan).length} 段紀錄${mb ? `；${fmtTime(mb.a)} 之後可能在睡（未記錄）` : ''}`;
+  const emptyMsg = items.length || mb ? '' : '<span class="band-empty" aria-hidden="true">這段時間未有紀錄</span>';
   return `<div class="band" role="img" aria-label="${esc(label)}">
     <div class="band-hours" aria-hidden="true">${hours}</div>
-    <div class="band-track">${grid}${segs}${emptyMsg}${needle}</div>
+    <div class="band-track">${grid}${maybeHTML}${segs}${emptyMsg}${needle}</div>
     <div class="band-tags" aria-hidden="true">${tags}</div>
   </div>`;
 }
