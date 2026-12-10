@@ -103,7 +103,7 @@ test('M1：整趟摘要扣除既有班內休息，同時間線及統計工時一
   const st = tripState(d, { wd: '2026-11-17', sessionId: 's1' }, now);
   const sumHtml = tripSummaryHTML(st);
   assert.match(sumHtml, /11h 36m/);
-  assert.match(sumHtml, /已扣 0h 30m 休息/);
+  assert.match(sumHtml, /已扣 30m 休息/);
 });
 
 test('M6、M7、M8、M9、M11：桌面去重與修改掣、用餐頁次序、設定還原次序、版本一致與 iPhone 安全區', () => {

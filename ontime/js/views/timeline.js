@@ -55,12 +55,12 @@ function workdayList(data, wd, now) {
 function verifiedNote(ev) {
   const real = ev.filter((e) => !e.plan);
   if (!real.length) return '';
-  return `已驗證 ${real.filter((e) => e.verified).length}／${real.length} · `;
+  return `已核對 ${real.filter((e) => e.verified).length}／${real.length} · `;
 }
 
 // 時間旁邊的小勾勾：點一下打勾（已驗證），再點取消。
 function verifyBtn(e) {
-  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已驗證' : '標成已驗證'}">${icon('check', 12, 3.4)}</button>`;
+  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已核對' : '標成已核對'}">${icon('check', 12, 3.4)}</button>`;
 }
 
 function workdaySummary(data, wd, now) {
@@ -118,7 +118,7 @@ function calendarView(data, key, now) {
 function spanText(data, key) {
   const ws = wakeSpan(data, key);
   if (!ws) return '沒有主睡眠紀錄時，按上班日期';
-  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 起床${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 起床` : ' 開始'}`;
+  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 瞓醒${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 瞓醒` : ' 開始'}`;
 }
 
 export function timelineView(ctx) {

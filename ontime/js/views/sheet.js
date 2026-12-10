@@ -5,7 +5,7 @@ import { esc, icon, bubble, STEP_ICON, STEP_KIND, verifyToggle } from '../ui.js'
 import { dateKey, fmtTime, wdOf, wdOfKey, fmtMD, toDateInput, toTimeInput, MIN, fromInputs, normTime, fmtDurLong, fmtDur, addDays } from '../time.js';
 import { STEP_LABEL, STEPS, shiftOf, sleepWorkday, RIDE_MODES, recentPlaces, isFlag, eventVerified, journeyOfSession, sessionsOfWorkday, defaultStepTime, SHIFT_BOUND_STEPS, recentShiftRanges, jobOf, timeOnWorkday, restAutoWorkday, journeyAutoWorkday,
   quickWakeState, WAKE_AGO, QUICK_WAKE_ERROR, MAIN_SLEEP_MS, dayKeyOfWake, mealWorkday, lastClockBefore,
-  tripState, tripsOfWorkday, tripErrorText, shiftsOfWorkday, tripAllVerified, currentCycle, rideDetail, workdayOfSession, journeyWorkday } from '../logic.js';
+  tripState, tripsOfWorkday, tripErrorText, shiftsOfWorkday, tripAllVerified, currentCycle, rideDetail, workdayOfSession, journeyWorkday, jobKind } from '../logic.js';
 import { findWorkdayTargets } from '../actions.js';
 import { sleepPairForm, sleepEndKey, sleepPairPreview } from './sleep.js';
 import { mealForm } from './meals.js';
@@ -27,7 +27,7 @@ export const CATS = [
 ];
 const CAT_STEPS = Object.fromEntries(CATS.map(([k, , , , steps]) => [k, steps]));
 export const catOf = (step) => CATS.find(([, , , , steps]) => steps.includes(step))?.[0] ?? null;
-const LABEL = { ...STEP_LABEL, ride: '去程上車', ride2: '回程上車', break: '休息', meal: '用餐', sleepStart: '入睡', sleepEnd: '起床', sleepPair: '整段', rest: '休息' };
+const LABEL = { ...STEP_LABEL, ride: '去程上車', ride2: '回程上車', break: '休息', meal: '用餐', sleepStart: '入睡', sleepEnd: '瞓醒', sleepPair: '整段', rest: '休息' };
 const ICON = { ...STEP_ICON, break: 'cup', meal: 'meal', sleepStart: 'moon', sleepEnd: 'sun', sleepPair: 'moon' };
 const KINDS = { ...STEP_KIND, break: 'commute', meal: 'meal', sleepStart: 'sleep', sleepEnd: 'sleep', sleepPair: 'sleep' };
 
@@ -121,7 +121,7 @@ function shiftChips(data, sessions, sid, newShift) {
   const chips = sessions.map((x) => {
     const on = !newShift && x.id === sid;
     const job = jobOf(data, x.jobId);
-    const kind = job?.color === 'deliv' ? 'deliv' : 'work';
+    const kind = jobKind(job);
     return `<button type="button" class="step-chip shift-chip k-${kind}${on ? ' is-on' : ''}" data-action="rec-shift" data-sid="${esc(x.id)}" aria-pressed="${on}">
       <span class="step-chip-text"><strong>${shiftRange(x)}</strong><small><i class="sw k-${kind}"></i>${esc(job?.name ?? '工作')} · ${wdOf(x.start)} ${fmtMD(dateKey(x.start))}${dateKey(x.end ?? x.start) !== dateKey(x.start) ? ` → ${wdOf(x.end)} ${fmtMD(dateKey(x.end))}` : ''}</small></span></button>`;
   }).join('');
@@ -136,7 +136,7 @@ function newShiftForm(data, wd, no = 2) {
   const defaultJobId = planned?.jobId || data.jobs[0]?.id || '';
   const nextWd = addDays(wd, 1);
   const jobPicker = data.jobs.length > 1
-    ? `<div class="trip-job-row" role="group" aria-label="這班的工作"><span class="chip-group-name">哪一份工作</span><div class="btn-wrap">${data.jobs.map((j) => `<button type="button" class="chip-btn job-chip k-${j.color === 'deliv' ? 'deliv' : 'work'}" data-action="newshift-job" data-job="${esc(j.id)}" aria-pressed="${j.id === defaultJobId}"><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i> ${esc(j.name)}${j.payMode === 'perOrder' ? ' · 按單' : ''}</button>`).join('')}</div></div>`
+    ? `<div class="trip-job-row" role="group" aria-label="這班的工作"><span class="chip-group-name">哪一份工作</span><div class="btn-wrap">${data.jobs.map((j) => `<button type="button" class="chip-btn job-chip k-${jobKind(j)}" data-action="newshift-job" data-job="${esc(j.id)}" aria-pressed="${j.id === defaultJobId}"><i class="sw k-${jobKind(j)}"></i> ${esc(j.name)}${j.payMode === 'perOrder' ? ' · 按單' : ''}</button>`).join('')}</div></div>`
     : '';
   return `<form class="form" data-form="new-shift"><input type="hidden" name="wd" value="${wd}"><input type="hidden" name="jobId" value="${esc(defaultJobId)}">
     <div class="sheet-step-title"><span class="step-no">${no}</span>新增班次：幾點開工、幾點收工？</div>
@@ -178,7 +178,7 @@ function recordSheet(ctx) {
   } else if (cat === 'sleep') {
     const subs = stepChips(data, wd, sid, CAT_STEPS.sleep, step, null);
     body = `${title('補哪一種？')}${subs}${step === 'sleepPair'
-      ? `${title('入睡和起床')}${sleepPairForm({ data, now, ui, key: 'sleep:rec', wd, inSheet: true })}`
+      ? `${title('入睡和瞓醒')}${sleepPairForm({ data, now, ui, key: 'sleep:rec', wd, inSheet: true })}`
       : recordForm(ctx, { wd, step, sid: null, sess: null, title })}`;
   } else {
     const sess = sessions.find((x) => x.id === sid) || null;
@@ -230,7 +230,7 @@ function stepChips(data, wd, sid, steps, step, sess, extraCls = '') {
     const v = val[k];
     const on = k === step;
     const needShift = SHIFT_BOUND_STEPS.has(k) && !sess;
-    const note = k === 'sleepPair' ? '入睡＋起床' : needShift ? '先選班次' : v != null ? fmtTime(v) : k === 'sleepStart' || k === 'sleepEnd' ? '只補這一個' : '未記錄';
+    const note = k === 'sleepPair' ? '入睡＋瞓醒' : needShift ? '先選班次' : v != null ? fmtTime(v) : k === 'sleepStart' || k === 'sleepEnd' ? '只補這一個' : '未記錄';
     return `<button type="button" class="step-chip${on ? ' is-on' : ''}${v == null && k !== 'sleepPair' ? ' is-missing' : ''}" data-action="rec-step" data-step="${k}" aria-pressed="${on}" ${needShift ? 'disabled' : ''}>
       ${bubble(ICON[k], KINDS[k], { size: 'sm', iconSize: 14 })}<span class="step-chip-text"><strong>${LABEL[k]}</strong><small>${note}</small></span></button>`;
   }).join('')}</div>`;
@@ -511,6 +511,16 @@ export function tripSummaryHTML(st, opts = {}) {
   }
   return lines.join('');
 }
+// 底部一行：「去 52m · 班 9h 28m · 回 47m」（班已扣班內休息）；有錯就喺儲存掣隔離直接講。完整摘要喺內容最底。
+export function tripSumLine(st) {
+  if (st.error && st.error.reason !== 'empty') return `<span class="c-danger">${esc(tripErrorText(st.error))}</span>`;
+  const { go, work, back } = st.summary;
+  const parts = [];
+  if (go != null) parts.push(`去 <strong>${fmtDur(go)}</strong>`);
+  if (work != null) parts.push(`班 <strong>${fmtDur(Math.max(0, work - tripWorkBreakMs(st)))}</strong>`);
+  if (back != null) parts.push(`回 <strong>${fmtDur(back)}</strong>`);
+  return parts.length ? parts.join('<span class="trip-sum-sep"> · </span>') : '<span class="muted">填頭尾就計到用咗幾耐</span>';
+}
 const tripName = (data, t) => {
   if (t.session) {
     const s = t.session;
@@ -533,8 +543,10 @@ function tripSheet(ctx) {
   const curJobId = tripJobId(data, st.trip, st.workday, st.times.clockIn, sh.jobId);
   const curJob = jobOf(data, curJobId);
   const payMode = tripPayMode(data, st.trip, st.workday, st.times.clockIn, sh.jobId);
-  const isDelivJob = curJob?.color === 'deliv';
-  const workKind = isDelivJob ? 'deliv' : 'work';
+  const workKind = jobKind(curJob);
+  const isDelivJob = workKind === 'deliv';
+  // 第 3 份工作起嘅顏色（藍、紫、灰藍、粉紅）用通用色變數，橙、綠保持原本樣式。
+  const workTone = isDelivJob ? 'is-deliv' : workKind === 'work' ? '' : `is-tone k-${workKind}`;
   const hasCommute = ['out', 'ride', 'arrive', 'ride2', 'home'].some((k) => !!st.vals[k]);
   const commuteCollapsed = payMode === 'perOrder' && !hasCommute && !sh.showCommute;
 
@@ -595,7 +607,7 @@ function tripSheet(ctx) {
   const track = `<div class="trip-track${commuteCollapsed ? ' is-commute-collapsed' : ''}" data-trip-track>
       ${groupHTML('go', '去程', ['out', 'ride', 'arrive'], 'commute')}
       ${gapEl('clockIn', 'is-bridge')}
-      ${groupHTML('work', '上班・下班', ['clockIn', 'clockOut'], workKind, isDelivJob ? 'is-deliv' : '')}
+      ${groupHTML('work', '上班・下班', ['clockIn', 'clockOut'], workKind, workTone)}
       ${gapEl('ride2', 'is-bridge')}
       ${groupHTML('back', '回程', ['ride2', 'home'], 'commute')}
     </div>${commuteCollapsed ? '<button type="button" class="btn btn-line btn-sm trip-commute-btn" data-action="trip-commute-show">＋ 補通勤時間（出門／上車／抵達／到家，可選）</button>' : ''}`;
@@ -620,9 +632,21 @@ function tripSheet(ctx) {
   const wdNote = st.workday !== sh.wd ? ` · 計入 ${wdOfKey(st.workday)} ${fmtMD(st.workday)}` : '';
   const nextAnchor = addDays(sh.wd, 1);
   const jobPicker = data.jobs.length > 1
-    ? `<div class="trip-job-row" role="group" aria-label="這趟的工作"><span class="trip-bar-label">工作</span><div class="trip-tabs">${data.jobs.map((j) => `<button type="button" class="chip-btn job-chip k-${j.color === 'deliv' ? 'deliv' : 'work'}" data-action="trip-job" data-job="${esc(j.id)}" aria-pressed="${j.id === curJobId}"><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i> ${esc(j.name)}${j.payMode === 'perOrder' ? ' · 按單' : ''}</button>`).join('')}</div></div>`
+    ? `<div class="trip-job-row" role="group" aria-label="這趟的工作"><span class="trip-bar-label">工作</span><div class="trip-tabs">${data.jobs.map((j) => `<button type="button" class="chip-btn job-chip k-${jobKind(j)}" data-action="trip-job" data-job="${esc(j.id)}" aria-pressed="${j.id === curJobId}"><i class="sw k-${jobKind(j)}"></i> ${esc(j.name)}${j.payMode === 'perOrder' ? ' · 按單' : ''}</button>`).join('')}</div></div>`
     : '';
-  const hasBarContent = !!(tabs || jobPicker || prefillBar);
+  // 趟次、工作揀好之後縮成一行，撳「改」先打開（打開咗會記住，直至揀咗新一趟）。
+  const selTrip = !sh.isNew ? trips.find(isSel) : null;
+  const tripText = sh.isNew || !selTrip ? '新一趟'
+    : selTrip.session ? `${fmtTime(selTrip.session.start)}–${selTrip.session.end != null ? fmtTime(selTrip.session.end) : selTrip.session.endPending ? '待補' : '進行中'}`
+    : tripName(data, selTrip);
+  const pickSum = [tabs ? `趟次 <strong>${tripText}</strong>` : '', jobPicker ? `工作 <strong>${esc(curJob?.name ?? '—')}</strong>` : ''].filter(Boolean).join('<span class="trip-sum-sep"> · </span>');
+  const pickHTML = tabs || jobPicker
+    ? `<details class="trip-pick" data-sheet-open="showPick"${sh.showPick ? ' open' : ''}><summary><span class="trip-pick-sum">${pickSum}</span><span class="trip-pick-edit" aria-hidden="true">改</span></summary><div class="trip-pick-body">${tabs}${jobPicker}</div></details>`
+    : '';
+  const hasBarContent = !!prefillBar;
+  // 實際日期：平時用「當日／夜班隔天」就夠；撳「改日期」、日期唔係呢兩日、或者啱啱成趟搬咗日（有說明要睇）先打開日期格。
+  // showDate：未撳過 = 自動；撳過「改日期／收起日期」就跟你揀（每次搬日會重設返自動，等說明一定見到）。
+  const dateOpen = sh.showDate ?? !!(sh.anchorShifted || (st.anchor !== sh.wd && st.anchor !== nextAnchor));
 
   const detailLinks = st.trip.session ? (() => {
     const sid = esc(st.trip.session.id);
@@ -640,47 +664,45 @@ function tripSheet(ctx) {
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
   <section class="sheet sheet-trip" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <form class="form trip-form" data-form="trip">
-      <header class="trip-hero">
+      <header class="trip-hero${dateOpen ? ' is-date-open' : ''}">
         <div class="sheet-handle"></div>
         <div class="trip-hero-top">
-          <div class="trip-hero-title">
-            <h2 id="sheet-title">${st.exists ? '整趟修改' : '補一整趟'}</h2>
-            <span class="trip-hero-badge">${st.exists ? '修改這一趟' : '新的一趟'}${wdNote}</span>
-          </div>
+          <div class="day-nav trip-nav"><button type="button" class="icon-btn" data-action="trip-day" data-dir="-1" aria-label="前一個工作日">${icon('left', 18, 2.2)}</button><div class="day-nav-text"><h2 id="sheet-title" class="trip-title">${st.exists ? '整趟修改' : '補一整趟'}${wdNote ? `<span class="trip-title-note">${wdNote}</span>` : ''}</h2><strong>${wdOfKey(sh.wd)}工作日 · ${fmtMD(sh.wd)}</strong></div><button type="button" class="icon-btn" data-action="trip-day" data-dir="1" aria-label="下一個工作日">${icon('right', 18, 2.2)}</button></div>
           <button type="button" class="icon-btn trip-close" data-action="close-sheet" aria-label="關閉">${icon('close', 18, 2.2)}</button>
         </div>
-        <div class="trip-dates">
-          <div class="day-nav trip-nav"><button type="button" class="icon-btn" data-action="trip-day" data-dir="-1" aria-label="前一個工作日">${icon('left', 18, 2.2)}</button><div class="day-nav-text"><strong>${wdOfKey(sh.wd)}工作日 · ${fmtMD(sh.wd)}</strong></div><button type="button" class="icon-btn" data-action="trip-day" data-dir="1" aria-label="下一個工作日">${icon('right', 18, 2.2)}</button></div>
-          <div class="field trip-date${sh.anchorShifted ? ' is-shifted' : ''}" data-trip-anchor-wrap>
-            <div class="trip-date-head">
-              <span>實際日期（第一格那天）</span>
-              <div class="trip-day-pills" role="group" aria-label="第一格日期快捷">
-                <button type="button" class="trip-day-pill" data-action="trip-anchor-day" data-offset="0" aria-pressed="${st.anchor === sh.wd}">當日 ${fmtMD(sh.wd)}</button>
-                <button type="button" class="trip-day-pill is-night" data-action="trip-anchor-day" data-offset="1" aria-pressed="${st.anchor === nextAnchor}">${icon('moon', 12, 2.2)} 夜班隔天 ${fmtMD(nextAnchor)}</button>
-              </div>
-            </div>
-            <input type="date" name="anchor" value="${st.anchor}" data-action="trip-anchor" aria-label="實際日期（第一格那天）">${sh.anchorShifted && sh.anchorShiftNote ? `<small class="trip-shift-note" role="status">${esc(sh.anchorShiftNote)}</small>` : ''}
+        <div class="trip-date-row">
+          <span class="trip-date-label" aria-hidden="true">第一格</span>
+          <div class="trip-day-pills" role="group" aria-label="第一格日期快捷">
+            <button type="button" class="trip-day-pill" data-action="trip-anchor-day" data-offset="0" aria-pressed="${st.anchor === sh.wd}">當日 ${fmtMD(sh.wd)}</button>
+            <button type="button" class="trip-day-pill is-night" data-action="trip-anchor-day" data-offset="1" aria-pressed="${st.anchor === nextAnchor}">${icon('moon', 12, 2.2)} 夜班隔天 ${fmtMD(nextAnchor)}</button>
           </div>
+          <button type="button" class="link-inline trip-date-toggle" data-action="trip-date-toggle" aria-expanded="${dateOpen}">${dateOpen ? '收起日期' : '改日期'}</button>
+        </div>
+        <div class="field trip-date${sh.anchorShifted ? ' is-shifted' : ''}" data-trip-anchor-wrap>
+          <div class="trip-date-head"><span>實際日期（第一格那天）</span></div>
+          <input type="date" name="anchor" value="${st.anchor}" data-action="trip-anchor" aria-label="實際日期（第一格那天）">${sh.anchorShifted && sh.anchorShiftNote ? `<small class="trip-shift-note" role="status">${esc(sh.anchorShiftNote)}</small>` : ''}
         </div>
         <div class="trip-ribbon" data-trip-ribbon data-work-kind="${workKind}" aria-hidden="true">${tripRibbonHTML(st, workKind)}</div>
       </header>
       <div class="sheet-body trip-body">
         ${st.suggest ? `<div class="sheet-note trip-fix" role="status"><span>這一趟實際由 <strong>${wdOfKey(st.suggest)} ${fmtMD(st.suggest)}</strong> 開始，但現在計入 <strong>${wdOfKey(st.workday)} ${fmtMD(st.workday)}</strong> 工作日——多數是中間睡了覺沒有記。</span><button type="button" class="btn btn-ink btn-sm" data-action="trip-wdfix" data-wd="${st.suggest}">改為計入 ${wdOfKey(st.suggest)} ${fmtMD(st.suggest)}</button></div>` : ''}
         ${st.repaired.length ? `<div class="sheet-note trip-fix" role="status" data-trip-repair><span>原本記低的日期次序不對：${st.rows.filter((r) => r.repaired).map((r) => `「${TRIP_LABEL[r.step]}」記成 <strong>${wdOf(r.was)} ${fmtMD(dateKey(r.was))}</strong>，已按次序改成 <strong>${wdOf(r.t)} ${fmtMD(dateKey(r.t))}</strong>`).join('；')}。看看下面每格的日期，沒問題就按「儲存整趟」修正。</span></div>` : ''}
-        ${hasBarContent ? `<div class="trip-bar">${tabs}${jobPicker}${prefillBar}</div>` : ''}
-        <p class="fine trip-tip">直打 4 位數（如 2100）或點時鐘選時間；過了午夜會自動算隔天。</p>
+        ${pickHTML}
+        ${hasBarContent ? `<div class="trip-bar">${prefillBar}</div>` : ''}
         ${track}
+        <p class="fine trip-tip">直打 4 位數（如 2100）或點時鐘選時間；過了午夜會自動算隔天。</p>
         <fieldset data-trip-pay ${payMode !== 'perOrder' ? 'hidden' : ''}><legend>收入／單數</legend>${incomeFields(sh.pay || st.trip.session || {})}</fieldset>
         ${detailLinks}
+        <div class="cross-note trip-sum trip-sum-full" data-trip-sum>${tripSummaryHTML(st, { prefilled: sh.prefilled })}</div>
         <div class="trip-extras">
-          <label class="verify-toggle"><input type="checkbox" name="verified"${verified ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已對照追蹤 App</strong><small>上面的日期和時間都一樣</small></span></label>
+          <label class="verify-toggle"><input type="checkbox" name="verified"${verified ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已核對追蹤 App</strong><small>上面的日期和時間都一樣</small></span></label>
           <details class="more trip-adv"${sh.wdTo ? ' open' : ''}><summary>進階：計入另一個工作日</summary>
             <label class="field"><span>這一趟算哪一個工作日</span><input type="date" name="wdTo" value="${st.workday}" data-action="trip-wdto"></label>
             <p class="fine">平時不用改。只有這班明明屬於另一天（例如過了午夜才出門）才需要。</p></details>
           ${st.exists ? `<button type="button" class="btn btn-text-danger trip-del-btn" data-action="trip-delete">刪除這一趟</button>` : ''}
         </div>
       </div>
-      <div class="sheet-foot qw-foot trip-foot"><div class="cross-note trip-sum" data-trip-sum aria-live="polite">${tripSummaryHTML(st, { prefilled: sh.prefilled })}</div><button class="btn btn-ink btn-block btn-lg trip-submit" type="submit">儲存整趟</button></div>
+      <div class="sheet-foot qw-foot trip-foot"><div class="trip-sum-line" data-trip-sum-line aria-live="polite">${tripSumLine(st)}</div><button class="btn btn-ink btn-lg trip-submit" type="submit">儲存整趟</button></div>
     </form>
   </section>`;
 }
@@ -713,9 +735,9 @@ export function quickWakePreview(data, st) {
   const rec = { ...(st.open || {}), id: st.open?.id || '_preview', start: st.start, end: st.wake };
   const wk = sleepWorkday(rec, { ...data, sleeps: [...data.sleeps.filter((x) => x.id !== rec.id), rec] });
   const ms = st.wake - st.start;
-  const after = ms >= MAIN_SLEEP_MS ? `<br>起身之後開始 <strong>${wdOfKey(dayKeyOfWake(st.wake))} ${fmtMD(dayKeyOfWake(st.wake))}</strong> 工作日` : '';
+  const after = ms >= MAIN_SLEEP_MS ? `<br>瞓醒之後開始 <strong>${wdOfKey(dayKeyOfWake(st.wake))} ${fmtMD(dayKeyOfWake(st.wake))}</strong> 工作日` : '';
   const long = ms > 14 * 60 * MIN ? '<br><span class="c-danger">瞓咗超過 14 個鐘，時間啱唔啱？</span>' : '';
-  return `<span class="nw"><strong>${whenText(st.start)}</strong> 瞓</span> → <span class="nw"><strong>${whenText(st.wake)}</strong> 起身</span><br>瞓咗 <strong>${fmtDurLong(ms)}</strong> · 計入 <strong>${wdOfKey(wk)} ${fmtMD(wk)}</strong> 工作日${after}${long}`;
+  return `<span class="nw"><strong>${whenText(st.start)}</strong> 瞓</span> → <span class="nw"><strong>${whenText(st.wake)}</strong> 瞓醒</span><br>瞓咗 <strong>${fmtDurLong(ms)}</strong> · 計入 <strong>${wdOfKey(wk)} ${fmtMD(wk)}</strong> 工作日${after}${long}`;
 }
 
 // 起身時間、入睡時間的快捷掣（畫面和打字時即時更新共用）。
@@ -741,9 +763,9 @@ function quickWakeSheet(ctx) {
       <div class="qw-chips qw-durs">${durs.map((c) => chip('qw-start', c)).join('')}</div>
       <label class="field"><span>或者自己打入睡時間（日期自動計）</span><input type="time" name="startTime" placeholder="--:--" value="${esc(sh.startSel === 'custom' ? sh.startTime || '' : '')}"></label>`;
   return sheetWrap('我瞓醒喇', `<form class="form" data-form="quick-wake">
-      <div class="sheet-step-title"><span class="step-no">1</span>幾時起身？</div>
+      <div class="sheet-step-title"><span class="step-no">1</span>幾時瞓醒？</div>
       <div class="qw-chips qw-wakes">${chips.wake.map((c) => chip('qw-wake', c)).join('')}</div>
-      <label class="field"><span>或者自己打起身時間（日期自動計）</span><input type="time" name="wakeTime" placeholder="--:--" value="${esc(st.wakeSel === 'custom' ? sh.wakeTime || '' : '')}"></label>
+      <label class="field"><span>或者自己打瞓醒時間（日期自動計）</span><input type="time" name="wakeTime" placeholder="--:--" value="${esc(st.wakeSel === 'custom' ? sh.wakeTime || '' : '')}"></label>
       ${startBlock}
       ${st.open ? '' : '<button type="button" class="btn btn-text btn-block" data-action="open-record" data-step="sleepPair">要補更早嘅睡眠？用完整表格</button>'}
       <div class="sheet-foot qw-foot"><div class="cross-note qw-preview" data-qw-preview aria-live="polite">${quickWakePreview(data, st)}</div><button class="btn btn-ink btn-block btn-lg" type="submit">存低</button></div>
@@ -794,7 +816,7 @@ function sleepSheet(ctx) {
     const v = (k, f) => (k in d ? d[k] : f);
     return sheetWrap('修改睡眠計畫', `<form class="form" data-form="sleep-plan-edit" data-draft="plan:${esc(s.id)}"><input type="hidden" name="id" value="${esc(s.id)}">
       <div class="field-pair"><label class="field"><span>入睡日期</span><input type="date" name="sd" value="${esc(v('sd', toDateInput(s.planStart)))}" required></label><label class="field field-strong"><span>入睡時間</span><input type="time" name="st" value="${esc(v('st', toTimeInput(s.planStart)))}" required></label></div>
-      <div class="field-pair"><label class="field"><span>起床日期</span><input type="date" name="ed" value="${esc(v('ed', toDateInput(s.planEnd)))}" required></label><label class="field field-strong"><span>起床時間</span><input type="time" name="et" value="${esc(v('et', toTimeInput(s.planEnd)))}" required></label></div>
+      <div class="field-pair"><label class="field"><span>瞓醒日期</span><input type="date" name="ed" value="${esc(v('ed', toDateInput(s.planEnd)))}" required></label><label class="field field-strong"><span>瞓醒時間</span><input type="time" name="et" value="${esc(v('et', toTimeInput(s.planEnd)))}" required></label></div>
       <p class="fine">計畫只是安排，不會產生實際睡眠紀錄。</p>
       <div class="sheet-foot"><button class="btn btn-ink btn-block btn-lg" type="submit">儲存修改</button></div>
       <button type="button" class="btn btn-text-danger btn-block" data-action="sleep-delete" data-id="${esc(s.id)}">刪除這個計畫</button>
@@ -845,14 +867,14 @@ function sleepCatchupSheet(ctx) {
       <div class="cu-fields">
         <label class="field"><span>入睡那天</span><input type="date" name="sd_${i}" value="${esc(r.sd)}"></label>
         <label class="field"><span>入睡</span><input type="time" name="st_${i}" value="${esc(r.st)}"></label>
-        <label class="field"><span>起床</span><input type="time" name="et_${i}" value="${esc(r.et)}"></label>
+        <label class="field"><span>瞓醒</span><input type="time" name="et_${i}" value="${esc(r.et)}"></label>
       </div>
       <div class="cross-note cu-preview" data-cu-preview="${i}" aria-live="polite">${prev}</div>
     </div>`;
   }).join('');
   const checkedCount = focusWd ? rows.filter((r) => r.wd === focusWd).length : 0;
   return sheetWrap('補返近幾日睡眠', `<form class="form cu-form" data-form="sleep-catchup" data-cu-count="${rows.length}">
-      <p class="fine">下面鐘數只係參考；記得邊日就逐日剔選再改時間，起床早過入睡會自動算隔天。存低後可以一鍵「復原」。</p>
+      <p class="fine">下面鐘數只係參考；記得邊日就逐日剔選再改時間，瞓醒早過入睡會自動算隔天。存低後可以一鍵「復原」。</p>
       <div class="cu-list">${items}</div>
       <div class="sheet-foot"><button class="btn btn-ink btn-block btn-lg" type="submit" data-cu-submit${checkedCount ? '' : ' disabled'}>${checkedCount ? `一次存低 ${checkedCount} 筆睡眠` : '請先剔選要補的日子'}</button></div>
     </form>`, false);

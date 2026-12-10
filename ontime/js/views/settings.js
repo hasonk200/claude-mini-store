@@ -1,27 +1,30 @@
 import { esc, icon, seg } from '../ui.js';
 import { fmtTime, wdOf, fmtMD, dateKey } from '../time.js';
 import { status, demoMode } from '../store.js';
-import { sleepWorkdayChanges } from '../logic.js';
+import { sleepWorkdayChanges, JOB_KINDS, jobKind, nextJobColor } from '../logic.js';
 import { syncState } from '../sync.js';
 import { pageHead } from './shared.js';
 
 const PAY = { hourly: '時薪', perOrder: '按單（整次實收）', none: '不計薪' };
+// 工作顏色：橙、綠意思不變；第 3 份工作起有多 4 種，月曆、色條同圖例就分得開。
+const COLOR_NAME = { work: '橙色（主要工作）', deliv: '綠色（外送／第二份）', blue: '藍色', purple: '紫色', slate: '灰藍色', pink: '粉紅色' };
 
 function jobsCard(data, ui) {
   const editing = ui.jobEdit ? data.jobs.find((j) => j.id === ui.jobEdit) : null;
   const list = data.jobs.map((j) => {
     const used = data.sessions.some((s) => s.jobId === j.id);
-    return `<li><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(j.name)}</strong><span>${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${esc(j.rate)}/小時` : ''}</span></div>
+    return `<li><i class="sw k-${jobKind(j)}"></i><div><strong>${esc(j.name)}</strong><span>${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${esc(j.rate)}/小時` : ''}</span></div>
       <button type="button" class="btn btn-line btn-sm" data-action="job-edit" data-id="${esc(j.id)}" aria-label="修改 ${esc(j.name)}">修改</button>
       ${used ? '' : `<button type="button" class="icon-btn icon-btn-sm" data-action="job-delete" data-id="${esc(j.id)}" aria-label="刪除 ${esc(j.name)}">${icon('trash', 16)}</button>`}</li>`;
   }).join('');
   const j = editing || {};
+  const color = editing ? jobKind(editing) : nextJobColor(data.jobs);
   return `<section class="card" aria-label="工作設定"><div class="card-head"><h2 class="card-title">工作設定</h2></div>
     ${list ? `<ul class="plain-list job-list">${list}</ul>` : '<p class="muted">還沒有工作。第一次按「上班」時會自動建立「我的工作」。</p>'}
     <details class="more"${editing ? ' open' : ''}><summary>${editing ? `修改「${esc(j.name)}」` : '新增工作'}</summary>
     <form class="form" data-form="job"><input type="hidden" name="id" value="${esc(j.id || '')}">
       <div class="field-pair"><label class="field"><span>名稱</span><input name="name" value="${esc(j.name || '')}" placeholder="例如：倉庫夜班" required></label>
-      <label class="field"><span>顏色</span><select name="color"><option value="work"${j.color !== 'deliv' ? ' selected' : ''}>橙色（主要工作）</option><option value="deliv"${j.color === 'deliv' ? ' selected' : ''}>綠色（外送／第二份）</option></select></label></div>
+      <label class="field"><span>顏色</span><select name="color">${JOB_KINDS.map((k) => `<option value="${k}"${k === color ? ' selected' : ''}>${COLOR_NAME[k]}</option>`).join('')}</select></label></div>
       <div class="field-pair"><label class="field"><span>計算方式</span><select name="payMode">${Object.entries(PAY).map(([k, v]) => `<option value="${k}"${(j.payMode || 'hourly') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="field" data-job-rate ${j.payMode && j.payMode!=='hourly'?'hidden':''}><span>每小時薪金（時薪工作）</span><input type="number" name="rate" step="0.01" min="0" value="${esc(j.rate ?? '')}" inputmode="decimal"></label></div>
       <p class="fine">改時薪只影響之後的出勤；舊紀錄保留當時的計薪快照。</p>
@@ -87,10 +90,11 @@ const setRow = (action, ic, title, sub, primary = false) => `<button type="butto
 
 function reminderCard(prefs = {}) {
   const options = [
-    ['sleep', '睡眠提醒', '起身後 20 小時未記睡眠'],
+    ['sleep', '睡眠提醒', '瞓醒後 20 小時未記睡眠'],
     ['home', '到家提醒', '收工後 3 小時未記到家'],
     ['meal', '用餐提醒', '上一餐後 6 小時未記用餐'],
     ['income', '收入提醒', '按單班次收工後 48 小時內仍未填收入'],
+    ['backup', '備份提醒', '只存本機時，超過 14 日未匯出備份'],
   ];
   const onCount = options.filter(([k]) => prefs?.[k] !== false).length;
   return `<details class="card card-fold" aria-label="漏記提醒"><summary><div><h2 class="card-title">漏記提醒</h2><span class="muted small">已開啟 ${onCount} / ${options.length} 項 · 可匯出行事曆提醒</span></div></summary>
@@ -102,7 +106,7 @@ function reminderCard(prefs = {}) {
         <span class="reminder-state" aria-hidden="true"><span class="when-on">已開啟</span><span class="when-off">已關閉</span></span>
       </label>`).join('')}</div>
     <button class="btn btn-line" data-action="export-ics">匯出行事曆提醒</button>
-    <p class="fine">手機行事曆會在排班下班後 30 分鐘及計畫起身時間提示。更改計畫後可重新匯出。</p>
+    <p class="fine">手機行事曆會在排班下班後 30 分鐘及計畫瞓醒時間提示。更改計畫後可重新匯出。</p>
     </div></details>`;
 }
 
@@ -111,7 +115,7 @@ export function settingsView(ctx) {
   const st = data.settings;
   const ver = ui.appVersion || '2.41.0';
   const profileSub = `${st.name ? `${esc(st.name)} · ` : ''}去程 ${esc(st.commuteOutMin ?? 45)} 分／回程 ${esc(st.commuteBackMin ?? 45)} 分`;
-  return `${pageHead('我的', '個人設定、工作與資料')}
+  return `${pageHead('我的', '個人設定、工作與資料', '', { me: false })}
     <div class="grid-2">
       <div class="stack">
         <details class="card card-fold" aria-label="個人設定"><summary><div><h2 class="card-title">個人設定</h2><span class="muted small">${profileSub}</span></div></summary>

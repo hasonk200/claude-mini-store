@@ -44,6 +44,10 @@ export function icon(name, size = 20, stroke = 1.9) {
 export const KIND = {
   work: { label: '工作', icon: 'bag' },
   deliv: { label: '外送', icon: 'bag' },
+  blue: { label: '工作', icon: 'bag' },
+  purple: { label: '工作', icon: 'bag' },
+  slate: { label: '工作', icon: 'bag' },
+  pink: { label: '工作', icon: 'bag' },
   commute: { label: '通勤', icon: 'bus' },
   home: { label: '到家', icon: 'home' },
   meal: { label: '用餐', icon: 'meal' },
@@ -84,7 +88,7 @@ export function seg(key, name, options, value) {
 
 // 時間與狀態只用五個詞：實際、計畫、未記錄、待補、已驗證。
 // 每個標記都有文字和形狀符號，不會只靠顏色分辨。
-export const STATE_TEXT = { real: '實際', plan: '計畫', none: '未記錄', pending: '待補', verified: '已驗證' };
+export const STATE_TEXT = { real: '實際', plan: '計畫', none: '未記錄', pending: '待補', verified: '已核對' };
 const STATE_MARK = { real: '●', plan: '◌', none: '–', pending: '!' };
 export function stateTag(kind, text) {
   const mark = kind === 'verified' ? icon('check', 11, 3.4) : `<i class="chip-mark" aria-hidden="true">${STATE_MARK[kind]}</i>`;
@@ -93,5 +97,5 @@ export function stateTag(kind, text) {
 
 // 「已驗證」打勾：你手動確認這個時間是對的。預設沒勾。
 export function verifyToggle(on) {
-  return `<label class="verify-toggle"><input type="checkbox" name="verified"${on ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已驗證</strong><small>我確認這個時間是對的</small></span></label>`;
+  return `<label class="verify-toggle"><input type="checkbox" name="verified"${on ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已核對</strong><small>我確認這個時間是對的</small></span></label>`;
 }

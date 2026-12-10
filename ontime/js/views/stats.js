@@ -1,6 +1,6 @@
 import { esc, icon, seg, money } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtMD, wdShort, fmtDur, addDays, weekStartKey, monthStartKey, monthEndKey, fromKey, HOUR, daysBetween, wdOfKey } from '../time.js';
-import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession } from '../logic.js';
+import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession, jobKind } from '../logic.js';
 import { pageHead } from './shared.js';
 
 export function periodRange(ui, now) {
@@ -39,7 +39,7 @@ function attBar(sum, workMs, kind) {
 const CELL_LABEL = { out: '出門', ride: '上車', arrive: '抵達', clockIn: '上班', clockOut: '下班', ride2: '上車', home: '到家' };
 export function tripCard(data, s, now, open = false) {
   const job = jobOf(data, s.jobId);
-  const kind = job?.color === 'deliv' ? 'deliv' : 'work';
+  const kind = jobKind(job);
   const wd = workdayOfSession(s, data);
   const times = tripTimes({ session: s, journey: journeyOfSession(data, s) });
   const sum = tripSummary(times);
@@ -98,8 +98,8 @@ export function statsView(ctx) {
     const split = Object.entries(splitWorkByDay(s, now));
     const job = jobOf(data, s.jobId);
     const wd = workdayOfSession(s, data);
-    return `<tr><td><b>${wdOf(s.start)} ${fmtMD(dateKey(s.start))}</b>${wd !== dateKey(s.start) ? `<br><span class="muted small">計入 ${wdOfKey(wd)} ${fmtMD(wd)} 工作日</span>` : ''}</td><td><span class="dot-label"><i class="sw k-${job?.color === 'deliv' ? 'deliv' : 'work'}"></i>${esc(job?.name ?? '工作')}</span></td>
-      <td>${fmtTime(s.start)} → ${s.end ? `${dateKey(s.end) !== dateKey(s.start) ? wdOf(s.end) + ' ' : ''}${fmtTime(s.end)}` : '<span class="chip chip-real">進行中</span>'}${attBar(tripSummary(tripTimes({ session: s, journey: journeyOfSession(data, s) })), sessionWorkMs(s, now), job?.color === 'deliv' ? 'deliv' : 'work')}</td>
+    return `<tr><td><b>${wdOf(s.start)} ${fmtMD(dateKey(s.start))}</b>${wd !== dateKey(s.start) ? `<br><span class="muted small">計入 ${wdOfKey(wd)} ${fmtMD(wd)} 工作日</span>` : ''}</td><td><span class="dot-label"><i class="sw k-${jobKind(job)}"></i>${esc(job?.name ?? '工作')}</span></td>
+      <td>${fmtTime(s.start)} → ${s.end ? `${dateKey(s.end) !== dateKey(s.start) ? wdOf(s.end) + ' ' : ''}${fmtTime(s.end)}` : '<span class="chip chip-real">進行中</span>'}${attBar(tripSummary(tripTimes({ session: s, journey: journeyOfSession(data, s) })), sessionWorkMs(s, now), jobKind(job))}</td>
       <td><b>${fmtDur(sessionWorkMs(s, now))}</b>${split.length > 1 ? `<br><span class="muted small">${split.map(([k, v]) => `${wdShort(k)} ${fmtDur(v)}`).join(' · ')}</span>` : ''}</td>
       <td class="muted">${{ hourly: '時薪', perOrder: '按單 · 整次實收', none: '不計薪' }[s.payMode] || ''}</td>
       <td class="t-right">${incomeCell(s, now)}</td>

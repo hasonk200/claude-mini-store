@@ -281,7 +281,7 @@ test('工作日由起床到下一次起床：下班後的早餐和睡眠屬前�
   assert.equal(L.mealWorkday(d.meals[1], d, now), '2026-10-15');
   assert.equal(L.currentWorkday(d, now), '2026-10-15');
   const ev = L.workdayEvents(d, '2026-10-14', now);
-  assert.ok(ev.some((e) => e.title === '起床 · 週四工作日開始'));
+  assert.ok(ev.some((e) => e.title === '瞓醒 · 週四工作日開始'));
   const [a, b] = L.workdaySpan(d, '2026-10-14', now);
   assert.ok(a <= at('2026-10-14', '14:10') && b >= at('2026-10-15', '21:22'));
 });

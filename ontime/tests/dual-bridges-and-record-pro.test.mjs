@@ -43,7 +43,7 @@ test('整趟面板橋樑：顯示已記交通／車站摘要，並提供跳去�
   assert.match(html, /class="trip-ride-meta">地鐵 · Dundas Station<\/small>/);
   assert.match(html, /data-action="open-record" data-wd="2026-11-24" data-sid="s1" data-step="ride"/);
   assert.match(html, /data-action="open-record" data-wd="2026-11-24" data-sid="s1" data-step="break"/);
-  assert.match(html, /已記 1 段 · 0h 30m/);
+  assert.match(html, /已記 1 段 · 30m/);
 });
 
 test('單筆修改與新增選單橋樑：時間線單筆可跳整趟面板，openRecordSheet 保留 sid，選單改傳 auto', () => {

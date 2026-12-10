@@ -11,20 +11,21 @@ function hero(data, now) {
   const last = data.sleeps.filter((s) => s.start != null && s.end != null).sort((a, b) => b.end - a.end)[0];
   const end = active?.planEnd && active.planEnd > now ? Math.min(active.planEnd, now + 10 * HOUR) : now + 4 * HOUR;
   const band = dayBand(data, now - 30 * HOUR, end, now);
-  const big = (ms) => `${Math.floor(ms / HOUR)}<small>小時</small>${String(Math.floor((ms % HOUR) / MIN)).padStart(2, '0')}<small>分</small>`;
+  // 大數字同其他地方一樣寫「Xh Ym」。
+  const big = (ms) => `${Math.floor(ms / HOUR)}<small>h</small> ${String(Math.floor((ms % HOUR) / MIN)).padStart(2, '0')}<small>m</small>`;
   if (active) {
     const el = now - active.start;
     return `<section class="dayhero sleep-hero2" data-phase="${phaseOf(now)}" aria-label="睡眠計時">
       <div class="sh-top"><span class="sh-label">睡眠中</span><span class="sh-big">${big(el)}</span>
-        <span class="sh-sub">入睡 ${wdOf(active.start)} ${fmtMD(dateKey(active.start))} ${fmtTime(active.start)}${active.planEnd ? ` · 預計 ${wdOf(active.planEnd)} ${fmtTime(active.planEnd)} 起身` : ''}</span></div>
+        <span class="sh-sub">入睡 ${wdOf(active.start)} ${fmtMD(dateKey(active.start))} ${fmtTime(active.start)}${active.planEnd ? ` · 預計 ${wdOf(active.planEnd)} ${fmtTime(active.planEnd)} 瞓醒` : ''}</span></div>
       <div class="dh-band">${band}</div>
-      <div class="sh-actions"><button type="button" class="btn btn-lime btn-block" data-action="wake">現在起床</button>
-        <button type="button" class="link-ink" data-action="quick-wake">唔係啱啱起身？改起身時間</button></div>
+      <div class="sh-actions"><button type="button" class="btn btn-lime btn-block" data-action="wake">瞓醒喇 · 現在</button>
+        <button type="button" class="link-ink" data-action="quick-wake">唔係啱啱瞓醒？改瞓醒時間</button></div>
     </section>`;
   }
   return `<section class="dayhero sleep-hero2" data-phase="${phaseOf(now)}" aria-label="睡眠計時">
     <div class="sh-top"><span class="sh-label">${last ? '上一次睡眠' : '還沒有睡眠紀錄'}</span><span class="sh-big">${last ? big(last.end - last.start) : '—'}</span>
-      <span class="sh-sub">${last ? `${wdOf(last.start)} ${fmtMD(dateKey(last.start))} ${fmtTime(last.start)} → ${wdOf(last.end)} ${fmtTime(last.end)}${now - last.end < 24 * HOUR ? ` · 起身咗 ${fmtDur(now - last.end)}` : ''}` : '瞓醒撳「我瞓醒喇」，或者瞓之前撳「現在入睡」'}</span></div>
+      <span class="sh-sub">${last ? `${wdOf(last.start)} ${fmtMD(dateKey(last.start))} ${fmtTime(last.start)} → ${wdOf(last.end)} ${fmtTime(last.end)}${now - last.end < 24 * HOUR ? ` · 瞓醒咗 ${fmtDur(now - last.end)}` : ''}` : '瞓醒撳「我瞓醒喇」，或者瞓之前撳「現在入睡」'}</span></div>
     <div class="dh-band">${band}</div>
     <div class="sh-actions btn-row"><button type="button" class="btn btn-lime" data-action="quick-wake">我瞓醒喇</button><button type="button" class="btn btn-ghost-dark" data-action="sleep-start">現在入睡</button></div>
   </section>`;
@@ -37,10 +38,10 @@ function attribution(data, now, ui) {
   const wd = sleepWorkday(target, data);
   const how = target.workdayManual ? '手動指定'
     : target.workdayDate === null ? '按入睡日期'
-    : '自動（依起床推算）';
+    : '自動（依瞓醒推算）';
   return `<details class="card card-fold" aria-label="所屬工作日" data-pref="sleepAttr"${ui?.sleepAttr ? ' open' : ''}><summary><div><h2 class="card-title">進階：最近一覺算哪個工作日</h2><span class="muted small">${wdOfKey(wd)} ${fmtMD(wd)} · ${how}</span></div></summary>
     <div class="card-fold-body"><form class="form" data-form="sleep-workday"><input type="hidden" name="id" value="${esc(target.id)}">
-    <div class="row-card"><div class="row-card-text"><span class="eyebrow">所屬工作日（由起床到下一次起床）· ${how}</span><strong>${wdOfKey(wd)} ${fmtMD(wd)}</strong><span>修改歸屬不會改動入睡或起床時間</span></div></div>
+    <div class="row-card"><div class="row-card-text"><span class="eyebrow">所屬工作日（由瞓醒到下一次瞓醒）· ${how}</span><strong>${wdOfKey(wd)} ${fmtMD(wd)}</strong><span>修改歸屬不會改動入睡或瞓醒時間</span></div></div>
     <div class="form-inline"><label class="field"><span>改成</span><input type="date" name="wd" value="${esc(wd)}"></label><button class="btn btn-ink" type="submit">更改</button><button class="btn btn-line" type="button" data-action="sleep-wd-clear" data-id="${esc(target.id)}">按入睡日期</button></div>
   </form></div></details>`;
 }
@@ -66,8 +67,8 @@ function trend(data, now) {
 }
 
 export const SLEEP_PAIR_ERROR = {
-  'bad-time': '請填寫入睡和起床的日期時間',
-  'before-start': '起床時間要晚於入睡時間',
+  'bad-time': '請填寫入睡和瞓醒的日期時間',
+  'before-start': '瞓醒時間要晚於入睡時間',
   'too-long': '超過 24 小時，日期是不是填錯了？',
   future: '還沒發生的睡眠請用「睡眠計畫」',
   overlap: '跟另一筆睡眠重疊了',
@@ -112,7 +113,7 @@ export function sleepPairPreview(data, start, end, { id = null, now } = {}) {
   if (!rec.workdayManual) delete rec.workdayDate;
   const wk = sleepWorkday(rec, { ...data, sleeps: [...data.sleeps.filter((x) => x.id !== id), rec] });
   const cross = end != null && dateKey(end) !== dateKey(start) ? ' <span class="badge-cross">跨午夜</span>' : '';
-  return `共 <strong>${fmtDur((end ?? now) - start)}</strong>${end == null ? '（進行中）' : ''} · 入睡 ${wdOf(start)} ${fmtMD(dateKey(start))} ${fmtTime(start)} → ${end == null ? '還沒起床' : `起床 ${wdOf(end)} ${fmtMD(dateKey(end))} ${fmtTime(end)}`}${cross}<br>歸屬 <strong>${wdOfKey(wk)} ${fmtMD(wk)}</strong> 工作日`;
+  return `共 <strong>${fmtDur((end ?? now) - start)}</strong>${end == null ? '（進行中）' : ''} · 入睡 ${wdOf(start)} ${fmtMD(dateKey(start))} ${fmtTime(start)} → ${end == null ? '還沒瞓醒' : `瞓醒 ${wdOf(end)} ${fmtMD(dateKey(end))} ${fmtTime(end)}`}${cross}<br>歸屬 <strong>${wdOfKey(wk)} ${fmtMD(wk)}</strong> 工作日`;
 }
 
 // 同臨時版一樣：只填「入睡那天」一個日期。起床鐘數早過（或者等於）入睡鐘數，就係隔天。
@@ -145,8 +146,8 @@ export function sleepPairForm({ data, now, ui, sleep = null, key, wd, inSheet = 
       : `<button class="btn btn-night btn-block" type="submit">補記這段睡眠</button>`;
   return `<form class="form" data-form="sleep-pair" data-draft="${esc(key)}"><input type="hidden" name="id" value="${esc(sleep?.id || '')}">
       <label class="field"><span>入睡那天（實際日期）</span><input type="date" name="sd" value="${esc(sd)}" required></label>
-      <div class="field-pair"><label class="field field-strong"><span>入睡時間</span><input type="time" name="st" value="${esc(st)}" required></label><label class="field field-strong"><span>起床時間${open ? '（未起床可空白）' : ''}</span><input type="time" name="et" value="${esc(et)}"${open ? '' : ' required'}></label></div>
-      <p class="fine">起床時間早過入睡時間，就自動算成隔天。</p>
+      <div class="field-pair"><label class="field field-strong"><span>入睡時間</span><input type="time" name="st" value="${esc(st)}" required></label><label class="field field-strong"><span>瞓醒時間${open ? '（未瞓醒可空白）' : ''}</span><input type="time" name="et" value="${esc(et)}"${open ? '' : ' required'}></label></div>
+      <p class="fine">瞓醒時間早過入睡時間，就自動算成隔天。</p>
       <div class="cross-note sleep-preview" data-sleep-preview aria-live="polite">${sleepPairPreview(data, start, end, { id: sleep?.id ?? null, now })}</div>
       <details class="more"${main ? ' open' : ''}><summary>進階：短睡眠當作工作日分界</summary>
         <label class="fine"><input type="checkbox" name="mainSleep"${main ? ' checked' : ''}> 當作工作日分界（不到 4 小時也算）</label>
@@ -197,7 +198,7 @@ function history(data, now, ui, isDesktop = false) {
       <td>${s.end ? `${wdOf(s.end)} ${fmtMD(dateKey(s.end))} ${fmtTime(s.end)}` : '<span class="chip chip-real">進行中</span>'}</td>
       <td class="t-right"><b>${fmtDur(ms)}</b> ${longBadge}${ui.flash === `sleep:${s.id}` ? '<span class="saved-tag" role="status">已更新</span>' : ''}<button type="button" class="icon-btn icon-btn-sm" data-action="sleep-open" data-id="${esc(s.id)}" aria-label="修改這筆睡眠">${icon('edit', 15)}</button></td></tr>`;
   }).join('');
-  return `<section class="card card-flush"><div class="card-head"><h2 class="card-title">最近的睡眠</h2><span class="muted small">點一行可以修改</span></div><div class="table-wrap"><table class="table"><thead><tr><th scope="col">所屬工作日</th><th scope="col">入睡</th><th scope="col">起床</th><th scope="col" class="t-right">時數</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  return `<section class="card card-flush"><div class="card-head"><h2 class="card-title">最近的睡眠</h2><span class="muted small">點一行可以修改</span></div><div class="table-wrap"><table class="table"><thead><tr><th scope="col">所屬工作日</th><th scope="col">入睡</th><th scope="col">瞓醒</th><th scope="col" class="t-right">時數</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 // 手機：每筆睡眠一行，可直接點；歸屬工作日、入睡→起床、時數固定在同一位置。
@@ -208,8 +209,8 @@ function historyCards(data, now, ui, list) {
     const gap = Math.abs(Math.round((dayStart(dateKey(s.start)) - dayStart(wd)) / DAY));
     const warn = [gap >= 2 ? `與入睡差 ${gap} 天` : '', ms > DAY ? '超過 24 小時' : ''].filter(Boolean);
     const fresh = ui.flash === `sleep:${s.id}`;
-    const endText = s.end ? `${wdOf(s.end)} ${fmtMD(dateKey(s.end))}` : '還沒起床';
-    return `<li class="${fresh ? 'is-flash' : ''}"><button type="button" class="rec-row" data-action="sleep-open" data-id="${esc(s.id)}" aria-label="修改睡眠：${wdOf(s.start)} ${fmtMD(dateKey(s.start))} ${fmtTime(s.start)} 到 ${s.end ? `${endText} ${fmtTime(s.end)}` : '還沒起床'}，${fmtDur(ms)}">
+    const endText = s.end ? `${wdOf(s.end)} ${fmtMD(dateKey(s.end))}` : '還沒瞓醒';
+    return `<li class="${fresh ? 'is-flash' : ''}"><button type="button" class="rec-row" data-action="sleep-open" data-id="${esc(s.id)}" aria-label="修改睡眠：${wdOf(s.start)} ${fmtMD(dateKey(s.start))} ${fmtTime(s.start)} 到 ${s.end ? `${endText} ${fmtTime(s.end)}` : '還沒瞓醒'}，${fmtDur(ms)}">
       <span class="rec-date"><strong>${wdOfKey(wd)} ${fmtMD(wd)}</strong><small>工作日</small></span>
       <span class="rec-span"><strong>${fmtTime(s.start)} → ${s.end ? fmtTime(s.end) : '進行中'}</strong><small>${wdOf(s.start)} ${fmtMD(dateKey(s.start))} → ${endText}</small>${warn.length ? `<small class="c-danger">${warn.join(' · ')}</small>` : ''}</span>
       <span class="rec-dur"><strong>${fmtDur(ms)}</strong>${fresh ? '<small class="saved-tag" role="status">已更新</small>' : `<small>${s.end ? '實際' : '進行中'}</small>`}</span>

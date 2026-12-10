@@ -36,7 +36,7 @@ export function planningSheet(ctx,wrap) {
     const last=data.sleeps.filter(x=>x.start!=null&&x.end!=null).sort((a,b)=>b.end-a.end)[0];
     const st=s?.planStart??last?.start??now+HOUR, en=s?.planEnd??last?.end??now+9*HOUR;
     const date=s?dateKey(st):addDays(dateKey(now),fmtTime(st)<=fmtTime(now)?1:0);
-    return wrap(s?'修改睡眠計畫':'設定睡眠計畫',`<form class="form" data-form="plan-clock">${input('入睡日期','date','date',date)}<div class="field-pair">${input('預計入睡','start','time',fmtTime(st))}${input('預計起身','end','time',fmtTime(en))}</div><div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(date,fmtTime(st),fmtTime(en)))}</div><button class="btn btn-ink">儲存計畫</button>${s?button('sleep-delete','刪除這個計畫',`data-id="${esc(s.id)}"`):''}</form>`);
+    return wrap(s?'修改睡眠計畫':'設定睡眠計畫',`<form class="form" data-form="plan-clock">${input('入睡日期','date','date',date)}<div class="field-pair">${input('預計入睡','start','time',fmtTime(st))}${input('預計瞓醒','end','time',fmtTime(en))}</div><div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(date,fmtTime(st),fmtTime(en)))}</div><button class="btn btn-ink">儲存計畫</button>${s?button('sleep-delete','刪除這個計畫',`data-id="${esc(s.id)}"`):''}</form>`);
   }
   if(sh.type==='income-entry'){
     const s=data.sessions.find(x=>x.id===sh.id);

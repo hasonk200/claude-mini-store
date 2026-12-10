@@ -53,10 +53,10 @@ test('預覽：長度、跨午夜、歸屬工作日；不合理時直接講', ()
   const d = emptyData();
   const html = sleepPairPreview(d, at('2026-10-22', '23:30'), at('2026-10-23', '07:15'), { now });
   assert.match(html, /共 <strong>7h 45m<\/strong>/);
-  assert.match(html, /入睡 週四 10\/22 23:30 → 起床 週五 10\/23 07:15/);
+  assert.match(html, /入睡 週四 10\/22 23:30 → 瞓醒 週五 10\/23 07:15/);
   assert.match(html, /跨午夜/);
   assert.match(html, /歸屬 <strong>週四 10\/22<\/strong> 工作日/);
-  assert.match(sleepPairPreview(d, at('2026-10-23', '07:00'), at('2026-10-23', '06:00'), { now }), /起床時間要晚於入睡時間/);
+  assert.match(sleepPairPreview(d, at('2026-10-23', '07:00'), at('2026-10-23', '06:00'), { now }), /瞓醒時間要晚於入睡時間/);
 });
 
 test('預設時段不會在未來', () => {

@@ -51,7 +51,9 @@ test('手機首頁次序（2.35）：時間帶＋現在狀態 → 需要補的�
 test('手機首頁頂部（2.35）：「今天」標題、同步入口、我的；工作日切換同現在時間喺時間帶頂', () => {
   const html = today(rich());
   assert.match(html, /<header class="today-top">\s*<h1>今天<\/h1>/);
-  assert.match(html, /data-action="sync-open" aria-label="同步狀態：已存在這部裝置，點開看詳情"/);
+  // 冇開同步（P9）：灰點＋「只存本機」，唔再係綠點。
+  assert.match(html, /data-action="sync-open" aria-label="同步狀態：只存在這部裝置，點開看詳情"/);
+  assert.match(html, /<span class="sync-chip-text">只存本機<\/span><i class="dot is-off"/);
   assert.match(html, /<section class="dayhero" data-phase="day"/);
   assert.match(html, /<strong>週六工作日 · 10\/24<\/strong>/);
   assert.match(html, /<div class="dh-clock"><b>15:00<\/b><small>日間 · 週六 10\/24<\/small><\/div>/);
@@ -70,7 +72,9 @@ test('街景可以收起成細條；收起和展開按鈕講清楚狀態', () =>
 });
 
 test('同步狀態：每種情況都講紀錄在哪裡，並提供處理方法', () => {
-  assert.equal(syncSummary({ status: 'off' }, {}).line, '已存在這部裝置');
+  assert.equal(syncSummary({ status: 'off' }, {}).line, '只存在這部裝置');
+  assert.equal(syncSummary({ status: 'off' }, {}).tone, 'off');
+  assert.deepEqual(syncSummary({ status: 'off' }, {}).actions, ['signin', 'settings']);
   assert.equal(syncSummary({ status: 'error', message: '同步失敗，稍後會再試' }, {}).line, '已存在這部裝置，待同步');
   assert.deepEqual(syncSummary({ status: 'error' }, {}).actions, ['retry', 'settings']);
   assert.deepEqual(syncSummary({ status: 'signin' }, {}).actions, ['signin']);
@@ -102,7 +106,7 @@ test('手機列表：睡眠和用餐都是可點的一行，有完整的讀屏�
 });
 
 test('狀態用語只有五個，每個都有文字和符號，不只靠顏色', () => {
-  assert.deepEqual(Object.values(STATE_TEXT), ['實際', '計畫', '未記錄', '待補', '已驗證']);
+  assert.deepEqual(Object.values(STATE_TEXT), ['實際', '計畫', '未記錄', '待補', '已核對']);
   for (const k of Object.keys(STATE_TEXT)) {
     const t = stateTag(k);
     assert.match(t, new RegExp(STATE_TEXT[k]));

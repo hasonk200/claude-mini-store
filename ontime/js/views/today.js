@@ -32,7 +32,7 @@ export function heroFor(data, wd, cycle, now, compact = false, collapsed = false
   let line = '';
   if (b.state === 'ok') line = `睡前還有 ${fmtDur(b.free)} 未安排`;
   else if (b.state === 'unknown-end') line = `距離入睡 ${fmtDur(b.countdown)} · 收工時間未知`;
-  else if (b.state === 'unset' && awakeSince(data, now)) line = `距離上次記錄起床 ${fmtDur(awakeSince(data, now).ms)}`;
+  else if (b.state === 'unset' && awakeSince(data, now)) line = `距離上次記錄瞓醒 ${fmtDur(awakeSince(data, now).ms)}`;
   else if (st.key === 'sleep') line = `入睡 ${fmtTime(st.since)} · 已睡 ${fmtDur(now - st.since)}`;
   else if (upcoming) line = `下一班 ${wdOf(upcoming.start)} ${fmtTime(upcoming.start)}`;
   return heroHTML({ state: st.key, now, headline: H[st.key] || '', line, eyebrow: `ONTIME · ${wdOfKey(wd)}工作日`, compact, collapsed });
@@ -126,8 +126,8 @@ function statusCard(data, wd, cycle, now, manual = false, bare = false, choice =
   const buttons = [];
   let wakeFix = '';
   if (st.key === 'sleep') {
-    buttons.push(`<button type="button" class="btn btn-lime btn-block main-act" data-action="wake">現在起床</button>`);
-    wakeFix = '<button type="button" class="link-ink" data-action="quick-wake">唔係啱啱起身？改起身時間</button>';
+    buttons.push(`<button type="button" class="btn btn-lime btn-block main-act" data-action="wake">瞓醒喇 · 現在</button>`);
+    wakeFix = '<button type="button" class="link-ink" data-action="quick-wake">唔係啱啱瞓醒？改瞓醒時間</button>';
   } else {
     const { ns, resting } = choice;
     const nowTag = manual ? ' · 現在' : '';
@@ -182,7 +182,7 @@ function statusCard(data, wd, cycle, now, manual = false, bare = false, choice =
 function budgetCards(data, now) {
   const b = beforeBedBudget(data, now);
   if (b.state === 'sleeping') {
-    return `<section class="metric-pair"><div class="card metric"><span class="metric-label">睡前未安排</span><span class="metric-value">—</span><span class="metric-note">正在睡眠</span><button class="btn btn-soft metric-btn" data-action="plan-clock">設定睡眠計畫</button></div><div class="card metric"><span class="metric-label">距離預計入睡</span><span class="metric-value">—</span><span class="metric-note">起床後重新計算</span></div></section>`;
+    return `<section class="metric-pair"><div class="card metric"><span class="metric-label">睡前未安排</span><span class="metric-value">—</span><span class="metric-note">正在睡眠</span><button class="btn btn-soft metric-btn" data-action="plan-clock">設定睡眠計畫</button></div><div class="card metric"><span class="metric-label">距離預計入睡</span><span class="metric-value">—</span><span class="metric-note">瞓醒後重新計算</span></div></section>`;
   }
   const countdown = `<div class="card metric"><span class="metric-label">距離預計入睡</span>${durHTML(b.countdown, 'metric-value')}<span class="metric-note">${wdOf(b.target)} ${fmtTime(b.target)} · 仍含工作</span></div>`;
   if (b.state === 'unknown-end') {
@@ -201,9 +201,9 @@ function budgetCards(data, now) {
     const bars = sl.parts.map(([x, y]) => `<i style="left:${(((x - sl.from) / span) * 100).toFixed(1)}%;width:${(((y - x) / span) * 100).toFixed(1)}%"></i>`).join('');
     const addSleep = '<button type="button" class="btn btn-soft btn-sm metric-btn" data-action="open-record" data-step="sleepPair">補記睡眠</button>';
     const unknown = '<span class="metric-value metric-text">未記錄</span>';
-    const awNote = !aw ? '還沒有起床紀錄' : `上次記錄起床 ${wdOf(aw.since)} ${fmtMD(dateKey(aw.since))} ${fmtTime(aw.since)}${aw.ms > 20 * HOUR ? ' · 可能漏記了睡眠' : ''}`;
+    const awNote = !aw ? '還沒有瞓醒紀錄' : `上次記錄瞓醒 ${wdOf(aw.since)} ${fmtMD(dateKey(aw.since))} ${fmtTime(aw.since)}${aw.ms > 20 * HOUR ? ' · 可能漏記了睡眠' : ''}`;
     return `<section class="metric-pair">
-    <div class="card metric"><span class="metric-label">距離上次記錄起床</span>${aw ? durHTML(aw.ms, 'metric-value') : unknown}<span class="metric-note">${awNote}</span>${!aw || aw.ms > 20 * HOUR ? addSleep : ''}<button type="button" class="btn btn-soft metric-btn" data-action="plan-clock">設定睡眠計畫</button></div>
+    <div class="card metric"><span class="metric-label">距離上次記錄瞓醒</span>${aw ? durHTML(aw.ms, 'metric-value') : unknown}<span class="metric-note">${awNote}</span>${!aw || aw.ms > 20 * HOUR ? addSleep : ''}<button type="button" class="btn btn-soft metric-btn" data-action="plan-clock">設定睡眠計畫</button></div>
     <div class="card metric k-sleep-soft"><span class="metric-label">過去 24 小時睡了</span>${sl.parts.length ? `${durHTML(sl.ms, 'metric-value c-sleep')}<span class="sleep24" aria-hidden="true">${bars}</span><span class="metric-note">分 ${sl.parts.length} 段 · 只計有記錄的睡眠</span>` : `${unknown}<span class="metric-note">這 24 小時沒有睡眠紀錄</span>${addSleep}`}</div>
   </section>`;
   }
@@ -236,7 +236,7 @@ export const TODO_SHOW = 3;
 export const PLAN_MEAL_FRESH = 48 * HOUR;
 const TODO_RANK = { 'sleep-catchup': 0, 'quick-wake': 0, sleep: 0, 'open-trip': 1, 'pending-end': 1, home: 1, 'income-open': 2, 'quick-meal': 3, meal: 3 };
 export function pendingCard(data, now, opts = {}) {
-  const { main = null, tiles = true } = opts;
+  const { main = null, tiles = true, backup = null } = opts;
   const brandNew = !data.sessions.length && !data.journeys.length && !data.sleeps.length && !data.meals.length && !(data.rests || []).length;
   if (brandNew) {
     return '<section class="card welcome-card" aria-label="開始記錄"><h2 class="card-title">開始記第一筆</h2><p class="muted small">撳上面主掣開始出門或上班，或者喺上面三粒快捷掣記低啱啱嗰覺同上一餐。</p></section>';
@@ -251,6 +251,8 @@ export function pendingCard(data, now, opts = {}) {
   if (mealRem) extra = extra.filter((r) => r !== mealRem);
   fresh.forEach((m, i) => items.push({ kind: 'meal', t: m.start, id: m.id, name: m.name || '用餐', note: i === 0 && mealRem ? mealRem.title : '' }));
   items.unshift(...extra);
+  // 只存本機又超過 14 日冇匯出：排最尾（唔急），唔彈窗。
+  if (backup) items.push({ kind: 'backup', ...backup });
   if (!items.length && !old.length) return '';
   const rank = (x) => TODO_RANK[x.action || x.kind] ?? 4;
   const sorted = items.map((x, i) => [x, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map(([x]) => x);
@@ -280,6 +282,11 @@ export function pendingCard(data, now, opts = {}) {
       return `<li class="todo-row is-act"><span class="todo-ic act-wake" aria-hidden="true">${icon('sun', 18, 2)}</span><div class="todo-text"><strong>過去 24 小時未記睡眠</strong><span>瞓醒可以用「瞓醒喇」補低</span></div>${btn}</li>`;
     }
     if (x.kind === 'meal') return mealRow(x);
+    if (x.kind === 'backup') {
+      const title = x.never ? '仲未匯出過備份' : `已經 ${x.days} 日冇匯出備份`;
+      const snooze = '<button type="button" class="link-inline todo-link" data-action="backup-snooze">7 日後再提醒</button>';
+      return `<li class="todo-row is-act"><span class="todo-ic act-backup" aria-hidden="true">${icon('download', 18, 2)}</span><div class="todo-text"><strong>${title}</strong><span>紀錄只存喺呢部裝置 · ${snooze}</span></div><button type="button" class="btn btn-soft btn-sm act-backup" data-action="export-json">匯出備份</button></li>`;
+    }
     const [title, note] = x.kind === 'pending-end' ? [`${x.job} 收工時間`, `${when(x.t)} 上班`] : ['到家時間', `${when(x.t)} 下班`];
     return `<li class="todo-row">${stateTag('pending')}<div class="todo-text"><strong>${esc(title)}</strong><span>${note}</span></div><button type="button" class="btn btn-soft btn-sm" data-action="open-trip" data-sid="${esc(x.sid||'')}"${x.wd ? ` data-wd="${x.wd}"` : ''} data-step="${x.step}" aria-label="補上${esc(title)}">補上</button></li>`;
   };
@@ -376,7 +383,7 @@ function eventTable(data, wd, now, ui) {
     const on = e === sel;
     const src = e.plan ? stateTag('plan') : stateTag('real');
     return `<tr class="${on ? 'is-selected' : ''}">
-      <td class="t-time${e.plan ? ' is-plan-text' : ''}">${fmtTime(e.t)}${e.verified ? '<i class="vf-dot" title="已驗證">✓</i>' : ''}</td>
+      <td class="t-time${e.plan ? ' is-plan-text' : ''}">${fmtTime(e.t)}${e.verified ? '<i class="vf-dot" title="已核對">✓</i>' : ''}</td>
       <td class="muted">${wdOf(e.t)} ${fmtMD(dateKey(e.t))}</td>
       <td><button type="button" class="row-btn" data-action="select-ref" data-ref="${esc(refKey(e.ref))}" aria-pressed="${on}">${bubble(e.icon, e.kind, { plan: e.plan, size: 'sm', iconSize: 15 })}${esc(e.title)}</button></td>
       <td class="t-right">${src}</td>
@@ -433,7 +440,7 @@ function dayHero(ctx, wd, cycle, a, b, isAuto, other, steps = '', choice = mainC
 function topBar(ctx) {
   const sum = syncSummary(ctx.sync?.state, ctx.sync?.status);
   const dot = sum.tone === 'warn' ? 'is-warn' : sum.tone === 'ok' ? 'k-ok' : 'is-off';
-  const showTag = sum.tone === 'warn' || sum.short === '待同步';
+  const showTag = sum.tone === 'warn' || sum.short === '待同步' || !!sum.local;
   return `<header class="today-top">
     <h1>今天</h1>
     <span class="spacer"></span>
@@ -460,7 +467,7 @@ export function todayView(ctx) {
 
   const stepCard = `<section class="card" aria-label="這趟通勤與出勤"><div class="card-head"><h2 class="card-title">這趟通勤與出勤</h2><button type="button" class="btn btn-soft btn-sm" data-action="open-trip" data-wd="${wd}">整趟修改</button></div>${stepper(data, wd, cycle, now)}</section>`;
   const tiles = lifeTiles(data, now, choice.action);
-  const todo = pendingCard(data, now, { main: choice.action, tiles: !!tiles, ui });
+  const todo = pendingCard(data, now, { main: choice.action, tiles: !!tiles, ui, backup: ctx.backup || null });
   // 睡前時間：有計畫可以計時先放上面；冇睡眠計畫（兩格都係「未記錄」）就收入「詳細」，唔好成日提你漏咗。
   const budgetState = beforeBedBudget(data, now).state;
   const budgetUp = budgetState === 'ok' || budgetState === 'unknown-end';

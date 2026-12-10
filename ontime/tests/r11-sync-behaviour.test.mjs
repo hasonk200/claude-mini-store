@@ -148,6 +148,9 @@ test('B3 舊版留低、帶住成筆內容嘅刪除標記：合併時縮細，�
 
 test('T1 上傳失敗：狀態變「同步失敗」，自動再試成功後變返「已同步」', async (t) => {
   await until(() => sync.syncState().status === 'cloud' && sync.syncState().pending === 0, '之前嘅同步做完');
+  // 上一次上傳寫雲端時排咗即時監聽回音（setImmediate）。先等佢哋行完，
+  // 唔係回音會喺下面「上傳失敗」之後先到，當咗係雲端新資料，令狀態即刻變返「已同步」（全套一齊跑時間中出現）。
+  for (let i = 0; i < 10; i++) await tick();
   t.mock.timers.enable({ apis: ['setTimeout'] });
   cloud.failTx = 1;
   update((d) => { d.rests.push({ id: 'retry-me', start: NOW, end: NOW + 60000, note: '' }); });

@@ -13,14 +13,14 @@ const shift = (id, day, fields = {}) => ({
 });
 const incomeRows = (data, when = now) => reminders(data, when).filter(row => row.action === 'income-open');
 
-test('漏記提醒的四個開關有名稱、狀態文字，舊設定逐項保留', () => {
+test('漏記提醒的五個開關（P9 加咗備份提醒）有名稱、狀態文字，舊設定逐項保留', () => {
   const data = emptyData();
-  const names = { sleep: '睡眠提醒', home: '到家提醒', meal: '用餐提醒', income: '收入提醒' };
-  for (const prefs of [undefined, { meal: false }, { sleep: false, home: false, income: false }]) {
+  const names = { sleep: '睡眠提醒', home: '到家提醒', meal: '用餐提醒', income: '收入提醒', backup: '備份提醒' };
+  for (const prefs of [undefined, { meal: false }, { sleep: false, home: false, income: false }, { backup: false }]) {
     data.settings.reminders = prefs;
     const html = settingsView({ data, ui: {} });
     const rows = [...html.matchAll(/<label class="reminder-row">([\s\S]*?)<\/label>/g)];
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 5);
     for (const [key, name] of Object.entries(names)) {
       const row = rows.find(match => match[1].includes(`data-key="${key}"`))?.[1];
       assert.ok(row, name);

@@ -12,6 +12,11 @@
   --accent: #2563FF;
   --work: #F07A2B; --work-tint: #FCE9DC; --work-deep: #8F3F0C; --work-light: #F7BE98;
   --deliv: #1A9A58; --deliv-tint: #DDF3E7; --deliv-deep: #0F5F35;
+  /* 第 3 份工作起可揀嘅顏色（P8）：色相避開睡眠靛藍同用餐玫瑰紅，深字喺色塊上對比 ≥ 4.5。 */
+  --blue: #3A86E8; --blue-tint: #E1EEFD; --blue-deep: #1D4F9A;
+  --purple: #B36AE2; --purple-tint: #F3E8FB; --purple-deep: #6B2A96;
+  --slate: #7F93A8; --slate-tint: #E8EDF3; --slate-deep: #3E4F66;
+  --pink: #DE6BC6; --pink-tint: #FBE6F5; --pink-deep: #94246F;
   --commute: #129E90; --commute-tint: #DDF2EF; --commute-deep: #0C6F65;
   --sleep: #5B4FE0; --sleep-tint: #ECEAFD; --sleep-deep: #4338CA; --sleep-ink: #1E1A4D; --sleep-light: #A49BF2;
   --meal: #E5486B; --meal-tint: #FCE4EA; --meal-deep: #B4234A;
@@ -43,6 +48,8 @@
     --card-ink: #172132; --card-ink-edge: inset 0 0 0 1px #2B384C;
     --work-tint: #3B2717; --work-deep: #FFB27A; --work-light: #A85C2A;
     --deliv-tint: #12301F; --deliv-deep: #72D9A0;
+    --blue-tint: #132A47; --blue-deep: #8EC0FF; --purple-tint: #2D1A3D; --purple-deep: #D9A8FF;
+    --slate-tint: #1F2835; --slate-deep: #B7C4D6; --pink-tint: #3A1733; --pink-deep: #FF9AE0;
     --commute-tint: #0F2E2B; --commute-deep: #62D8CA;
     --sleep-tint: #221F45; --sleep-deep: #B8AFFF; --sleep-ink: #E6E2FF; --sleep-light: #5E52C9;
     --meal-tint: #3A1720; --meal-deep: #FF9DB1;
@@ -62,6 +69,8 @@
     --card-ink: #172132; --card-ink-edge: inset 0 0 0 1px #2B384C;
     --work-tint: #3B2717; --work-deep: #FFB27A; --work-light: #A85C2A;
     --deliv-tint: #12301F; --deliv-deep: #72D9A0;
+    --blue-tint: #132A47; --blue-deep: #8EC0FF; --purple-tint: #2D1A3D; --purple-deep: #D9A8FF;
+    --slate-tint: #1F2835; --slate-deep: #B7C4D6; --pink-tint: #3A1733; --pink-deep: #FF9AE0;
     --commute-tint: #0F2E2B; --commute-deep: #62D8CA;
     --sleep-tint: #221F45; --sleep-deep: #B8AFFF; --sleep-ink: #E6E2FF; --sleep-light: #5E52C9;
     --meal-tint: #3A1720; --meal-deep: #FF9DB1;
@@ -213,6 +222,10 @@ button.chip { cursor: pointer; min-height: 30px; }
 /* 類別色 */
 .k-work { --c: var(--work); --t: var(--work-tint); --d: var(--work-deep); }
 .k-deliv { --c: var(--deliv); --t: var(--deliv-tint); --d: var(--deliv-deep); }
+.k-blue { --c: var(--blue); --t: var(--blue-tint); --d: var(--blue-deep); }
+.k-purple { --c: var(--purple); --t: var(--purple-tint); --d: var(--purple-deep); }
+.k-slate { --c: var(--slate); --t: var(--slate-tint); --d: var(--slate-deep); }
+.k-pink { --c: var(--pink); --t: var(--pink-tint); --d: var(--pink-deep); }
 .k-commute, .k-break { --c: var(--commute); --t: var(--commute-tint); --d: var(--commute-deep); }
 .k-meal { --c: var(--meal); --t: var(--meal-tint); --d: var(--meal-deep); }
 .k-sleep { --c: var(--sleep); --t: var(--sleep-tint); --d: var(--sleep-deep); }
@@ -473,7 +486,9 @@ details.more .form { padding: 0 14px 14px; }
 .cal-week span { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 6px; }
 .cal-cell { min-height: 84px; border-radius: 8px; padding: 6px; border: 1.5px solid var(--line-soft); background: var(--surface-2); text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0; overflow: hidden; }
 .cal-cell:hover { border-color: var(--line); }
-.cal-cell.is-out { opacity: .45; background: var(--surface); }
+/* 上月／下月嘅日子：用淡底色同灰色日子分開，唔再成格半透明（字會淡到睇唔清，axe 2.27–2.93:1） */
+.cal-cell.is-out { background: var(--surface-2); }
+.cal-cell.is-out .cal-num { color: var(--muted); }
 .cal-cell.is-selected { border: 2px solid var(--ink); background: var(--select); }
 .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .cal-num { min-width: 26px; height: 26px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
@@ -1188,7 +1203,7 @@ body { font-size: 14.5px; }
 .ring-text strong { font-weight: 600; }
 
 /* 按鈕：方正、平實，不放大縮小 */
-.btn { border-radius: 10px; min-height: 42px; padding: 0 16px; font-weight: 600; transition: background-color .12s ease, border-color .12s ease; }
+.btn { border-radius: 10px; min-height: 44px; padding: 0 16px; font-weight: 600; transition: background-color .12s ease, border-color .12s ease; }
 .btn:active { transform: none; }
 .btn-sm { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
 .btn-lg { min-height: 50px; border-radius: 12px; font-size: 15px; font-weight: 600; }
@@ -1234,7 +1249,7 @@ kbd { background: rgba(255, 255, 255, .14); color: inherit; border-radius: 5px; 
 .tabbar { left: 0; right: 0; bottom: 0; height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .tab { font-weight: 500; }
 .tab[aria-current="page"] { font-weight: 600; color: var(--accent); }
-.tab-plus { width: 46px; height: 42px; border-radius: 12px; background: var(--solid); color: var(--on-solid); }
+.tab-plus { width: 46px; height: 44px; border-radius: 12px; background: var(--solid); color: var(--on-solid); }
 .main { padding-bottom: 96px; }
 #toast { bottom: calc(78px + env(safe-area-inset-bottom)); border-radius: 12px; padding: 8px 8px 8px 16px; font-weight: 500; width: max-content; max-width: min(92vw, 520px); }
 
@@ -1471,7 +1486,7 @@ body { background: linear-gradient(180deg, var(--wash) 0, var(--bg) 460px) no-re
 .dayhero .status-sub { color: var(--hb-muted); font-size: 14px; }
 .dayhero .btn-lime { background: var(--hb-btn); color: var(--hb-btn-fg); min-height: 50px; border-radius: 14px; font-size: 15.5px; box-shadow: 0 6px 16px -8px rgba(16, 24, 40, .45); }
 .dayhero .btn-lime:hover { filter: brightness(1.06); background: var(--hb-btn); }
-.dayhero .btn-ghost-dark { background: var(--hb-ghost); color: var(--hb-fg); border: 0; box-shadow: inset 0 0 0 1px var(--hb-ghost-line); min-height: 42px; }
+.dayhero .btn-ghost-dark { background: var(--hb-ghost); color: var(--hb-fg); border: 0; box-shadow: inset 0 0 0 1px var(--hb-ghost-line); min-height: 44px; }
 .dayhero .btn-ghost-dark:hover { background: var(--hb-ghost); filter: brightness(.98); }
 .status-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; margin-top: -2px; }
 .dayhero .link-ink { color: var(--hb-fg); font-size: 13.5px; text-decoration-color: var(--hb-mid); padding: 6px 8px; }
@@ -1917,13 +1932,13 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
 /* 2.45 手機底欄七格：加咗用餐同班表，「＋」仍然喺正中 */
 @media (max-width: 1023px) {
   .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(3, minmax(0, 1fr)); padding: 0 4px; gap: 0; }
-  .tab { font-size: 10.5px; gap: 2px; min-width: 0; }
+  .tab { font-size: 11.5px; gap: 2px; min-width: 0; }
   .tab svg { width: 21px; height: 21px; }
   .tab span { white-space: nowrap; }
   .tab-plus { width: 48px; margin: 0 4px; }
 }
 @media (max-width: 370px) {
-  .tab { font-size: 10px; }
+  .tab { font-size: 11px; }
   .tab svg { width: 20px; height: 20px; }
   .tab-plus { width: 44px; margin: 0 2px; }
 }
@@ -2072,7 +2087,7 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
 .trip-extras details.trip-adv > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; list-style: none; }
 .trip-extras details.trip-adv > summary::-webkit-details-marker { display: none; }
 .trip-extras details.trip-adv[open] { padding-bottom: 12px; }
-.trip-extras .trip-del-btn { min-height: 42px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; }
+.trip-extras .trip-del-btn { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; }
 .trip-extras .trip-del-btn:hover { background: var(--danger-tint); }
 
 /* 固定底部簽收確認欄 */
@@ -2216,3 +2231,68 @@ details.todo-more > .todo-list > .todo-row:first-child { border-top: 1px solid v
   .dayhero:not(.is-wide):not(.tl-band) .status-body { gap: 10px; }
   .dayhero:not(.is-wide):not(.tl-band) .status-links { margin-top: -6px; }
 }
+
+/* ---------- 2.51（4B）P2：整趟面板 — 頂部兩行細、底部一行，小手機一打開就見到時間格 ---------- */
+.trip-hero { gap: 8px; }
+.trip-hero .trip-hero-top { gap: 6px; }
+.trip-hero .day-nav.trip-nav { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: 4px; padding: 0; background: none; border: 0; }
+.trip-hero .trip-nav .day-nav-text { flex: 0 1 auto; min-width: 0; align-items: flex-start; text-align: left; padding: 0 4px; gap: 1px; }
+.trip-hero .trip-nav .day-nav-text strong { max-width: 100%; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-hero h2.trip-title { max-width: 100%; margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; color: #9FB1CE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-hero .trip-title-note { color: #C2D6FF; }
+.trip-date-row { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.trip-date-label { flex: none; font-size: 11px; font-weight: 600; color: #9FB1CE; white-space: nowrap; }
+.trip-hero .trip-date-row .trip-day-pills { flex: 0 1 auto; min-width: 0; }
+.trip-hero .trip-day-pill { min-height: 32px; }
+.trip-hero .trip-date-toggle { flex: none; margin-left: auto; padding: 6px 2px; font-size: 12.5px; color: #DCE6F7; white-space: nowrap; text-decoration-color: rgba(255, 255, 255, .35); }
+.trip-hero:not(.is-date-open) .trip-date { display: none; }
+.trip-hero .trip-ribbon { margin-top: 0; }
+
+/* 趟次・工作：揀好縮成一行，撳「改」先打開 */
+details.trip-pick { border-radius: 12px; background: var(--surface-2); }
+details.trip-pick > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; font-size: 13px; color: var(--muted); }
+details.trip-pick > summary::-webkit-details-marker { display: none; }
+.trip-pick-sum { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-pick-sum strong { color: var(--ink); font-weight: 700; }
+.trip-pick-edit { flex: none; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+details.trip-pick[open] .trip-pick-edit { font-size: 0; }
+details.trip-pick[open] .trip-pick-edit::after { content: '收起'; font-size: 12.5px; }
+.trip-pick-body { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 14px; }
+.trip-pick-body .chip-btn { min-height: 36px; border-radius: 999px; font-size: 12.5px; }
+
+/* 底部：一行時長＋儲存；完整摘要搬去內容最底 */
+.trip-foot { flex-direction: row; align-items: center; gap: 12px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); }
+.trip-sum-line { flex: 1 1 auto; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.trip-sum-line strong { margin: 0 1px; font-family: var(--font-num); font-size: 15px; font-weight: 700; color: var(--ink); }
+.trip-sum-sep { color: var(--faint); }
+.trip-foot .trip-submit { flex: 0 0 auto; width: auto; min-width: 124px; min-height: 48px; padding-inline: 18px; }
+.trip-body .trip-sum-full { margin: 0; }
+@media (min-width: 720px) { .trip-foot { padding: 14px 24px 16px; } }
+@media (min-width: 960px) { .trip-foot .trip-submit { min-width: 210px; min-height: 52px; } }
+
+/* 2.51（4B）P8：第 3 份工作起嘅顏色 —— 橙、綠保留原本樣式；其餘用 .k-* 設定嘅 --c／--t／--d */
+.trip-ribbon i.k-blue, .trip-ribbon i.k-purple, .trip-ribbon i.k-slate, .trip-ribbon i.k-pink { background: var(--c); }
+.trip-cell.is-work.k-blue, .trip-cell.is-work.k-purple, .trip-cell.is-work.k-slate, .trip-cell.is-work.k-pink { background: var(--t); }
+.trip-cell.is-work.k-blue span, .trip-cell.is-work.k-purple span, .trip-cell.is-work.k-slate span, .trip-cell.is-work.k-pink span { color: var(--d); }
+.trip-group.is-work-group.is-tone { background: color-mix(in srgb, var(--t) 58%, var(--surface)); border-color: color-mix(in srgb, var(--c) 36%, transparent); box-shadow: 0 4px 16px color-mix(in srgb, var(--c) 10%, transparent); }
+.trip-group.is-work-group.is-tone .trip-group-name, .trip-group.is-work-group.is-tone .trip-group-dur { color: var(--d); }
+.is-work-group.is-tone .trip-gap::before { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.is-work-group.is-tone .trip-gap-pill { border-color: color-mix(in srgb, var(--c) 40%, transparent); color: var(--d); }
+.is-tone .trip-row.is-work { border-color: color-mix(in srgb, var(--c) 26%, var(--line-soft)); }
+
+/* 2.51（4B）P9：手機每頁右上角「我的」；備份提醒行；冇同步嘅灰點 */
+.page-head .page-me { display: none; }
+@media (max-width: 1023px) {
+  .page-head .page-me { display: inline-flex; flex: 0 0 auto; align-self: flex-start; }
+  .page-head.has-me .page-head-text { flex: 1 1 0; min-width: 0; }
+  .page-head.has-me .page-head-tools { flex: 1 1 100%; }
+}
+.act-backup { --t: var(--surface-2); --d: var(--ink-2); }
+.todo-ic.act-backup { box-shadow: inset 0 0 0 1px var(--line-soft); }
+
+/* 2.51（4B）P14：對比度（axe 淺色：日間「而家」膠囊 2.62:1、用餐紅掣 3.83:1） */
+.dayhero[data-phase="day"] { --hb-needle-fg: #2B1700; }
+:root { --meal-strong: #CC3357; --meal-strong-hover: #B4234A; }
+.btn.btn-meal { background: var(--meal-strong); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--meal-strong) 80%, transparent); }
+.btn.btn-meal:hover { background: var(--meal-strong-hover); }
+

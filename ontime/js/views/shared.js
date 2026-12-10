@@ -1,14 +1,16 @@
 // 幾個頁面共用的片段：時間軸色條、工作日標籤。
 import { esc, icon, KIND } from '../ui.js';
 import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays, dayStart } from '../time.js';
-import { intervalsAround } from '../logic.js';
+import { intervalsAround, JOB_KINDS, jobKind } from '../logic.js';
 
 const LANES = [
-  ['work', '工作', ['work', 'deliv']],
+  ['work', '工作', JOB_KINDS],
   ['commute', '通勤', ['commute']],
   ['meal', '用餐', ['meal']],
   ['sleep', '睡眠', ['sleep']]
 ];
+// 疊色次序：睡眠墊底，所有工作顏色同一層，通勤、用餐喺面。
+const BAND_ORDER = { sleep: 0, ...Object.fromEntries(JOB_KINDS.map((k) => [k, 1])), commute: 2, meal: 3 };
 
 export function pct(t, a, b) {
   return `${(((t - a) / (b - a)) * 100).toFixed(2)}%`;
@@ -107,8 +109,7 @@ export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
   const grid = ticks.map((t) => `<div class="tick-line${t.mid ? ' is-mid' : ''}" style="left:${pct(t.t, a, b)}"></div>`).join('');
   const labels = tickLabels(ticks, a, b, 2000);
   if (!lanes) {
-    const order = { sleep: 0, work: 1, deliv: 1, commute: 2, meal: 3 };
-    const segs = items.sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9)).map((x) => segHTML({ ...x, label: '' }, a, b)).join('');
+    const segs = items.sort((x, y) => (BAND_ORDER[x.kind] ?? 9) - (BAND_ORDER[y.kind] ?? 9)).map((x) => segHTML({ ...x, label: '' }, a, b)).join('');
     return `<div class="ribbon"><div class="ribbon-track">${grid}${maybeHTML}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
   }
   const rows = LANES.map(([key, label, kinds]) => {
@@ -120,7 +121,7 @@ export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
 }
 
 export function legend(withPlan = true, data = null) {
-  const jobs = data && data.jobs.length ? data.jobs.map((j) => [j.color === 'deliv' ? 'deliv' : 'work', j.name]) : [['work', '工作']];
+  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), j.name]) : [['work', '工作']];
   const items = [...jobs, ['commute', '通勤'], ['meal', '用餐'], ['sleep', '睡眠']];
   return `<div class="legend">${items.map(([k, l]) => `<span><i class="sw k-${k}"></i>${esc(l)}</span>`).join('')}${withPlan ? '<span><i class="sw is-plan-sw"></i>計畫</span><span><i class="sw is-unknown-sw"></i>未記錄</span>' : ''}</div>`;
 }
@@ -143,7 +144,8 @@ export function syncSummary(sy = {}, st = {}) {
     case 'offline': return { tone: 'off', short: '待同步', line: '已存在這部裝置，待同步', detail: sy.message || '離線中，連線後會自動上傳。', actions: ['retry'] };
     case 'error': return { tone: 'warn', short: '同步失敗', line: '已存在這部裝置，待同步', detail: sy.message || '同步失敗，稍後會再試。', actions: ['retry', 'settings'] };
     case 'full': return { tone: 'warn', short: '雲端已滿', line: '已存在這部裝置，待同步', detail: sy.message || '雲端空間不足：請匯出備份，再刪除舊紀錄。', actions: ['settings'] };
-    default: return { tone: 'ok', short: '已存本機', line: '已存在這部裝置', detail: '沒有開雲端同步，紀錄只在這部裝置。', actions: ['signin'] };
+    // 冇開同步：灰點＋「只存本機」（之前係綠點，好似已經安全咗）。local 俾頂欄顯示字、俾備份提醒判斷。
+    default: return { tone: 'off', short: '只存本機', line: '只存在這部裝置', detail: '沒有開雲端同步：紀錄已經儲存，但只在這部裝置。換機或清除瀏覽器資料前，請先到「我的」匯出備份。', actions: ['signin', 'settings'], local: true };
   }
 }
 
@@ -151,8 +153,10 @@ export function emptyHint(title, body, actionHTML = '') {
   return `<div class="empty"><div class="empty-title">${esc(title)}</div><p>${esc(body)}</p>${actionHTML}</div>`;
 }
 
-export function pageHead(title, sub, right = '') {
-  return `<header class="page-head"><div class="page-head-text"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${right ? `<div class="page-head-tools">${right}</div>` : ''}</header>`;
+// me：手機每頁右上角都有「我的」入口（之前只有今天頁有）；電腦版側欄已有「我的 · 資料」，CSS 會收埋。
+export function pageHead(title, sub, right = '', { me = true } = {}) {
+  const meLink = me ? `<a class="avatar page-me" href="#/settings" aria-label="我的：設定與資料">${icon('user', 22, 1.8)}</a>` : '';
+  return `<header class="page-head${me ? ' has-me' : ''}"><div class="page-head-text"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${meLink}${right ? `<div class="page-head-tools">${right}</div>` : ''}</header>`;
 }
 
 export function dayNav(action, label, sub = '') {
@@ -187,7 +191,7 @@ const PHASE_NAME = { night: '夜晚', dawn: '清晨', day: '日間', dusk: '黃�
 export const phaseName = (t) => PHASE_NAME[phaseOf(t)];
 
 // 手機：一條橫向時間帶。上面係鐘數，中間係色條（睡眠、通勤、上班、食飯、計畫），下面係標籤，而家有一條指針。
-const TAG = { sleep: '瞓', work: '上班', deliv: '上班', commute: '通勤', meal: '食' };
+const TAG = { sleep: '瞓', ...Object.fromEntries(JOB_KINDS.map((k) => [k, '上班'])), commute: '通勤', meal: '食' };
 export function dayBand(data, a, b, now, { maybe = null } = {}) {
   const items = bandItems(data, a, b, now);
   const mb = maybeSeg(maybe, a, b);
@@ -207,8 +211,7 @@ export function dayBand(data, a, b, now, { maybe = null } = {}) {
     const anchor = f < 0.04 ? '0' : f > 0.96 ? '-100%' : '-50%';
     return `<span class="band-hour${t.mid ? ' is-mid' : ''}" style="left:${(f * 100).toFixed(2)}%;transform:translateX(${anchor})">${t.mid ? '00' : esc(fmtTime(t.t).slice(0, 2))}</span>`;
   }).join('');
-  const order = { sleep: 0, work: 1, deliv: 1, commute: 2, meal: 3 };
-  const segs = items.sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9)).map((x) => {
+  const segs = items.sort((x, y) => (BAND_ORDER[x.kind] ?? 9) - (BAND_ORDER[y.kind] ?? 9)).map((x) => {
     const s0 = Math.max(x.a, a);
     const e0 = Math.min(x.b, b);
     const w = ((e0 - s0) / (b - a)) * 100;

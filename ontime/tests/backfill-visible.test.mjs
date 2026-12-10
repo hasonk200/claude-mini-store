@@ -98,7 +98,7 @@ test('休息：同一段再按儲存（補上結束時間）是更新，不會�
   assert.equal(br[0].end, at('2026-10-21', '14:47'));
   const ev = workdayEvents(get(), WD, NOW).filter((e) => e.kind === 'break');
   assert.equal(ev.length, 1);
-  assert.equal(ev[0].detail, '71 分鐘');
+  assert.equal(ev[0].detail, '1h 11m');
 });
 
 test('休息：結束早於開始會報錯', () => {

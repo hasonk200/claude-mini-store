@@ -3,7 +3,7 @@ import {
   dateKey, fmtTime, fmtMD, wdOfKey, wdShort, addDays, weekStartKey, dayStart, HOUR, fmtDur, monthStartKey, fromKey, pad
 } from '../time.js';
 import {
-  intervalsAround, shiftsOfWorkday, jobOf, sessionWorkMs, sleepByWorkday, workdayIndex
+  intervalsAround, shiftsOfWorkday, jobOf, sessionWorkMs, sleepByWorkday, workdayIndex, jobKind, isJobKind
 } from '../logic.js';
 import { pageHead, pct } from './shared.js';
 
@@ -64,7 +64,7 @@ function weekGrid(data, ws, mode, now, idx) {
       const cont = mode === 'calendar' && x.a < base ? '接續' : '';
       const label = w > 12 ? (cont || `${x.label || ''} ${fmtTime(x.a)}–${fmtTime(x.b)}`.trim()) : '';
       let plan;
-      if (x.kind==='work' || x.kind==='deliv') {
+      if (isJobKind(x.kind)) {
         plan = data.shifts.find(sh=>sh.start===x.a && sh.end===x.b);
         if (!plan) {
           const session = src.sessions.find(s=>s.shiftId && s.start<=x.a && (s.end ?? now)>=x.b);
@@ -115,7 +115,7 @@ function templatesCard(data, ui) {
   }
   const tpls = data.templates.map((t) => {
     const job = jobOf(data, t.jobId);
-    return `<div class="tpl k-${job?.color === 'deliv' ? 'deliv' : 'work'}"><i class="sw k-${job?.color === 'deliv' ? 'deliv' : 'work'}"></i><div><strong>${esc(t.name || job?.name || '班次')}</strong><span>${esc(t.start)}–${esc(t.end)}${t.end <= t.start ? '（隔日）' : ''}</span></div><button type="button" class="icon-btn icon-btn-sm" data-action="tpl-delete" data-id="${esc(t.id)}" aria-label="刪除範本 ${esc(t.name)}">${icon('trash', 16)}</button></div>`;
+    return `<div class="tpl k-${jobKind(job)}"><i class="sw k-${jobKind(job)}"></i><div><strong>${esc(t.name || job?.name || '班次')}</strong><span>${esc(t.start)}–${esc(t.end)}${t.end <= t.start ? '（隔日）' : ''}</span></div><button type="button" class="icon-btn icon-btn-sm" data-action="tpl-delete" data-id="${esc(t.id)}" aria-label="刪除範本 ${esc(t.name)}">${icon('trash', 16)}</button></div>`;
   }).join('');
   const jobOpts = data.jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.name)}</option>`).join('');
   return `<section class="card"><div class="card-head"><h2 class="card-title">範本</h2><span class="muted small">在月曆選日期後套用</span></div>
@@ -151,10 +151,10 @@ function monthCalendar(data, ui, now, idx) {
     const chips = shifts.map((sh) => {
       const job = jobOf(data, sh.jobId);
       const done = sessions.some((s) => s.shiftId === sh.id);
-      return `<span class="cal-chip k-${job?.color === 'deliv' ? 'deliv' : 'work'}${done ? '' : ' is-plan'}" title="${esc(job?.name ?? '')} ${fmtTime(sh.start)}"><span class="cal-chip-name">${esc(job?.name ?? '')} </span>${fmtTime(sh.start)}</span>`;
+      return `<span class="cal-chip k-${jobKind(job)}${done ? '' : ' is-plan'}" title="${esc(job?.name ?? '')} ${fmtTime(sh.start)}"><span class="cal-chip-name">${esc(job?.name ?? '')} </span>${fmtTime(sh.start)}</span>`;
     }).join('') + sessions.filter((s) => !s.shiftId).map((s) => {
       const job = jobOf(data, s.jobId);
-      return `<span class="cal-chip k-${job?.color === 'deliv' ? 'deliv' : 'work'}" title="${esc(job?.name ?? '工作')} ${fmtTime(s.start)}"><span class="cal-chip-name">${esc(job?.name ?? '工作')} </span>${fmtTime(s.start)}</span>`;
+      return `<span class="cal-chip k-${jobKind(job)}" title="${esc(job?.name ?? '工作')} ${fmtTime(s.start)}"><span class="cal-chip-name">${esc(job?.name ?? '工作')} </span>${fmtTime(s.start)}</span>`;
     }).join('');
     const sl = sleepBy[k];
     const slShort = sl ? `${Math.round(sl / (30 * 60000)) / 2}h` : '';
@@ -207,7 +207,7 @@ export function weekView(ctx) {
     <button type="button" class="btn btn-line" data-action="copy-week" data-week="${ws}">複製上一週的班表</button><div class="day-switch"><button type="button" class="icon-btn" data-action="week-shift" data-dir="-1" aria-label="上一週">${icon('left', 18, 2)}</button><button type="button" class="icon-btn" data-action="week-shift" data-dir="1" aria-label="下一週">${icon('right', 18, 2)}</button></div>`;
   return `${pageHead('一週作息與班表', `${fmtMD(ws)} – ${fmtMD(we)} · 實際、計畫、休假一起看`, tools)}
     <section class="card"><div class="wk-note-row"><p class="muted small">${ui.weekMode === 'workday' ? '每行是一個工作日；夜班和下班後的事不會被午夜切開。' : '每行是一個日曆日 00:00–24:00；夜班在午夜切開，標示「接續」。'}</p><span class="wk-swipe-hint mobile-only">左右滑動看整日 →</span></div>${weekGrid(data, ws, ui.weekMode, now, idx)}
-    <div class="legend">${(data.jobs.length ? data.jobs : [{ name: '工作', color: 'work' }]).map((j) => `<span><i class="sw k-${j.color === 'deliv' ? 'deliv' : 'work'}"></i>${esc(j.name)}</span>`).join('')}<span><i class="sw k-commute"></i>通勤</span><span><i class="sw k-sleep"></i>睡眠</span><span><i class="sw k-meal"></i>用餐</span><span><i class="sw is-plan-sw"></i>計畫</span></div></section>
+    <div class="legend">${(data.jobs.length ? data.jobs : [{ name: '工作', color: 'work' }]).map((j) => `<span><i class="sw k-${jobKind(j)}"></i>${esc(j.name)}</span>`).join('')}<span><i class="sw k-commute"></i>通勤</span><span><i class="sw k-sleep"></i>睡眠</span><span><i class="sw k-meal"></i>用餐</span><span><i class="sw is-plan-sw"></i>計畫</span></div></section>
     <div class="grid-1-2">${weekSummary(data, ws, now, idx)}${templatesCard(data, ui)}</div>
     ${monthCalendar(data, ui, now, idx)}`;
 }
