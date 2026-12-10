@@ -67,7 +67,10 @@ export function normalize(raw) {
 
 export const RECORD_KEYS = ['jobs', 'shifts', 'sessions', 'journeys', 'meals', 'sleeps', 'rests', 'dayMarks', 'templates'];
 export const keyOf = (x) => x.id ?? x.date;
-const TOMBSTONE_DAYS = 30;
+// 刪除標記保留一年：一部超過一年都冇開過嘅裝置先有機會令已刪紀錄「復活」。
+// 標記只留編號同時間（幾十個字），唔留成筆內容，所以留耐啲都唔會食雲端空間。
+export const TOMBSTONE_DAYS = 365;
+export const tombstoneOf = (x, deletedAt, updatedAt) => ({ ...(x.id != null ? { id: x.id } : { date: x.date }), deletedAt, updatedAt });
 
 // 畫面和計算用的「可見資料」：濾走已刪除（deletedAt）的紀錄。
 export function visible(full) {
@@ -220,13 +223,13 @@ export function stamp(prevFull, nextVisible, now = Date.now()) {
       const old = before.get(key);
       if (old && !old.deletedAt && JSON.stringify({ ...old, updatedAt: 0 }) === JSON.stringify({ ...x, updatedAt: 0 })) return old;
       // 匯入備份時，備份裡本來就標了「已刪除」的紀錄要維持已刪除，不能被當成新增而復活。
-      if (x.deletedAt) return old && old.deletedAt ? old : { ...x, photo: undefined, updatedAt: now };
+      if (x.deletedAt) return old && old.deletedAt ? old : tombstoneOf(x, x.deletedAt, now);
       return { ...x, updatedAt: now, deletedAt: undefined };
     });
     for (const [key, old] of before) {
       if (kept.has(key)) continue;
       if (old.deletedAt) list.push(old);
-      else list.push({ ...old, photo: undefined, deletedAt: now, updatedAt: now });
+      else list.push(tombstoneOf(old, now, now));
     }
     out[k] = list.map((x) => { const y = { ...x }; if (y.deletedAt === undefined) delete y.deletedAt; if (y.photo === undefined && 'photo' in y && y.deletedAt) delete y.photo; return y; });
   }
@@ -236,10 +239,14 @@ export function stamp(prevFull, nextVisible, now = Date.now()) {
   return out;
 }
 
-// 清掉 30 天前的刪除標記。
+// 清掉一年前的刪除標記；舊版留低、帶住成筆內容嘅標記順手縮細（時間戳不變，合併結果一樣）。
 export function purge(full, now = Date.now()) {
   const out = { ...full };
-  for (const k of RECORD_KEYS) out[k] = (full[k] || []).filter((x) => !x.deletedAt || now - x.deletedAt < TOMBSTONE_DAYS * 86400000);
+  for (const k of RECORD_KEYS) {
+    out[k] = (full[k] || [])
+      .filter((x) => !x.deletedAt || now - x.deletedAt < TOMBSTONE_DAYS * 86400000)
+      .map((x) => (x.deletedAt && Object.keys(x).length > 3 ? tombstoneOf(x, x.deletedAt, x.updatedAt) : x));
+  }
   return out;
 }
 

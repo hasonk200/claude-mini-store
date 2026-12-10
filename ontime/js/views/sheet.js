@@ -382,6 +382,17 @@ function confirmSheet(ctx) {
   </section>`;
 }
 
+// 幾個選擇嘅確認框（例如換帳戶）：按背景或者 Esc 等於揀最後一個（取消）。
+function chooseSheet(ctx) {
+  const { title, body, options = [] } = ctx.ui.sheet;
+  const cls = { ink: 'btn-ink', danger: 'btn-danger' };
+  return `<div class="sheet-backdrop" data-action="close-sheet"></div>
+  <section class="sheet sheet-small" role="alertdialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2></div>
+    <div class="sheet-body"><p>${esc(body)}</p><div class="stack-tight">${options.map((o) => `<button type="button" class="btn ${cls[o.tone] || 'btn-line'} btn-block" data-action="${esc(o.action)}">${esc(o.label)}</button>`).join('')}</div></div>
+  </section>`;
+}
+
 // 預計收工：只用來估算睡前空檔。預設在現在之後、最近的整點半點再加一小時。
 function expectedEndSheet(ctx) {
   const { data, now, ui } = ctx;
@@ -809,7 +820,7 @@ function syncSheet(ctx) {
     settings: '<a class="btn btn-line btn-block" href="#/settings" data-action="close-sheet-nav">到「我的」匯出備份或管理同步</a>'
   };
   return sheetWrap('同步狀態', `<div class="sync-detail is-${sum.tone}" role="status"><strong>${esc(sum.line)}</strong><span>${esc(sum.detail)}</span></div>
-    <dl class="dl"><dt>這部裝置</dt><dd>${st.saveError ? '未能儲存' : st.lastSaved ? `最後儲存 ${fmtTime(st.lastSaved)}` : '已儲存'}${st.persisted ? ' · 不會被瀏覽器自動清除' : ''}</dd></dl>
+    <dl class="dl"><dt>這部裝置</dt><dd>${st.saveError ? '未能儲存' : st.lastSaved ? `最後儲存 ${fmtTime(st.lastSaved)}` : '已儲存'}${st.persisted ? ' · 不會被瀏覽器自動清除' : ''}</dd>${ctx.sync?.state?.usage != null ? `<dt>雲端用量</dt><dd>約 ${Math.min(100, Math.round(ctx.sync.state.usage * 100))}%${ctx.sync.state.usage >= 0.8 ? '（接近上限：建議匯出備份，再刪除舊紀錄）' : ''}</dd>` : ''}</dl>
     <div class="stack-tight">${sum.actions.map((a) => btn[a]).join('')}</div>`);
 }
 
@@ -865,5 +876,6 @@ export function sheetView(ctx) {
   if (sh.type === 'record') return recordSheet(ctx);
   if (sh.type === 'ref') return refSheet(ctx);
   if (sh.type === 'confirm') return confirmSheet(ctx);
+  if (sh.type === 'choose') return chooseSheet(ctx);
   return '';
 }

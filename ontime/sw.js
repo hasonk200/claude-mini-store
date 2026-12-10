@@ -45,11 +45,12 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // 外殼：先用快取，背景更新；頁面導覽離線時回到 index.html。
+  // 外殼：一律用今次安裝嗰套檔案，唔會一半新一半舊（舊版背景更新會將新檔寫入舊快取）。
+  // 新檔案靠升 VERSION：新 Service Worker 安裝時整套重新下載，用家撳「更新」就換晒。
+  // 唔喺外殼清單嘅檔案行網絡；頁面導覽離線時回到 index.html。
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(req, { ignoreSearch: req.mode === 'navigate' });
-    const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
-    if (hit) { net.catch(() => {}); return hit; }
-    try { return await net; } catch { return (await c.match('./index.html')) || Response.error(); }
+    if (hit) return hit;
+    try { return await fetch(req); } catch { return (await c.match('./index.html')) || Response.error(); }
   }));
 });

@@ -20,7 +20,7 @@ import { settingsView } from './views/settings.js';
 import { sheetView, defaultStepIn, openRecordSheet, nextRecordStep, previewText, freePreviewText, quickWakePreview, quickWakeChips, mealMovePreview, openTripSheet, tripHint, tripSummaryHTML, tripGroupDurText, tripGapHTML, tripRibbonHTML } from './views/sheet.js';
 import { sleepPairPreview, SLEEP_PAIR_ERROR, sleepEndKey } from './views/sleep.js';
 import { mealPreview } from './views/meals.js';
-import { initSync, onSync, syncState, signIn, signOut, retrySync } from './sync.js';
+import { initSync, onSync, syncState, signIn, signOut, retrySync, onAccountSwitch } from './sync.js';
 import { syncSummary, workdayPreview } from './views/shared.js';
 
 const ROUTES = {
@@ -261,6 +261,51 @@ let userDepth = 0;
 let pendingView = false;
 let pendingSheet = false;
 function asUser(fn) { userDepth++; try { return fn(); } finally { userDepth--; } }
+
+// 出錯時話俾用家知，唔好個掣好似冇反應；同一個錯誤 5 秒內只提一次。
+// 第三方（Firebase、Google 登入）自己處理嘅錯誤只記低，唔彈提示。
+let lastErrorToast = 0;
+function reportError(err) {
+  console.error(err);
+  const code = String(err?.code || '');
+  if (err?.name === 'FirebaseError' || code.startsWith('auth/') || code.startsWith('firestore/')) return;
+  const t = Date.now();
+  if (t - lastErrorToast < 5000) return;
+  lastErrorToast = t;
+  try { toast('出了點問題，剛才的操作可能未完成，請再試一次'); } catch { /* 畫面未準備好 */ }
+}
+function runSafely(fn) {
+  try {
+    const r = asUser(fn);
+    if (r && typeof r.catch === 'function') r.catch(reportError);
+  } catch (err) { reportError(err); }
+}
+
+// 換帳戶（sync.js 問）：呢部裝置嘅紀錄屬於另一個帳戶時，由用家揀合併、用雲端資料定取消。
+let switchChoice = null;
+function askAccountSwitch(u) {
+  return new Promise((resolve) => {
+    switchChoice = resolve;
+    ui.sheet = {
+      type: 'choose',
+      title: '這部裝置的紀錄屬於另一個帳戶',
+      body: `你正在登入 ${u.email || u.name || '另一個 Google 帳戶'}，但這部裝置現有的紀錄是之前另一個帳戶的。要怎樣處理？`,
+      options: [
+        { action: 'switch-merge', label: '合併：把這些紀錄加入這個帳戶', tone: 'ink' },
+        { action: 'switch-cloud', label: '只用這個帳戶的雲端紀錄（本機紀錄先自動備份）', tone: 'line' },
+        { action: 'switch-cancel', label: '取消登入，保留現狀', tone: 'line' }
+      ]
+    };
+    render();
+  });
+}
+function settleSwitch(choice) {
+  const done = switchChoice;
+  switchChoice = null;
+  ui.sheet = null;
+  render();
+  done?.(choice);
+}
 function typingIn(sel) {
   const a = document.activeElement;
   return !!(a && a.closest?.(sel) && a.matches('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])'));
@@ -387,6 +432,7 @@ function openRecord(wd, step, sid = null) {
 }
 
 function closeSheet() {
+  if (switchChoice) { settleSwitch('cancel'); return; }
   // 主動關掉「修改舊紀錄」的面板 = 放棄修改，不留草稿（免得下次打開以為已經存了）。
   // 新增用的表單照樣保留草稿。
   const sh = ui.sheet;
@@ -547,7 +593,11 @@ const handlers = {
     dirty = true;
     input.focus();
   },
-  'undo': () => { if (store.undo()) toast('已復原'); },
+  'undo': () => { if (store.undo()) toast('已復原'); else toast('沒有可以復原的修改了（剛才已復原，或之後有新的修改）'); },
+  'switch-merge': () => settleSwitch('merge'),
+  'switch-cloud': () => settleSwitch('cloud'),
+  'switch-cancel': () => settleSwitch('cancel'),
+  'app-update': () => { window.ontimeUpdate?.(); },
   'show-templates': () => { ui.showTemplates = true; render(); },
   'break': () => {
     const working = !!activeSession(store.get());
@@ -1813,7 +1863,7 @@ function bind() {
     if (!fn) return;
     if (el.tagName !== 'A') e.preventDefault();
     if (el.dataset.action === 'close-sheet-nav') { ui.sheet = null; return; }
-    asUser(() => fn(el));
+    runSafely(() => fn(el));
   });
   document.addEventListener('input', (e) => {
     const form = e.target.closest('form');
@@ -1876,7 +1926,7 @@ function bind() {
       if (!fixTimeText(inp)) { inp.reportValidity(); return; }
     }
     dirty = false;
-    asUser(() => forms[f.dataset.form]?.(f, e));
+    runSafely(() => forms[f.dataset.form]?.(f, e));
   });
   document.addEventListener('change', async (e) => {
     const el = e.target;
@@ -2013,8 +2063,17 @@ function bind() {
 }
 
 async function start() {
+  window.addEventListener('error', (e) => { if (!e.filename || e.filename.startsWith(location.origin)) reportError(e.error || e.message); });
+  window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
   shell();
   await store.load();
+  // 轉去背景、關分頁：即刻寫入，唔好等 150 毫秒；返嚟前景：讀返其他分頁存咗嘅嘢（冇 BroadcastChannel 嘅瀏覽器都得）。
+  window.addEventListener('pagehide', () => { store.flush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') store.flush();
+    else store.refreshFromDisk();
+  });
+  onAccountSwitch(askAccountSwitch);
   store.subscribe(() => render());
   onSync(() => { lastView = ''; render(); });
   if (store.demoMode) { if (!store.get().jobs.length) act.loadDemo(nowFn()); }
@@ -2068,7 +2127,7 @@ async function start() {
         if (reg.waiting) reg.waiting.postMessage('skip-waiting');
         else location.reload();
       };
-      const offer = () => toast('有新版本', '<button type="button" class="btn btn-lime btn-sm" onclick="window.ontimeUpdate()">更新</button>', 60000);
+      const offer = () => toast('有新版本', '<button type="button" class="btn btn-lime btn-sm" data-action="app-update">更新</button>', 60000);
       if (reg.waiting && sw.controller) offer();
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;
@@ -2084,4 +2143,9 @@ async function start() {
   }
 }
 
-start();
+start().catch((err) => {
+  console.error(err);
+  const host = document.getElementById('view') || document.body;
+  host.innerHTML = '<div class="empty" role="alert"><div class="empty-title">ONTIME 開不到</div><p>請重新整理一次。紀錄仍然儲存在這部裝置。</p><button type="button" class="btn btn-ink">重新整理</button></div>';
+  host.querySelector('button')?.addEventListener('click', () => location.reload());
+});
