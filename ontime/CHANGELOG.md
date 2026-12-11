@@ -53,6 +53,10 @@
 - 版本號喺 `sw.js`、`js/app.js`、`package.json` 三處，測試會核對三處一樣，CHANGELOG 同 README 都要寫咗呢個版本先過到。
 - 設定頁唔再用寫死嘅舊版本（2.41.0）做後備。
 
+### 雲端規則（S2）
+
+- 共用 Firebase 專案（quota-tracker、commute-log-temp、ontime）嘅 Firestore 規則同 emulator 測試入咗 repo：`firebase-shared/`。只准登入咗嘅本人讀寫自己嘅文件。**未部署**：部署之前要喺 Firebase Console 對比現有規則。App 程式冇改。
+
 ## 2.50.2 同步唔使重新整理（2026-12-03）
 
 - 上傳失敗（例如手機訊號一閃）會自動再試：5 秒、15 秒、30 秒、1 分、2 分，之後每 5 分鐘，直到成功。以前顯示「稍後會再試」但其實唔會試，要改嘢或者重新整理先會同步。

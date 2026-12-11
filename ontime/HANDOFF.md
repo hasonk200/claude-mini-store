@@ -2,8 +2,9 @@
 
 > **2026-12-11 更新**：呢份係 2.38.0 嗰陣寫嘅交接，下面原文保留。入面嘅任務（用戶角度全面檢查）已經喺 2.39–2.42 做完，
 > 報告搬咗去 [`docs/REVIEW-2.39.md`](docs/REVIEW-2.39.md)。之後每一版改咗乜，見 [`CHANGELOG.md`](CHANGELOG.md)；
-> 2026-12 健檢（第 1–5 批）嘅改動亦寫喺嗰度。最新版本號睇 `sw.js` 嘅 `VERSION`。
-> 跑測試：`npm test`（時區已由 `tests/_tz.mjs` 統一設定，Windows 都跑到）；2026-12-11 共 422 個全過。
+> 2026-12 健檢（第 1–6 批）嘅改動亦寫喺嗰度。最新版本號睇 `sw.js` 嘅 `VERSION`。
+> 跑測試：`npm test`（時區已由 `tests/_tz.mjs` 統一設定，Windows 都跑到）；2026-12-11 共 422 個全過（第 6 批之後 424 個）。
+> 雲端 Firestore 規則同測試喺 repo 嘅 [`firebase-shared/`](../firebase-shared/)（未部署）。
 
 > 給接手的模型：請先由頭讀到尾，再讀 `DESIGN.md`，然後才開始改。
 > 這份文件分兩部分：
