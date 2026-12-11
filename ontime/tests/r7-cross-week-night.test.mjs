@@ -52,7 +52,8 @@ test('待補收工的班不會因為重疊判斷而算出工時', () => {
 test('統計頁標明哪個按日曆日、哪個按開班日', () => {
   const html = statsView({ data: data(), now, ui: { statsPeriod: 'week', statsOffset: -1 } });
   assert.match(html, /實際工時（按開班日）/);
-  assert.match(html, /每個日曆日的工時（按日曆日）/);
+  // 按日曆日嘅柱狀圖收咗入「進階：按日曆日看」摺疊（第 4 批 B P11），標題仍然講明係按日曆日。
+  assert.match(html, /進階：按日曆日看<\/h2><span class="muted small">每個日曆日的工時/);
   // 週一棒形顯示 7 小時，而且整段算作「前一工作日帶過來」（深色）。
   assert.match(html, /<span class="bar-val">7h00m<\/span><div class="bar-slot stack-bar"><i class="k-work-light" style="height:0%"><\/i><i class="k-work" style="height:100%"><\/i>/);
 });

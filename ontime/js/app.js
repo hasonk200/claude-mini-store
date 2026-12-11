@@ -7,7 +7,7 @@ import * as store from './store.js';
 import * as act from './actions.js';
 import { icon, esc } from './ui.js';
 import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, endOnOrAfter, fmtDur } from './time.js';
-import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
+import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, sleepToReuse, JOB_SHORT_MIN, JOB_SHORT_MAX, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
 import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, workdayEvents, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
 import { todayView, refKey, heroFor } from './views/today.js';
 import { phaseOf } from './views/shared.js';
@@ -40,17 +40,25 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 const APP_VERSION = '2.50.2';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
+  // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
+  weekTab: loadPref('ontime-week-tab') === 'plan' ? 'plan' : 'life',
   monthKey: null, calDay: null, batch: false, batchDays: [], statsPeriod: 'week', statsOffset: 0, statsJob: 'all',
   selRef: null, attOpen: new Set(), sheet: null, jobEdit: null, canInstall: false, appVersion: APP_VERSION,
   pendingRecord: null, pendingDelete: null, flash: null, sleepSaved: null,
   drafts: loadDrafts(), heroCollapsed: loadPref('ontime-scene') !== 'on',
   todayMore: loadPref('ontime-today-more') === 'open',
   sleepFill: loadPref('ontime-sleep-fill') === 'open', sleepAttr: loadPref('ontime-sleep-attr') === 'open',
-  mealFill: loadPref('ontime-meal-fill') === 'open',
-  todoMore: loadPref('ontime-todo-more') === 'open', todoOld: loadPref('ontime-todo-old') === 'open'
+  mealFill: loadPref('ontime-meal-fill') === 'open', mealPlansMore: loadPref('ontime-meal-plans-more') === 'open',
+  todoMore: loadPref('ontime-todo-more') === 'open', todoOld: loadPref('ontime-todo-old') === 'open',
+  // 統計頁「進階：按日曆日看」：預設收起（同上面「按開班日」兩種算法唔好並排，攰嗰陣易睇錯）。
+  statsCal: loadPref('ontime-stats-cal') === 'open',
+  // 我的 › 資料與備份：備份預設打開；還原、維護預設收起。
+  setBackup: loadPref('ontime-set-backup') !== 'closed', setRestore: loadPref('ontime-set-restore') === 'open', setMaint: loadPref('ontime-set-maint') === 'open',
+  // 列表行嘅 ⋯ 選單（例如用餐頁「之後的計畫」）：記住打開咗邊行，重畫都唔會收埋；轉頁就收返。
+  rowMenu: null
 };
 // 可以展開／收起、而且會記住的區塊。
-const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill', todoMore: 'ontime-todo-more', todoOld: 'ontime-todo-old' };
+const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill', mealPlansMore: 'ontime-meal-plans-more', todoMore: 'ontime-todo-more', todoOld: 'ontime-todo-old', statsCal: 'ontime-stats-cal', setBackup: 'ontime-set-backup', setRestore: 'ontime-set-restore', setMaint: 'ontime-set-maint' };
 
 // 只屬於這部裝置的小偏好（例如街景收起）；讀不到就用預設。
 function loadPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -118,7 +126,7 @@ function ctx() {
   const sy = syncState();
   // 只存本機（未登入；登入中唔計，免得開 App 嗰下閃一閃）先會提備份。
   const backup = store.demoMode ? null : backupReminder(backupInfo(), now, { local: !sy.user && sy.status !== 'loading', enabled: data.settings.reminders?.backup !== false });
-  return { data, now, ui, wd, isDesktop: desktopMQ.matches, sync: { state: sy, status: store.status() }, backup };
+  return { data, now, ui, wd, isDesktop: desktopMQ.matches, sync: { state: sy, status: store.status() }, backup, lastExport: store.demoMode ? null : backupInfo().lastExport };
 }
 
 function shell() {
@@ -405,9 +413,17 @@ function toast(msg, actionHTML = '', ms = 3200) {
 }
 
 function route() {
-  const r = (location.hash.replace(/^#\/?/, '') || 'today').split('?')[0];
+  const [r, query = ''] = (location.hash.replace(/^#\/?/, '') || 'today').split('?');
   ui.route = ROUTES[r] ? r : 'today';
+  // 「#/week?tab=plan」：由今天頁「班表／排班」掣直接去「排班」分頁；用完就清走條件，重新整理唔會卡住。
+  const tab = new URLSearchParams(query).get('tab');
+  if (ui.route === 'week' && (tab === 'plan' || tab === 'life')) {
+    ui.weekTab = tab;
+    savePref('ontime-week-tab', tab);
+    history.replaceState(null, '', '#/week');
+  }
   ui.sleepSaved = null;
+  ui.rowMenu = null;
   lastView = '';
   dirty = false;
   // 切換分頁一定立即重畫（就算焦點還留在上一頁的欄位裡）。
@@ -906,7 +922,7 @@ const handlers = {
     ui.sheet.step = defaultStepIn(store.get(), ui.sheet.wd, cat, ui.sheet.sid);
     render();
   },
-  'meal-open': (el) => { ui.sheet = { type: 'meal', id: el.dataset.id }; render(); },
+  'meal-open': (el) => { ui.rowMenu = null; ui.sheet = { type: 'meal', id: el.dataset.id }; render(); },
   'sleep-open': (el) => { const sl=store.get().sleeps.find(s=>s.id===el.dataset.id); if(sl && sl.start==null) {showSheet('plan-clock',{id:sl.id});return} ui.sheet = { type: 'sleep', id: el.dataset.id }; render(); },
   'draft-clear': (el) => { clearDraft(el.dataset.key); lastView = ''; lastSheet = null; render(); },
   // 補登先選班次：之後所有時間都扣在這一班上。
@@ -970,6 +986,7 @@ const handlers = {
     if (el.dataset.seg === 'theme') { act.saveSettings({ theme: el.dataset.value }); return; }
     ui[el.dataset.seg] = el.dataset.value;
     if (el.dataset.seg === 'statsPeriod') ui.statsOffset = 0;
+    if (el.dataset.seg === 'weekTab') savePref('ontime-week-tab', el.dataset.value);
     render();
   },
   'select-ref': (el) => { ui.selRef = el.dataset.ref; render(); },
@@ -1023,15 +1040,23 @@ const handlers = {
   'sleep-reuse': () => {
     const d = store.get();
     const now = nowFn();
-    const last = d.sleeps.filter((s) => s.start != null && s.end != null).sort((a, b) => b.end - a.end)[0];
+    // 沿用最近一次主睡眠（3 個鐘以上），唔會抄咗午睡；未有主睡眠就照舊抄最近一次睡眠。同睡眠頁個掣用同一個 helper。
+    const last = sleepToReuse(d);
     if (!last) return;
     let start = fromInputs(dateKey(now), fmtTime(last.start));
     if (start <= now) start = fromInputs(addDays(dateKey(now), 1), fmtTime(last.start));
     act.addSleepPlan(start, start + (last.end - last.start));
     toast(`已建立計畫 ${fmtTime(start)} 開始`);
   },
-  'meal-confirm': (el) => { act.confirmMeal(el.dataset.id); toastUndo('已確認這一餐'); },
-  'meal-delete': (el) => { act.deleteMeal(el.dataset.id); if (['ref', 'meal', 'meal-quick'].includes(ui.sheet?.type)) ui.sheet = null; clearDraft(`meal:${el.dataset.id}`); toastUndo('已刪除'); render(); },
+  // 計畫餐確認食咗。「提早確認」（未到時間，喺 ⋯ 入面）就記低現在嘅時間，一次過改，復原一撳返轉頭。
+  'meal-confirm': (el) => {
+    ui.rowMenu = null;
+    if (el.dataset.now) { const t = nowFn(); act.confirmMeal(el.dataset.id, t); toastUndo(`已確認，記低現在 ${fmtTime(t)}`); return; }
+    act.confirmMeal(el.dataset.id); toastUndo('已確認這一餐');
+  },
+  // 列表行嘅 ⋯：撳一下打開（同時收埋其他行），再撳一下收埋。
+  'row-menu': (el) => { ui.rowMenu = ui.rowMenu === el.dataset.key ? null : el.dataset.key; render(); },
+  'meal-delete': (el) => { ui.rowMenu = null; act.deleteMeal(el.dataset.id); if (['ref', 'meal', 'meal-quick'].includes(ui.sheet?.type)) ui.sheet = null; clearDraft(`meal:${el.dataset.id}`); toastUndo('已刪除'); render(); },
   'delete-ref': () => {
     const sh = ui.sheet;
     if (!sh || sh.type !== 'ref' || !sh.ref) return;
@@ -1814,7 +1839,10 @@ const forms = {
   },
   'settings': (f) => { act.saveSettings({ name: f.name.value.trim(), commuteOutMin: Number(f.commuteOutMin.value) || 0, commuteBackMin: Number(f.commuteBackMin.value) || 0 }); toast('已儲存設定'); },
   'job': (f) => {
-    act.saveJob({ ...(f.id.value ? { id: f.id.value } : {}), name: f.name.value.trim(), color: f.color.value, payMode: f.payMode.value, rate: f.payMode.value!=='hourly' || f.rate.value === '' ? null : Number(f.rate.value) });
+    // 簡稱可以留空（自動用名稱頭幾個字）；有填就要 2–6 個字（前後空白唔計）。
+    const short = f.short ? f.short.value.trim() : '';
+    if (short && ([...short].length < JOB_SHORT_MIN || [...short].length > JOB_SHORT_MAX)) { toast(`簡稱要 ${JOB_SHORT_MIN}–${JOB_SHORT_MAX} 個字，或者留空`); f.short.focus(); return; }
+    act.saveJob({ ...(f.id.value ? { id: f.id.value } : {}), name: f.name.value.trim(), short, color: f.color.value, payMode: f.payMode.value, rate: f.payMode.value!=='hourly' || f.rate.value === '' ? null : Number(f.rate.value) });
     ui.jobEdit = null;
     toast('已儲存工作');
   }
@@ -2068,6 +2096,14 @@ function bind() {
   }, 0));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && ui.sheet) { asUser(closeSheet); return; }
+    // ⋯ 選單打開咗：Esc 收埋，焦點返去個 ⋯ 掣。
+    if (e.key === 'Escape' && ui.rowMenu) {
+      const k = ui.rowMenu;
+      ui.rowMenu = null;
+      asUser(render);
+      $(`[data-action="row-menu"][data-key="${CSS.escape(k)}"]`)?.focus();
+      return;
+    }
     // 面板打開時，Tab 只在面板裡循環。
     if (e.key === 'Tab' && ui.sheet) {
       const box = $('#sheet-host .sheet:not(.is-leave)');

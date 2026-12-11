@@ -76,16 +76,54 @@ export function mealPreview(data, t, now, { wd = null, mode = '' } = {}) {
   return workdayPreview(t, wk, auto);
 }
 
+// 「之後的計畫」：一張卡，每餐一行（約 52px）：時間 · 名稱 · ⋯。頭 5 個直接顯示，其餘收入「之後再有 N 個」。
+// ⋯ 打開嘅狀態記喺 ui.rowMenu，每分鐘重畫都唔會自己收埋。
+export const PLAN_SHOW = 5;
+function planCard(list, ui) {
+  const row = (m) => {
+    const name = esc(m.name || '用餐');
+    const key = `meal:${m.id}`;
+    const open = ui.rowMenu === key;
+    const menuId = `pm-${esc(m.id)}`;
+    return `<li class="plan-row${open ? ' is-open' : ''}"><div class="plan-line">
+      <button type="button" class="plan-main" data-action="meal-open" data-id="${esc(m.id)}" aria-label="修改計畫：${name} ${wdOf(m.start)} ${fmtMD(dateKey(m.start))} ${fmtTime(m.start)}">
+        <span class="plan-when"><strong>${fmtTime(m.start)}</strong><small>${wdOf(m.start)} ${fmtMD(dateKey(m.start))}</small></span>
+        <span class="plan-what"><strong>${name}</strong>${m.place ? `<small>${esc(m.place)}</small>` : ''}</span></button>
+      <button type="button" class="icon-btn plan-more" data-action="row-menu" data-key="${esc(key)}" aria-expanded="${open}"${open ? ` aria-controls="${menuId}"` : ''} aria-label="${name} ${fmtTime(m.start)}：更多">${icon('more', 20, 3)}</button></div>
+      ${open ? `<div class="plan-acts" id="${menuId}" role="group" aria-label="${name} ${fmtTime(m.start)}">
+        <button type="button" class="btn btn-soft btn-sm" data-action="meal-confirm" data-now="1" data-id="${esc(m.id)}">提早確認（記低現在）</button>
+        <button type="button" class="btn btn-line btn-sm" data-action="meal-open" data-id="${esc(m.id)}">改時間</button>
+        <button type="button" class="btn btn-text-danger btn-sm" data-action="meal-delete" data-id="${esc(m.id)}">取消這個計畫</button></div>` : ''}</li>`;
+  };
+  const shown = list.slice(0, PLAN_SHOW);
+  const rest = list.slice(PLAN_SHOW);
+  const restOpen = ui.mealPlansMore || rest.some((m) => ui.rowMenu === `meal:${m.id}`);
+  const more = rest.length ? `<details class="plan-more-fold" data-pref="mealPlansMore"${restOpen ? ' open' : ''}><summary>之後再有 ${rest.length} 個</summary><ul class="plan-rows">${rest.map(row).join('')}</ul></details>` : '';
+  return `<section class="card card-flush plan-card" aria-label="之後的計畫"><div class="card-head"><div><h2 class="card-title">之後的計畫</h2><span class="muted small">未到時間；到咗先問你食咗未</span></div><span class="count-pill">${list.length} 個</span></div>
+    <ul class="plan-rows">${shown.map(row).join('')}</ul>${more}</section>`;
+}
+
 export function mealsView(ctx) {
   const { data, now, ui } = ctx;
   const wd = ctx.wd;
   const idx = workdayIndex(data, now);
   const meals = data.meals.filter((m) => idx.mealWorkday(m) === wd).sort((a, b) => a.start - b.start);
-  const pending = data.meals.filter((m) => !m.confirmed && m.start >= now - 3 * 60 * MIN).sort((a, b) => a.start - b.start);
+  // 計畫餐（未確認）分兩種：
+  // - 到咗時間（3 個鐘內）：大卡問「吃了沒？」，掣同今天頁一樣（已經吃了／沒有吃／改時間）。
+  // - 未到時間：唔用大掣問（未發生嘅事唔使問），收埋喺「之後的計畫」一張卡，每餐一行；
+  //   ⋯ 入面有「提早確認（記低現在）」「改時間」「取消這個計畫」，功能一樣都冇少。
+  const pending = data.meals.filter((m) => !m.confirmed && m.start >= now - 3 * HOUR).sort((a, b) => a.start - b.start);
+  const due = pending.filter((m) => m.start <= now);
+  const upcoming = pending.filter((m) => m.start > now);
   const sessions = sessionsOfWorkday(data, wd);
-  const pendingHTML = pending.map((m) => `<section class="card card-suggest"><div class="card-head"><span class="eyebrow c-meal">計畫 · 未確認</span><span class="muted small">${wdOf(m.start)} ${fmtMD(dateKey(m.start))}</span></div>
-    <strong class="suggest-title">${fmtTime(m.start)} ${esc(m.name || '用餐')}</strong>
-    <div class="btn-pair"><button type="button" class="btn btn-ink" data-action="meal-confirm" data-id="${esc(m.id)}">確認已吃</button><button type="button" class="btn btn-line" data-action="meal-delete" data-id="${esc(m.id)}">沒有吃</button></div></section>`).join('');
+  const dueHTML = due.map((m) => {
+    const name = esc(m.name || '用餐');
+    return `<section class="card card-suggest" aria-label="${name} ${fmtTime(m.start)} 吃了沒？"><div class="card-head"><span class="eyebrow c-meal">計畫 · 未確認</span><span class="muted small">${wdOf(m.start)} ${fmtMD(dateKey(m.start))}</span></div>
+    <strong class="suggest-title">${name} ${fmtTime(m.start)} 吃了沒？</strong>
+    <div class="btn-pair"><button type="button" class="btn btn-ink" data-action="meal-confirm" data-id="${esc(m.id)}" aria-label="${name}已經吃了">已經吃了</button><button type="button" class="btn btn-line" data-action="meal-delete" data-id="${esc(m.id)}" aria-label="${name}沒有吃">沒有吃</button></div>
+    <button type="button" class="link-inline suggest-link" data-action="meal-open" data-id="${esc(m.id)}">時間唔啱？改時間</button></section>`;
+  }).join('');
+  const upcomingHTML = upcoming.length ? planCard(upcoming, ui) : '';
   // 點整筆就打開修改；刪除放在修改面板裡（次要動作）。時間、內容、相片固定在同一位置。
   const list = meals.map((m) => {
     const during = sessions.some((s) => m.start >= s.start && m.start <= (s.end ?? now));
@@ -104,9 +142,11 @@ export function mealsView(ctx) {
   const form = ctx.isDesktop
     ? `<section class="card" aria-label="補記或安排一餐"><div class="card-head"><div><h2 class="card-title">補記或安排一餐</h2><span class="muted small">啱啱食完用上面的掣就得；這裡補舊的或者安排之後的</span></div></div>${formBody}</section>`
     : `<details class="card card-fold" aria-label="補記或安排一餐" data-pref="mealFill"${openFill ? ' open' : ''}><summary><div><h2 class="card-title">補記或安排一餐</h2><span class="muted small">啱啱食完用上面掣；這裡補舊餐或者安排下一餐</span></div></summary><div class="card-fold-body">${formBody}</div></details>`;
+  // 手機：到時間嘅計畫 → 呢個工作日嘅紀錄 → 之後的計畫 → 補記表單（第一屏睇到真正嘅紀錄）。
+  // 電腦：左邊到時間嘅計畫＋紀錄；右邊之後的計畫＋表單。
   const body = ctx.isDesktop
-    ? `<div class="grid-2-1"><div class="stack">${pendingHTML}${listHTML}</div><div class="stack">${form}</div></div>`
-    : `${pendingHTML}${listHTML}${form}`;
+    ? `<div class="grid-2-1"><div class="stack">${dueHTML}${listHTML}</div><div class="stack">${upcomingHTML}${form}</div></div>`
+    : `${dueHTML}${listHTML}${upcomingHTML}${form}`;
   // 頁頂：上一餐幾耐之前（大數字），一撳記低現在。超過 6 個鐘轉紅提你。
   const lm = lastMeal(data, now);
   const ago = lm ? `${Math.floor(lm.ms / HOUR)}<small>h</small> ${String(Math.floor((lm.ms % HOUR) / MIN)).padStart(2, '0')}<small>m</small>` : '—';

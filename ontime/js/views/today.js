@@ -113,7 +113,8 @@ function statusCard(data, wd, cycle, now, manual = false, bare = false, choice =
   else if (st.since) sub = `${{ out: '出門', ride: '上車', arrive: '抵達', off: '下班', ride2: '上車' }[st.key] || ''} ${wdOf(st.since)} ${fmtTime(st.since)}`;
   else {
     const upcoming = data.shifts.filter((x) => x.start > now).sort((a, b) => a.start - b.start)[0];
-    sub = upcoming ? `下一班 ${wdOf(upcoming.start)} ${fmtMD(dateKey(upcoming.start))} ${fmtTime(upcoming.start)} · ${esc(jobOf(data, upcoming.jobId)?.name ?? '')}` : '目前沒有排班';
+    // 工作名包喺 status-sub-job：細機（高度 700 以下）呢行唔換行，名太長就「…」，時間照睇到。
+    sub = upcoming ? `下一班 ${wdOf(upcoming.start)} ${fmtMD(dateKey(upcoming.start))} ${fmtTime(upcoming.start)} · <span class="status-sub-job">${esc(jobOf(data, upcoming.jobId)?.name ?? '')}</span>` : '目前沒有排班';
   }
   // 漏按「去瞓」、而家好可能啱啱瞓醒：講清楚，唔好再寫「自由時間」令人以為 App 壞咗。
   let title = st.title;
@@ -158,13 +159,17 @@ function statusCard(data, wd, cycle, now, manual = false, bare = false, choice =
   const staleNote = stale ? `<div class="stale-banner" role="status"><strong>${fmtTime(stale.t)} ${STEP_LABEL[stale.step]}，已過 ${fmtDurLong(stale.ms)} 仲未上班</strong><span>呢趟係咪冇返工，或者漏記咗上班？</span><div class="btn-pair"><button type="button" class="btn btn-sm btn-ghost-dark" data-action="open-trip" data-jid="${esc(stale.journey.id)}" data-wd="${wd}" data-step="clockIn">補記呢趟</button><button type="button" class="btn btn-sm btn-ghost-dark" data-action="stale-clear" data-jid="${esc(stale.journey.id)}">當冇返工・清除</button></div></div>` : '';
   if (bare) {
     const job = s ? jobOf(data, s.jobId)?.name ?? '' : '';
+    const links = `<div class="status-links">${wakeFix}<button type="button" class="link-ink" data-action="open-record">${manual ? `補登 ${wdOfKey(wd)} ${fmtMD(wd)} 的時間` : '補登其他時間'}</button></div>`;
+    // 次要掣（btn-row）同「補登其他時間」包埋一齊（平時 display: contents，排法不變）；
+    // 細機次要掣得一粒（例如休息中嘅「記錄下班」）就排同一行，下面成排快捷掣唔會俾底欄遮住。
+    const foot = buttons.length > 1 && buttons[buttons.length - 1].startsWith('<div class="btn-row">') ? `<div class="status-foot">${buttons.pop()}${links}</div>` : links;
     return `<div class="status-body">
     <div class="status-main"><div class="status-title">${esc(title)}${job ? `<span class="status-job">${esc(job)}</span>` : ''}</div><div class="status-sub">${sub}</div></div>
     ${progress}
     ${staleNote}
     ${nowNote}
     ${buttons.join('')}
-    <div class="status-links">${wakeFix}<button type="button" class="link-ink" data-action="open-record">${manual ? `補登 ${wdOfKey(wd)} ${fmtMD(wd)} 的時間` : '補登其他時間'}</button></div>
+    ${foot}
   </div>`;
   }
   return `<section class="card card-ink status-card" aria-label="現在狀態">
@@ -312,8 +317,8 @@ function nextCard(data, now) {
   } else {
     const up = data.shifts.filter((x) => x.start > now).sort((a, b) => a.start - b.start)[0];
     rows.push(up
-      ? `<li class="todo-row">${stateTag('plan')}<div class="todo-text"><strong>下一班 ${wdOf(up.start)} ${fmtMD(dateKey(up.start))} ${fmtTime(up.start)}</strong><span>${esc(jobOf(data, up.jobId)?.name ?? '工作')}</span></div><a class="btn btn-soft btn-sm" href="#/week">班表</a></li>`
-      : `<li class="todo-row">${stateTag('none', '未排班')}<div class="todo-text"><strong>目前沒有排班</strong><span>可以在「一週與班表」加入</span></div><a class="btn btn-soft btn-sm" href="#/week">排班</a></li>`);
+      ? `<li class="todo-row">${stateTag('plan')}<div class="todo-text"><strong>下一班 ${wdOf(up.start)} ${fmtMD(dateKey(up.start))} ${fmtTime(up.start)}</strong><span>${esc(jobOf(data, up.jobId)?.name ?? '工作')}</span></div><a class="btn btn-soft btn-sm" href="#/week?tab=plan">班表</a></li>`
+      : `<li class="todo-row">${stateTag('none', '未排班')}<div class="todo-text"><strong>目前沒有排班</strong><span>可以在「班表 › 排班」加入</span></div><a class="btn btn-soft btn-sm" href="#/week?tab=plan">排班</a></li>`);
   }
   // 只顯示未到點的下一餐（已到點嘅由「需要補的紀錄」處理，唔再重複）。
   // 未到時間唔問「已經吃了」：改做「改時間」；真係想提早確認，入面板「狀態」揀「已經吃了」，或者用餐頁「提早確認」。

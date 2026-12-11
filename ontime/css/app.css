@@ -2296,3 +2296,73 @@ details.trip-pick[open] .trip-pick-edit::after { content: '收起'; font-size: 1
 .btn.btn-meal { background: var(--meal-strong); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--meal-strong) 80%, transparent); }
 .btn.btn-meal:hover { background: var(--meal-strong-hover); }
 
+
+/* 2.51（4B）P6：用餐頁「之後的計畫」—— 一張卡、每餐一行（約 52px）：時間 · 名稱 · ⋯；⋯ 打開提早確認／改時間／取消 */
+.plan-rows { list-style: none; margin: 0; padding: 0; }
+.plan-rows > li + li, .plan-more-fold { border-top: 1px solid var(--line-soft); }
+.plan-line { display: flex; align-items: center; gap: 6px; min-height: 52px; padding-right: 8px; }
+.plan-main { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 52px; padding: 6px 0 6px 18px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.plan-main:hover { background: var(--surface-2); }
+.plan-main:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.plan-when, .plan-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.plan-when strong { font-family: var(--font-num); font-size: 15px; font-weight: 700; }
+.plan-what strong { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-when small, .plan-what small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn.plan-more { width: 44px; height: 44px; border-radius: 12px; box-shadow: none; background: transparent; color: var(--ink-2); }
+.plan-row.is-open .plan-more { background: var(--surface-2); color: var(--ink); }
+.plan-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 12px; }
+.plan-acts .btn-sm { min-height: 40px; }
+.plan-more-fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; padding: 0 18px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.suggest-link { align-self: flex-start; font-size: 13px; }
+
+/* 2.51（4B）P7：班表頁分「一週作息／排班」；工作簡稱；手機左欄只寫日期；月曆字至少 12px；範本兩欄等寬 */
+.wk-nav { min-height: 48px; }
+.wk-note { margin-top: -4px; }
+.wk-copy .btn { flex: none; }
+@media (min-width: 720px) { .wk-kpi .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tpl-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tpl { min-width: 0; }
+.tpl div { flex: 1 1 auto; min-width: 0; }
+.tpl strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-list > p { grid-column: 1 / -1; }
+.cal-chip, .cal-off, .cal-sleep { font-size: 12px; }
+.cal-top { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .wk-row { grid-template-columns: 58px minmax(0, 1fr); gap: 8px; }
+  .wk-day-note { display: none; }
+  .cal-num { min-width: 18px; height: 20px; font-size: 12px; }
+  .cal-cell.is-today .cal-num { min-width: 22px; }
+  .cal-sleep { font-size: 12px; letter-spacing: 0; }
+  .cal-chip { padding: 2px 1px; font-size: 12px; letter-spacing: -.01em; text-overflow: clip; }
+  .cal-off { padding: 2px 3px; font-size: 12px; }
+  /* 375 闊時「21:00」要 32px：格左右各還 1px 俾時間；揀咗嘅格邊框粗 1px，就少 1px 內距，唔會一揀就跳位 */
+  .cal-cell { padding: 4px 2px; }
+  .cal-cell.is-selected { padding: 3px 1px; }
+  /* 計畫虛線改用 outline 畫喺格入面，唔再食走 2px 闊度（樣貌不變） */
+  .cal-chip.is-plan { border: 0; outline: 1px dashed var(--c); outline-offset: -1px; }
+}
+
+/* 2.51（4B）P11：統計頁篩選一行（太多就打橫捲）；匯出掣淡色 */
+.filter-row { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+.filter-row::-webkit-scrollbar { display: none; }
+.filter-row .btn { flex: none; white-space: nowrap; }
+
+/* 2.51（4B）P13：我的 › 資料與備份：備份、還原、維護三個摺疊區 */
+details.set-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 10px 2px 6px; }
+details.set-fold > summary::-webkit-details-marker { display: none; }
+details.set-fold > summary .set-group { margin: 0; flex: none; color: var(--ink-2); }
+details.set-fold > summary .set-fold-sub { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--muted); }
+details.set-fold > summary::after { content: '展開'; flex: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+details.set-fold[open] > summary::after { content: '收起'; }
+details.set-fold > .set-list { margin-top: 4px; }
+
+/* 2.51（4B）P12 補完：375×667 呢類矮手機，今天頁第一屏見到成排快捷掣（唔縮細任何掣） */
+.status-foot { display: contents; }
+@media (max-width: 1023px) and (max-height: 700px) {
+  .dayhero:not(.is-wide):not(.tl-band) .status-foot:has(> .btn-row > :only-child) { display: flex; align-items: center; gap: 12px; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-foot:has(> .btn-row > :only-child) > .btn-row { flex: 1 1 0; min-width: 0; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-foot:has(> .btn-row > :only-child) > .btn-row > .btn { flex: 1 1 auto; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-foot:has(> .btn-row > :only-child) > .status-links { flex: none; margin-top: 0; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-sub:has(> .status-sub-job) { display: flex; white-space: nowrap; }
+  .dayhero:not(.is-wide):not(.tl-band) .status-sub-job { min-width: 0; margin-left: .3em; overflow: hidden; text-overflow: ellipsis; }
+}

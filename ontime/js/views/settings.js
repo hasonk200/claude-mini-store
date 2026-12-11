@@ -1,7 +1,7 @@
 import { esc, icon, seg } from '../ui.js';
-import { fmtTime, wdOf, fmtMD, dateKey } from '../time.js';
+import { fmtTime, wdOf, fmtMD, dateKey, dayStart, DAY } from '../time.js';
 import { status, demoMode } from '../store.js';
-import { sleepWorkdayChanges, JOB_KINDS, jobKind, nextJobColor } from '../logic.js';
+import { sleepWorkdayChanges, JOB_KINDS, jobKind, nextJobColor, autoJobShort, JOB_SHORT_MIN, JOB_SHORT_MAX } from '../logic.js';
 import { syncState } from '../sync.js';
 import { pageHead } from './shared.js';
 
@@ -24,9 +24,11 @@ function jobsCard(data, ui) {
     <details class="more"${editing ? ' open' : ''}><summary>${editing ? `修改「${esc(j.name)}」` : '新增工作'}</summary>
     <form class="form" data-form="job"><input type="hidden" name="id" value="${esc(j.id || '')}">
       <div class="field-pair"><label class="field"><span>名稱</span><input name="name" value="${esc(j.name || '')}" placeholder="例如：倉庫夜班" required></label>
-      <label class="field"><span>顏色</span><select name="color">${JOB_KINDS.map((k) => `<option value="${k}"${k === color ? ' selected' : ''}>${COLOR_NAME[k]}</option>`).join('')}</select></label></div>
-      <div class="field-pair"><label class="field"><span>計算方式</span><select name="payMode">${Object.entries(PAY).map(([k, v]) => `<option value="${k}"${(j.payMode || 'hourly') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="field" data-job-rate ${j.payMode && j.payMode!=='hourly'?'hidden':''}><span>每小時薪金（時薪工作）</span><input type="number" name="rate" step="0.01" min="0" value="${esc(j.rate ?? '')}" inputmode="decimal"></label></div>
+      <label class="field"><span>簡稱（可選）</span><input name="short" value="${esc(j.short || '')}" minlength="${JOB_SHORT_MIN}" maxlength="${JOB_SHORT_MAX}" placeholder="${j.name ? `自動：${esc(autoJobShort(j.name))}` : '例如：物流倉、外送'}" aria-describedby="job-short-help"></label></div>
+      <p class="fine" id="job-short-help">${JOB_SHORT_MIN}–${JOB_SHORT_MAX} 個字，月曆、色條、圖例、篩選用；唔填就自動用名稱頭幾個字。</p>
+      <div class="field-pair"><label class="field"><span>顏色</span><select name="color">${JOB_KINDS.map((k) => `<option value="${k}"${k === color ? ' selected' : ''}>${COLOR_NAME[k]}</option>`).join('')}</select></label>
+      <label class="field"><span>計算方式</span><select name="payMode">${Object.entries(PAY).map(([k, v]) => `<option value="${k}"${(j.payMode || 'hourly') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <label class="field" data-job-rate ${j.payMode && j.payMode!=='hourly'?'hidden':''}><span>每小時薪金（時薪工作）</span><input type="number" name="rate" step="0.01" min="0" value="${esc(j.rate ?? '')}" inputmode="decimal"></label>
       <p class="fine">改時薪只影響之後的出勤；舊紀錄保留當時的計薪快照。</p>
       <div class="btn-wrap"><button class="btn btn-ink" type="submit">${editing ? '儲存修改' : '新增工作'}</button>${editing ? '<button class="btn btn-line" type="button" data-action="job-cancel">取消</button>' : ''}</div>
     </form></details></section>`;
@@ -50,24 +52,34 @@ function cloudCard() {
   </section>`;
 }
 
-function dataCard(data) {
+// 「上次匯出：N 天前」：按日曆日計；示範模式唔記錄匯出，所以唔顯示。
+export function lastExportText(lastExport, now) {
+  if (demoMode) return '匯出 JSON／CSV';
+  if (!lastExport) return '仲未匯出過';
+  const days = Math.round((dayStart(dateKey(now)) - dayStart(dateKey(lastExport))) / DAY);
+  return days <= 0 ? '上次匯出：今日' : `上次匯出：${days} 天前`;
+}
+
+// 資料與備份（P13）：備份、還原、維護三個摺疊區（備份預設打開，開閂會記住）；
+// 頂部兩段說明合成一段（每句都保留）；7 個動作全部保留，每粒掣下面照舊有一行說明。
+function dataCard(data, ui = {}, lastExport = null, now = Date.now()) {
   const st = status();
   const counts = `${data.sessions.length} 次出勤 · ${data.sleeps.length} 筆睡眠 · ${data.meals.length} 餐`;
   const changes = sleepWorkdayChanges(data).length;
   const resetLine = changes
     ? `有 ${changes} 筆睡眠的所屬工作日是舊版寫死的，重新計算會依入睡時間歸屬。`
     : '全部睡眠的所屬工作日都已是最新。';
+  const fold = (key, open, title, sub) => `<details class="set-fold" data-pref="${key}"${open ? ' open' : ''}><summary><h3 class="set-group">${title}</h3><span class="set-fold-sub">${sub}</span></summary>`;
   return `<section class="card" aria-label="資料與備份"><div class="card-head"><h2 class="card-title">資料與備份</h2></div>
     <div class="status-line"><i class="dot ${st.saveError ? 'is-warn' : 'k-ok'}"></i><div><strong>${st.saveError ? esc(st.saveError) : '已儲存在這部裝置'}</strong><span>${counts}${st.lastSaved ? ` · 最後儲存 ${fmtTime(st.lastSaved)}` : ''}</span></div></div>
-    <p class="fine">${st.persisted === true ? '已受保護：瀏覽器不會在空間不足時自動清除這些紀錄。' : '瀏覽器可能在空間不足時清除本機紀錄，請定期匯出備份或登入雲端同步。'}</p>
-    <p class="fine">紀錄先存在這個瀏覽器，沒有網絡也能用。清除網站資料或換裝置前，請先匯出備份。</p>
-    <h3 class="set-group">備份</h3>
+    <p class="fine">紀錄先存在這個瀏覽器，沒有網絡也能用；${st.persisted === true ? '已受保護：瀏覽器不會在空間不足時自動清除這些紀錄。' : '瀏覽器可能在空間不足時清除本機紀錄，請定期匯出備份或登入雲端同步。'}清除網站資料或換裝置前，請先匯出備份。</p>
+    ${fold('setBackup', ui.setBackup !== false, '備份', lastExportText(lastExport, now))}
     <div class="set-list">
       ${setRow('export-json', 'download', '匯出 JSON 備份', '全部紀錄同用餐相片，可以搬去另一部裝置', true)}
       ${setRow('export-full-csv', 'download', '匯出完整 CSV 備份', '一樣可以還原全部資料')}
       ${setRow('export-csv', 'chart', '匯出工時報表 CSV', '俾試算表睇，唔用嚟還原')}
-    </div>
-    <h3 class="set-group">還原</h3>
+    </div></details>
+    ${fold('setRestore', !!ui.setRestore, '還原', '匯入備份、臨時版、匯入前嘅備份')}
     <div class="set-list">
       <fieldset class="radio-row set-radio"><legend>先揀匯入方式</legend>
         <label><input type="radio" name="importMode" value="merge" checked> 合併：加入備份的紀錄；同一筆用較新的版本</label>
@@ -76,11 +88,11 @@ function dataCard(data) {
       <label class="set-row">${setIcon('upload')}<span class="set-txt"><strong>匯入 JSON／完整 CSV 備份</strong><small>會按上面揀選嘅方式還原檔案</small></span>${icon('right', 16, 2)}<input type="file" accept=".csv,.json,application/json,text/csv" data-action="import-json" hidden></label>
       ${setRow('temp-open', 'list', '從臨時版匯入', '將臨時版記低嘅紀錄搬入嚟')}
       ${setRow('recovery-download', 'cloud', '下載上次匯入前的備份', '匯入或清除之前自動留低嗰份')}
-    </div>
-    <h3 class="set-group">維護</h3>
+    </div></details>
+    ${fold('setMaint', !!ui.setMaint, '維護', changes ? `${changes} 筆睡眠歸屬可以重新計算` : '睡眠歸屬已是最新')}
     <div class="set-list">
       ${setRow('sleep-wd-reset', 'moon', `重新計算睡眠歸屬${changes ? `（${changes} 筆）` : ''}`, `${resetLine}手動指定過的不受影響。`)}
-    </div>
+    </div></details>
   </section>`;
 }
 
@@ -136,7 +148,7 @@ export function settingsView(ctx) {
       <div class="stack">
         ${reminderCard(st.reminders)}
         ${cloudCard()}
-        ${dataCard(data)}
+        ${dataCard(data, ui, ctx.lastExport, ctx.now)}
         <details class="card card-fold" aria-label="安裝與示範"><summary><div><h2 class="card-title">安裝與示範</h2><span class="muted small">版本 ${esc(ver)} · PWA 安裝、示範與重置</span></div></summary>
           <div class="card-fold-body">
           <p class="fine">在手機瀏覽器選「加到主畫面」，就可以像 App 一樣開啟；首次開啟後可以離線使用。</p>

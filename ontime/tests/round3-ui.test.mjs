@@ -100,7 +100,8 @@ test('手機列表：睡眠和用餐都是可點的一行，有完整的讀屏�
   const d = rich();
   const sl = sleepView({ data: d, now, ui: { drafts: {} }, wd: '2026-10-24', isDesktop: false });
   assert.match(sl, /<button type="button" class="rec-row" data-action="sleep-open" data-id="z" aria-label="修改睡眠：週五 10\/23 23:30 到 週六 10\/24 07:20，7h 50m">/);
-  assert.match(sl, /<span class="rec-span"><strong>23:30 → 07:20<\/strong><small>週五 10\/23 → 週六 10\/24<\/small>/);
+  // 日期只寫一次：左邊已經有工作日（週五 10/23），細字只寫唔同日嗰個。
+  assert.match(sl, /<span class="rec-span"><strong>23:30 → 07:20<\/strong><small>瞓醒 週六 10\/24<\/small>/);
   const ml = mealsView({ data: d, now, ui: { drafts: {} }, wd: '2026-10-24', isDesktop: false });
   assert.match(ml, /class="rec-row meal-row" data-action="meal-open" data-id="m1" aria-label="修改這一餐：午餐 週六 12:00"/);
 });

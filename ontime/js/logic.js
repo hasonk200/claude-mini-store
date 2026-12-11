@@ -184,6 +184,32 @@ export function nextJobColor(jobs = []) {
   return JOB_KINDS.find((k) => !used.has(k)) || 'work';
 }
 
+// 工作簡稱：月曆、色條、圖例、篩選掣用（長名喺手機會擠扁）。
+// 自己填咗（2–6 個字）就用；冇填就自動：中文（或日韓文）開頭攞頭 4 個字，遇到空格、符號就停；
+// 英文開頭攞第一個字，8 個字母以內原樣，太長就截 7 個加「…」。完整名稱照舊用喺列表、面板同提示。
+export const JOB_SHORT_MIN = 2;
+export const JOB_SHORT_MAX = 6;
+const CJK_CHAR = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/u;
+export function autoJobShort(name) {
+  const s = String(name ?? '').trim();
+  if (!s) return '工作';
+  const chars = [...s];
+  if (CJK_CHAR.test(chars[0])) {
+    let out = '';
+    for (const c of chars) {
+      if (!CJK_CHAR.test(c) || [...out].length >= 4) break;
+      out += c;
+    }
+    return out;
+  }
+  const word = [...(s.split(/[\s／/（(，,、·・|]+/u)[0] || s)];
+  return word.length <= 8 ? word.join('') : `${word.slice(0, 7).join('')}…`;
+}
+export function jobShort(job) {
+  const own = String(job?.short ?? '').trim();
+  return own || autoJobShort(job?.name);
+}
+
 // 為「現在上班」找合適的排班：前後四小時內、還沒有實際出勤連結的班次。
 export function shiftForClockIn(data, t) {
   const used = new Set(data.sessions.map((s) => s.shiftId).filter(Boolean));
@@ -368,6 +394,38 @@ export function sleepWorkday(sl, data) {
 // 進行中的睡眠取「最晚開始」那一筆；wakeUp 與畫面都靠它，避免關到舊紀錄。
 export function latestOpenSleep(data) {
   return data.sleeps.filter((s) => s.start != null && s.end == null).sort((a, b) => b.start - a.start)[0] || null;
+}
+
+// 畫面上嘅「主睡眠」：瞓夠 3 個鐘（同「瞓醒喇」嘅「同上次一樣」一樣），或者自己勾咗「當作工作日分界」。
+// 睡眠頁頂大字、睡眠計畫預設、「沿用」都用佢，唔會俾 36 分鐘嘅午睡搶咗位（午睡照記、照計）。
+// 注意：工作日分界另外用上面嘅 MAIN_SLEEP_MS（4 個鐘），兩樣唔好混埋。
+export const LONG_SLEEP_MS = 3 * HOUR;
+export const isLongSleep = (s) => s?.start != null && s?.end != null && (s.end - s.start >= LONG_SLEEP_MS || s.mainSleep === true);
+// 已完成嘅主睡眠，最近瞓醒嗰覺排先。
+export function mainSleeps(data, limit = Infinity) {
+  return data.sleeps.filter(isLongSleep).sort((a, b) => b.end - a.end).slice(0, limit);
+}
+// 「沿用最近一次」抄邊一覺：最近一次主睡眠（午睡唔計）；未有主睡眠（例如啱啱開始用、只記過小睡）
+// 就照舊用最近一次睡眠，個掣唔會因此唔見。睡眠頁個掣同埋撳落去嘅動作都用呢個，顯示同實際抄嘅一定一樣。
+export function sleepToReuse(data) {
+  return mainSleeps(data, 1)[0] || data.sleeps.filter((s) => s.start != null && s.end != null).sort((a, b) => b.end - a.end)[0] || null;
+}
+// 睡眠計畫預設：最近 7 次主睡眠入面最常見嘅入睡時段（每半個鐘一格，打和揀最近嗰格），
+// 用嗰格最近一次嘅入睡時間同長度，執到 15 分鐘（例如 08:31–15:03 → 08:30–15:00）。
+export function typicalSleepSlot(data) {
+  const list = mainSleeps(data, 7);
+  if (!list.length) return null;
+  const minOfDay = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+  const slot = (t) => Math.round(minOfDay(t) / 30) % 48;
+  const count = new Map();
+  for (const s of list) count.set(slot(s.start), (count.get(slot(s.start)) || 0) + 1);
+  const best = Math.max(...count.values());
+  const pick = list.find((s) => count.get(slot(s.start)) === best);
+  const q15 = (m) => Math.round(m / 15) * 15;
+  const startMin = q15(minOfDay(pick.start)) % (24 * 60);
+  const lenMin = Math.max(15, q15((pick.end - pick.start) / MIN));
+  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return { start: hm(startMin), end: hm((startMin + lenMin) % (24 * 60)), ms: lenMin * MIN, count: best, of: list.length };
 }
 
 // 獨立休息（不屬於任何班別，不扣工時）。
@@ -664,19 +722,20 @@ function fmtShort(ms) {
 // 回傳 [{kind, a, b, plan, label}]
 export function intervalsAround(data, from, to, now) {
   const out = [];
-  const push = (kind, a, b, plan = false, label = '') => {
+  // jobId：畫面要用工作簡稱時用（例如週頁色條）；通勤、睡眠、用餐冇。
+  const push = (kind, a, b, plan = false, label = '', jobId = null) => {
     if (a == null || b == null || b <= a) return;
     if (b <= from || a >= to) return;
-    out.push({ kind, a, b, plan, label });
+    out.push({ kind, a, b, plan, label, ...(jobId ? { jobId } : {}) });
   };
   for (const s of data.sessions) {
     const job = jobOf(data, s.jobId);
     const kind = jobKind(job);
     const actualEnd = s.endPending && s.end == null ? s.start : s.end ?? Math.max(now, s.start);
-    for (const [a, b] of sessionWorkIntervals({ ...s, end: actualEnd }, now)) push(kind, a, b, false, job?.name ?? '');
+    for (const [a, b] of sessionWorkIntervals({ ...s, end: actualEnd }, now)) push(kind, a, b, false, job?.name ?? '', s.jobId);
     if (isOpenSession(s)) {
       const sh = shiftOf(data, s);
-      if (sh && sh.end > now) push(kind, now, sh.end, true, '預計');
+      if (sh && sh.end > now) push(kind, now, sh.end, true, '預計', s.jobId);
     }
     const j = journeyOfSession(data, s);
     if (j) {
@@ -690,7 +749,7 @@ export function intervalsAround(data, from, to, now) {
   for (const sh of data.shifts) {
     if (used.has(sh.id)) continue;
     const job = jobOf(data, sh.jobId);
-    push(jobKind(job), sh.start, sh.end, true, job?.name ?? '');
+    push(jobKind(job), sh.start, sh.end, true, job?.name ?? '', sh.jobId);
   }
   for (const sl of data.sleeps) {
     if (sl.start != null) {

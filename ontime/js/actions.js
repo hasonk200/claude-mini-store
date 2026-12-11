@@ -660,12 +660,14 @@ export function quickWake({ start, wake }, now = Date.now()) {
   return saveSleepPair({ start, end: wake }, now);
 }
 
+// 確認食咗。有 t（例如計畫餐「提早食咗，記做現在」）就一齊搬去 t：同 moveMeal 一樣長度不變，
+// 本身冇結束時間就繼續留空（唔好自己作一個出嚟）。一次過改，「復原」一撳就返晒轉頭。
 export function confirmMeal(id, t) {
   update((d) => {
     const m = d.meals.find((x) => x.id === id);
     if (!m) return;
     m.confirmed = true;
-    if (t != null) { const len = (m.end ?? m.start + 20 * MIN) - m.start; m.start = t; m.end = t + len; }
+    if (t != null) { if (m.end != null) m.end += t - m.start; m.start = t; }
   });
 }
 
