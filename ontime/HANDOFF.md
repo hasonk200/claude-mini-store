@@ -1,5 +1,10 @@
 # OnTime 交接：用戶角度全面檢查與打磨（2026-11-19，版本 2.38.0）
 
+> **2026-12-11 更新**：呢份係 2.38.0 嗰陣寫嘅交接，下面原文保留。入面嘅任務（用戶角度全面檢查）已經喺 2.39–2.42 做完，
+> 報告搬咗去 [`docs/REVIEW-2.39.md`](docs/REVIEW-2.39.md)。之後每一版改咗乜，見 [`CHANGELOG.md`](CHANGELOG.md)；
+> 2026-12 健檢（第 1–5 批）嘅改動亦寫喺嗰度。最新版本號睇 `sw.js` 嘅 `VERSION`。
+> 跑測試：`npm test`（時區已由 `tests/_tz.mjs` 統一設定，Windows 都跑到）；2026-12-11 共 422 個全過。
+
 > 給接手的模型：請先由頭讀到尾，再讀 `DESIGN.md`，然後才開始改。
 > 這份文件分兩部分：
 > - **第 1–6 節**：app 的背景，以及之前為什麼要這樣改。
@@ -209,7 +214,7 @@
 
 ```bash
 cd ontime
-npm test                         # 已設 TZ=America/Toronto；目前 274 個全過
+npm test                         # 時區由 tests/_tz.mjs 統一設定（2.38.0 時：已設 TZ=America/Toronto；目前 274 個全過。2026-12-11：422 個全過）
 python3 -m http.server 8771      # 打開 http://localhost:8771/index.html?nosw&demo&now=2026-11-18T13:35#/today
 ```
 
@@ -289,7 +294,7 @@ python3 -m http.server 8771      # 打開 http://localhost:8771/index.html?nosw&
 ### 8.3 交貨方式
 
 1. **第一個 PR：只交檢查報告。**
-   - 新增 `ontime/REVIEW-2.39.md`，內容包括：
+   - 新增 `ontime/REVIEW-2.39.md`（已完成；2026-12 搬咗去 `ontime/docs/REVIEW-2.39.md`），內容包括：
      - 每個情境的步數。
      - 問題清單，每項包括：嚴重程度（高、中、低）、截圖或描述、建議改法、要改的檔案。
      - 用戶角度的評分（1–10）：方便度、合理性、質感、可靠感。
