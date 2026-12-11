@@ -8,8 +8,8 @@ import * as act from './actions.js';
 import { icon, esc } from './ui.js';
 import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, endOnOrAfter, fmtDur } from './time.js';
 import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, sleepToReuse, JOB_SHORT_MIN, JOB_SHORT_MAX, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
-import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, workdayEvents, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
-import { todayView, refKey, heroFor } from './views/today.js';
+import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
+import { todayView, heroFor } from './views/today.js';
 import { phaseOf } from './views/shared.js';
 import { timelineView } from './views/timeline.js';
 import { weekView } from './views/week.js';
@@ -1017,7 +1017,6 @@ const handlers = {
     toast(`已建立 ${keys.length} 天的班次`);
   },
   'tpl-delete': (el) => { act.deleteTemplate(el.dataset.id); render(); toastUndo('已刪除範本'); },
-  'shift-delete': (el) => act.deleteShift(el.dataset.id),
   'day-off': (el) => act.toggleDayOff(el.dataset.key),
   'sleep-wd-clear': (el) => { act.setSleepWorkday(el.dataset.id, null); toast('改為按入睡日期'); },
   'sleep-wd-reset': (el) => {
@@ -1820,16 +1819,8 @@ const forms = {
     toast(`已用 ${fmtTime(t)} 收工估算睡前空檔`);
     render();
   },
-  'sleep-plan': (f) => {
-    const s = fromInputs(f.sd.value, f.st.value);
-    const e = fromInputs(f.ed.value, f.et.value);
-    if (e <= s) { toast('瞓醒時間要晚於入睡時間'); return; }
-    act.addSleepPlan(s, e);
-    toast('已儲存睡眠計畫');
-  },
   'sleep-workday': (f) => { act.setSleepWorkday(f.id.value, f.wd.value || null); toast('已更改所屬工作日'); },
   'tpl-add': (f) => { act.saveTemplate({ name: f.name.value.trim(), jobId: f.jobId.value, start: f.start.value, end: f.end.value }); toast('已新增範本'); },
-  'shift-add': (f) => { act.addShift(f.jobId.value, f.key.value, f.start.value, f.end.value); toast('已加入班次'); },
   'income': (f) => {
     const inc = f.income.value === '' ? null : Number(f.income.value);
     const ord = f.orders.value === '' ? null : Number(f.orders.value);

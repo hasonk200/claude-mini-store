@@ -1,6 +1,6 @@
 import { esc, icon, seg } from '../ui.js';
 import {
-  dateKey, fmtTime, fmtMD, wdOfKey, wdShort, addDays, weekStartKey, dayStart, HOUR, fmtDur, monthStartKey, fromKey, pad
+  dateKey, fmtTime, fmtMD, wdOfKey, addDays, weekStartKey, dayStart, HOUR, fmtDur, monthStartKey, fromKey, pad
 } from '../time.js';
 import {
   intervalsAround, shiftsOfWorkday, jobOf, sessionWorkMs, sleepByWorkday, workdayIndex, jobKind, isJobKind, jobShort
@@ -145,7 +145,6 @@ function monthCalendar(data, ui, now, idx) {
   const gridStart = weekStartKey(mk);
   const sleepBy = sleepByWorkday(data, now);
   const sel = new Set(ui.batch ? ui.batchDays : ui.calDay ? [ui.calDay] : []);
-  let nights = 0;
   const jobCount = {};
   const cells = [];
   for (let i = 0; i < 42; i++) {
@@ -155,7 +154,7 @@ function monthCalendar(data, ui, now, idx) {
     const shifts = shiftsOfWorkday(data, k);
     const sessions = idx.sessionsOf(k);
     const off = data.dayMarks.some((m) => m.date === k);
-    if (inMonth) for (const sh of shifts) { const job = jobOf(data, sh.jobId); const key = job?.id ?? ''; jobCount[key] = jobCount[key] || { name: job ? jobShort(job) : '工作', n: 0 }; jobCount[key].n += 1; nights++; }
+    if (inMonth) for (const sh of shifts) { const job = jobOf(data, sh.jobId); const key = job?.id ?? ''; jobCount[key] = jobCount[key] || { name: job ? jobShort(job) : '工作', n: 0 }; jobCount[key].n += 1; }
     // 月曆格：電腦寫「簡稱 17:30」；手機只寫完整「17:30」（字至少 12px），完整名稱喺 title。
     const chips = shifts.map((sh) => {
       const job = jobOf(data, sh.jobId);

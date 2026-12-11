@@ -84,8 +84,6 @@ function workdaySummary(data, wd, now) {
   const jr = tg.journey;
   const workStep = pending ? 'clockOut' : !sess || sess.start == null ? 'clockIn' : sess.end == null ? 'clockOut' : 'clockIn';
   const commuteStep = ['out', 'arrive', 'home'].find((k) => jr?.[k] == null) || 'out';
-  const sl = tg.sleep;
-  const sleepStep = !sl || sl.start == null ? 'sleepStart' : sl.end == null ? 'sleepEnd' : 'sleepStart';
   const card = (cls, label, value, note, action, step) =>
     `<button type="button" class="card mini mini-btn ${cls}" data-action="${action}" data-wd="${wd}" data-step="${step}" aria-label="修改${label}"><span>${label}</span><strong>${value}</strong><small>${note}</small></button>`;
   return `<section class="summary-3">

@@ -1,9 +1,9 @@
 import { reminders, staleJourney } from '../planning.js';
-import { esc, icon, bubble, durHTML, STEP_ICON, STEP_KIND, seg, stateTag, verifyToggle } from '../ui.js';
+import { esc, icon, bubble, durHTML, STEP_ICON, STEP_KIND, stateTag, verifyToggle } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtDayMD, wdOfKey, fmtMD, MIN, HOUR, fmtDur, fmtDurLong, toDateInput, toTimeInput } from '../time.js';
 import {
   STEPS, STEP_LABEL, lastMeal, awakeSince, sleepLast24h, currentCycle, nextStep, statusOf, beforeBedBudget, shiftOf, sessionWorkMs,
-  workdaySpan, workdayEvents, jobOf, shiftsOfWorkday, currentWorkday, pendingItems, activeSession, workEndEstimate,
+  workdaySpan, workdayEvents, jobOf, currentWorkday, pendingItems, activeSession, workEndEstimate,
   homeSuggestion, latestOpenSleep, lastSeenAwake, dayKeyOfWake
 } from '../logic.js';
 import { findWorkdayTargets } from '../actions.js';
@@ -327,26 +327,6 @@ function nextCard(data, now) {
     ? `<li class="todo-row">${stateTag('plan')}<div class="todo-text"><strong>${esc(meal.name || '用餐')} ${fmtTime(meal.start)}</strong><span>${wdOf(meal.start)} ${fmtMD(dateKey(meal.start))} · 工作中用餐不扣休息</span></div><button type="button" class="btn btn-line btn-sm" data-action="meal-open" data-id="${esc(meal.id)}" aria-label="修改${esc(meal.name || '用餐')}的時間">改時間</button></li>`
     : `<li class="todo-row">${stateTag('none', '未安排')}<div class="todo-text"><strong>下一餐</strong><span>還沒安排</span></div><a class="btn btn-soft btn-sm" href="#/meals">用餐／安排</a></li>`);
   return `<section class="card next-card" aria-label="下一件事"><div class="card-head"><h2 class="card-title">下一件事</h2></div><ul class="todo-list">${rows.join('')}</ul>${mealDue ? '' : lastMealLine(data, now)}</section>`;
-}
-
-// 手機首頁頂部：一行內有工作日切換、現在時間、同步入口和「我的」。
-function compactHead(ctx, wd, isAuto) {
-  const { data, now } = ctx;
-  const other = wd !== currentWorkday(data, now);
-  const sum = syncSummary(ctx.sync?.state, ctx.sync?.status);
-  const dot = sum.tone === 'warn' ? 'is-warn' : sum.tone === 'ok' ? 'k-ok' : 'is-off';
-  return `<header class="today-head is-compact">
-    <h1 class="sr-only">今天</h1>
-    <div class="day-switch" role="group" aria-label="切換工作日">
-      <button type="button" class="icon-btn" data-action="wd-shift" data-dir="-1" aria-label="前一個工作日">${icon('left', 18, 2)}</button>
-      <div class="wd-label" aria-live="polite"><strong>${wdOfKey(wd)}工作日 · ${fmtMD(wd)}</strong><small>現在 ${other ? `${wdOf(now)} ${fmtMD(dateKey(now))} ` : ''}${fmtTime(now)}</small></div>
-      <button type="button" class="icon-btn" data-action="wd-shift" data-dir="1" aria-label="下一個工作日">${icon('right', 18, 2)}</button>
-    </div>
-    ${isAuto ? '' : '<button type="button" class="btn btn-line btn-sm" data-action="wd-auto">回到現在</button>'}
-    <span class="spacer"></span>
-    <button type="button" class="sync-chip" data-action="sync-open" aria-label="同步狀態：${esc(sum.line)}，點開看詳情" title="${esc(sum.line)}">${icon('cloud', 20, 1.9)}<i class="dot ${dot}" aria-hidden="true"></i></button>
-    <a class="avatar" href="#/settings" aria-label="我的：設定與資料">${icon('user', 22, 1.8)}</a>
-  </header>`;
 }
 
 // 一撳就記：食咗飯、瞓醒喇、去瞓。三格永遠喺狀態卡下面同一個位置、同一個次序，唔使入表格。

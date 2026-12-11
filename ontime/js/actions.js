@@ -342,16 +342,6 @@ function setFlag(ref, key, on, t) {
 // 只改「已驗證」打勾（時間線上的小勾勾、修改面板用）。
 export const setVerified = (ref, on, t) => setFlag(ref, 'verified', on, t);
 
-export function clearStepTime(wd, step) {
-  update((d) => {
-    const tg = findWorkdayTargets(d, wd);
-    if (['out', 'ride', 'arrive', 'leave', 'ride2', 'home'].includes(step) && tg.journey) {
-      d.journeys.find((x) => x.id === tg.journey.id)[step] = null;
-    }
-    if (step === 'clockOut' && tg.session) d.sessions.find((x) => x.id === tg.session.id).end = null;
-  });
-}
-
 // 修改單一時間之前先檢查：開始不能晚於結束、結束不能早於開始、不能在未來、同趟步驟不可亂序、不能撞班。
 // 所有修改入口（補登、時間線、桌面面板）共用這套規則。回傳 null 代表可以存；
 // 否則回傳 { reason, step?, prev?, other? }，畫面可以講清楚撞到邊一步、邊一班。
@@ -556,13 +546,6 @@ export function saveSleepPlan(id, planStart, planEnd) {
   return { ok: true, id };
 }
 
-export function updateSleep(id, patch) {
-  update((d) => {
-    const s = d.sleeps.find((x) => x.id === id);
-    if (s) Object.assign(s, patch);
-  });
-}
-
 // 手動指定所屬工作日（null = 按入睡日期）。只有這裡會設定 workdayManual。
 export function setSleepWorkday(id, wd) {
   update((d) => {
@@ -730,11 +713,6 @@ export function applyTemplate(tplId, keys) {
       d.dayMarks = d.dayMarks.filter((m) => m.date !== key);
     }
   });
-}
-
-export function addShift(jobId, key, startHHMM, endHHMM) {
-  const r = shiftFromTemplate({ start: startHHMM, end: endHHMM }, key);
-  update((d) => { d.shifts.push({ id: uid('sh'), jobId, ...r }); });
 }
 
 export function deleteShift(id) {

@@ -3,7 +3,6 @@
 import { MIN, HOUR, dateKey, dayStart, dayEnd, addDays, wdOfKey, at, fmtTime, fmtDur } from './time.js';
 
 export const STEPS = ['out', 'ride', 'arrive', 'clockIn', 'clockOut', 'ride2', 'home'];
-export const OPTIONAL_STEPS = new Set(['ride', 'ride2']);
 export const STEP_LABEL = {
   out: '出門', ride: '上車', arrive: '抵達', clockIn: '上班', clockOut: '下班',
   leave: '離開', ride2: '上車', home: '到家'
@@ -44,7 +43,6 @@ export function markFlag(rec, key, field, on) {
 // 你手動打勾、確認「這個時間是對的」：rec.verified = { start: true, ... }。沒有標記 = 還沒驗證。
 // 改時間不會自動取消打勾，要不要保留由你決定。
 export const isVerified = (rec, field) => isFlag(rec, 'verified', field);
-export const markVerified = (rec, field, on) => markFlag(rec, 'verified', field, on);
 
 // 時間線上的一個事件，對應的時間有沒有某個標記（目前只有 verified 已驗證）。計畫不算。
 function eventFlag(data, e, key) {
@@ -226,7 +224,6 @@ export function shiftForClockIn(data, t) {
 // 班次 = 一筆出勤（session）。補登時先選班次，只填「時：分」，日期由班次決定，不會跑去「現在」。
 export const SHIFT_FAR_MS = 12 * HOUR;
 const PRE_STEPS = new Set(['out', 'ride', 'arrive', 'clockIn']);
-const POST_STEPS = new Set(['clockOut', 'leave', 'ride2', 'home']);
 export const SHIFT_BOUND_STEPS = new Set(['out', 'ride', 'arrive', 'clockIn', 'break', 'clockOut', 'leave', 'ride2', 'home']);
 
 // 這一步「通常」落在班次的哪個時間附近（選日期、預設時間都靠它）。
@@ -459,11 +456,6 @@ export function sleepWorkdayChanges(data) {
     if (to !== sl.workdayDate) out.push({ id: sl.id, from: sl.workdayDate, to, start: t });
   }
   return out;
-}
-
-export function sleepActualMs(sl, now) {
-  if (sl.start == null) return null;
-  return (sl.end ?? now) - sl.start;
 }
 
 // ---------- 目前的工作日 ----------
@@ -1158,7 +1150,6 @@ export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
 // ---------- 整趟：七個時間一次過填 ----------
 // 同臨時版（commute-log-temp）一樣嘅做法：一個實際日期，下面七格鐘數，由上而下，
 // 鐘數細過上一格就當係隔天。原有、冇改過嘅格保持原本嘅時間，唔會因為改第二格而走位。
-export const TRIP_GROUPS = [['去程', ['out', 'ride', 'arrive']], ['上班', ['clockIn', 'clockOut']], ['回程', ['ride2', 'home']]];
 export const TRIP_JOURNEY_STEPS = ['out', 'ride', 'arrive', 'ride2', 'home'];
 const TRIP_GAP_MAX = 16 * HOUR;
 // 撞班時講清楚撞到邊一班、點樣處理（補登、時間線、整趟面板共用）。

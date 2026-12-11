@@ -1,6 +1,6 @@
 // 幾個頁面共用的片段：時間軸色條、工作日標籤。
 import { esc, icon, KIND } from '../ui.js';
-import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays, dayStart } from '../time.js';
+import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays } from '../time.js';
 import { intervalsAround, JOB_KINDS, jobKind } from '../logic.js';
 
 const LANES = [
@@ -147,10 +147,6 @@ export function syncSummary(sy = {}, st = {}) {
     // 冇開同步：灰點＋「只存本機」（之前係綠點，好似已經安全咗）。local 俾頂欄顯示字、俾備份提醒判斷。
     default: return { tone: 'off', short: '只存本機', line: '只存在這部裝置', detail: '沒有開雲端同步：紀錄已經儲存，但只在這部裝置。換機或清除瀏覽器資料前，請先到「我的」匯出備份。', actions: ['signin', 'settings'], local: true };
   }
-}
-
-export function emptyHint(title, body, actionHTML = '') {
-  return `<div class="empty"><div class="empty-title">${esc(title)}</div><p>${esc(body)}</p>${actionHTML}</div>`;
 }
 
 // me：手機每頁右上角都有「我的」入口（之前只有今天頁有）；電腦版側欄已有「我的 · 資料」，CSS 會收埋。

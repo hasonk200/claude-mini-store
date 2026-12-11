@@ -1,5 +1,5 @@
 import { esc, icon, seg } from '../ui.js';
-import { fmtTime, wdOf, fmtMD, dateKey, dayStart, DAY } from '../time.js';
+import { fmtTime, dateKey, dayStart, DAY } from '../time.js';
 import { status, demoMode } from '../store.js';
 import { sleepWorkdayChanges, JOB_KINDS, jobKind, nextJobColor, autoJobShort, JOB_SHORT_MIN, JOB_SHORT_MAX } from '../logic.js';
 import { syncState } from '../sync.js';
