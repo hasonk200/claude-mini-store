@@ -199,6 +199,7 @@
 7. **每次發版**：
    - `sw.js` 的 `VERSION` 加一（下一版是 2.39.0）。
    - 同時更新 `tests/r9-sw-cache-cleanup.test.mjs`：版本號、保留清單、要刪的舊快取清單。
+   - （2026-12 起改咗：三處版本號 `sw.js`、`js/app.js`、`package.json` 加 CHANGELOG、README 由測試核對，r9 舊快取清單唔使再改；步驟見 README「發佈新版本」。）
 8. **用戶真實資料不可以有任何風險**：
    - 匯入、清除、取代之前要先自動備份。
    - 示範模式用獨立資料庫（`?demo`，DB 名 `ontime-demo`）。

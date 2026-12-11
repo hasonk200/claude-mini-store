@@ -125,7 +125,7 @@ function reminderCard(prefs = {}) {
 export function settingsView(ctx) {
   const { data, ui } = ctx;
   const st = data.settings;
-  const ver = ui.appVersion || '2.41.0';
+  const ver = ui.appVersion;
   const profileSub = `${st.name ? `${esc(st.name)} · ` : ''}去程 ${esc(st.commuteOutMin ?? 45)} 分／回程 ${esc(st.commuteBackMin ?? 45)} 分`;
   return `${pageHead('我的', '個人設定、工作與資料', '', { me: false })}
     <div class="grid-2">

@@ -37,7 +37,9 @@ const SIDEBAR = ['today', 'timeline', 'week', 'meals', 'sleep', 'stats'];
 // 手機底欄：左邊係返工（今天、時間線、班表），右邊係生活（用餐、睡眠）同統計；「＋」保持喺正中。
 const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'], ['week', '班表', 'calendar'], ['+', '', 'plus'], ['meals', '用餐', 'meal'], ['sleep', '睡眠', 'moon'], ['stats', '統計', 'chart']];
 
-const APP_VERSION = '2.50.2';
+// 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
+// 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
+const APP_VERSION = '2.51.0';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -2201,7 +2203,7 @@ async function start() {
       location.reload();
     });
     sw.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'version') { ui.appVersion = e.data.version; if (ui.route === 'settings') render(); }
+      if (e.data && e.data.type === 'version' && e.data.version) { ui.appVersion = e.data.version; if (ui.route === 'settings') render(); }
     });
     sw.ready.then((r) => r.active?.postMessage('get-version')).catch(() => {});
     sw.register('./sw.js').then((reg) => {
