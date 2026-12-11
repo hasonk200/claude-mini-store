@@ -1,7 +1,7 @@
 import { esc, icon, seg } from '../ui.js';
 import { fmtTime, dateKey, dayStart, DAY } from '../time.js';
 import { status, demoMode } from '../store.js';
-import { sleepWorkdayChanges, JOB_KINDS, jobKind, nextJobColor, autoJobShort, JOB_SHORT_MIN, JOB_SHORT_MAX } from '../logic.js';
+import { sleepWorkdayChanges, JOB_KINDS, jobKind, jobShort, nextJobColor, autoJobShort, JOB_SHORT_MIN, JOB_SHORT_MAX } from '../logic.js';
 import { syncState } from '../sync.js';
 import { pageHead } from './shared.js';
 
@@ -13,7 +13,7 @@ function jobsCard(data, ui) {
   const editing = ui.jobEdit ? data.jobs.find((j) => j.id === ui.jobEdit) : null;
   const list = data.jobs.map((j) => {
     const used = data.sessions.some((s) => s.jobId === j.id);
-    return `<li><i class="sw k-${jobKind(j)}"></i><div><strong>${esc(j.name)}</strong><span>${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${esc(j.rate)}/小時` : ''}</span></div>
+    return `<li><i class="sw k-${jobKind(j)}"></i><div><strong>${esc(j.name)}</strong><span>簡稱「${esc(jobShort(j))}」 · ${PAY[j.payMode] || ''}${j.payMode === 'hourly' && j.rate != null ? ` · $${esc(j.rate)}/小時` : ''}</span></div>
       <button type="button" class="btn btn-line btn-sm" data-action="job-edit" data-id="${esc(j.id)}" aria-label="修改 ${esc(j.name)}">修改</button>
       ${used ? '' : `<button type="button" class="icon-btn icon-btn-sm" data-action="job-delete" data-id="${esc(j.id)}" aria-label="刪除 ${esc(j.name)}">${icon('trash', 16)}</button>`}</li>`;
   }).join('');

@@ -1,6 +1,6 @@
 // Calendar arithmetic uses local dates so overnight entries keep their wall clocks across DST.
 import { addDays, dateKey, fmtDayMD, fmtTime, fmtDurLong, fromInputs, normTime, HOUR, MIN, DAY } from './time.js';
-import { awakeSince, lastMeal, workdayOfSession, journeyOfSession, sleepByWorkday, sessionsOfWorkday, latestOpenSleep, STEPS, shiftsOfWorkday, tripState, currentWorkday, currentCycle } from './logic.js';
+import { awakeSince, lastMeal, workdayOfSession, journeyOfSession, sleepByWorkday, sessionsOfWorkday, latestOpenSleep, STEPS, shiftsOfWorkday, tripState, currentWorkday, currentCycle, shiftOf } from './logic.js';
 
 export function clockAt(date, raw) {
   const clock = normTime(raw);
@@ -114,6 +114,13 @@ export function missingSleepDays(data, now, count = 7) {
   const used = [];
   const overlapsExisting = (a, b) => (data.sleeps || []).some((x) => x.start != null && x.start < b && (x.end ?? now) > a)
     || used.some(([x, y]) => x < b && y > a);
+  const overlapsWork = (a, b) => (data.sessions || []).some((x) => {
+      if (x.start == null) return false;
+      const sh = shiftOf(data, x);
+      const end = x.end ?? (!x.endPending && sh && sh.end > now ? sh.end : now);
+      return x.start < b && end > a;
+    })
+    || (data.shifts || []).some((sh) => sh.start < b && sh.end > a);
   for (let i = 1; i <= count; i++) {
     const wd = addDays(today, -i);
     if (by[wd] != null) continue;
@@ -139,7 +146,7 @@ export function missingSleepDays(data, now, count = 7) {
     const r = clockRange(sd, st, et);
     if (!r || r.end > now) continue;
     const end = r.end;
-    if (overlapsExisting(r.start, end)) continue;
+    if (overlapsExisting(r.start, end) || overlapsWork(r.start, end)) continue;
     used.push([r.start, end]);
     rows.push({ wd, sd, st, et });
   }
@@ -447,11 +454,11 @@ export function tripNowStep(data, sh, st, now, { commuteCollapsed = false } = {}
 export function tripWorkBreakMs(st) {
   const ci = st.times?.clockIn;
   const co = st.times?.clockOut;
-  if (ci == null || co == null) return 0;
+  if (ci == null) return 0;
   return (st.trip?.session?.breaks || []).reduce((n, b) => {
     if (b.start == null || b.end == null) return n;
     const a = Math.max(b.start, ci);
-    const e = Math.min(b.end, co);
+    const e = co != null ? Math.min(b.end, co) : b.end;
     return e > a ? n + (e - a) : n;
   }, 0);
 }

@@ -625,6 +625,7 @@ export function workdayEvents(data, wd, now) {
   const sessions = sessionsOfWorkday(data, wd);
   for (const s of sessions) {
     const job = jobOf(data, s.jobId);
+    const jKind = jobKind(job);
     const sh = shiftOf(data, s);
     const j = journeyOfSession(data, s);
     if (j) {
@@ -632,16 +633,16 @@ export function workdayEvents(data, wd, now) {
         if (j[k] != null) ev.push({ t: j[k], step: k, kind: KIND_OF[k], icon: ICON_OF[k], title: k === 'ride' ? '去程搭車' : STEP_LABEL[k], detail: k === 'ride' ? rideDetail(j, 'ride') : undefined, ref: { type: 'journey', id: j.id, field: k } });
       }
     }
-    ev.push({ t: s.start, step: 'clockIn', kind: 'work', icon: 'bag', title: `上班 · ${job?.name ?? '工作'}`, ref: { type: 'session', id: s.id, field: 'start' } });
+    ev.push({ t: s.start, step: 'clockIn', kind: jKind, icon: 'bag', title: `上班 · ${job?.name ?? '工作'}`, ref: { type: 'session', id: s.id, field: 'start' } });
     for (const b of s.breaks || []) {
       ev.push({ t: b.start, kind: 'break', icon: 'cup', title: '休息', detail: b.end ? fmtDur(b.end - b.start) : '進行中', ref: { type: 'session', id: s.id, field: 'break' } });
     }
     if (s.end != null) {
-      ev.push({ t: s.end, step: 'clockOut', kind: 'work', icon: 'flag', title: '下班', detail: `本班 ${fmtShort(sessionWorkMs(s, now))}`, ref: { type: 'session', id: s.id, field: 'end' } });
+      ev.push({ t: s.end, step: 'clockOut', kind: jKind, icon: 'flag', title: '下班', detail: `本班 ${fmtShort(sessionWorkMs(s, now))}`, ref: { type: 'session', id: s.id, field: 'end' } });
     } else if (s.endPending) {
-      ev.push({ t: s.start, step: 'clockOut', kind: 'work', icon: 'flag', title: '待補收工', detail: '收工時間未知，點這裡補上', plan: true, pending: true, ref: { type: 'session', id: s.id, field: 'end' } });
+      ev.push({ t: s.start, step: 'clockOut', kind: jKind, icon: 'flag', title: '待補收工', detail: '收工時間未知，點這裡補上', plan: true, pending: true, ref: { type: 'session', id: s.id, field: 'end' } });
     } else if (sh) {
-      ev.push({ t: sh.end, step: 'clockOut', kind: 'work', icon: 'flag', title: '預計下班', plan: true, ref: { type: 'session', id: s.id, field: 'end' } });
+      ev.push({ t: sh.end, step: 'clockOut', kind: jKind, icon: 'flag', title: '預計下班', plan: true, ref: { type: 'session', id: s.id, field: 'end' } });
     }
     if (j) {
       for (const k of ['leave', 'ride2', 'home']) {
@@ -661,8 +662,9 @@ export function workdayEvents(data, wd, now) {
   for (const sh of shiftsOfWorkday(data, wd)) {
     if (usedShifts.has(sh.id)) continue;
     const job = jobOf(data, sh.jobId);
-    ev.push({ t: sh.start, kind: 'work', icon: 'bag', title: `預計上班 · ${job?.name ?? '工作'}`, plan: true, ref: { type: 'shift', id: sh.id } });
-    ev.push({ t: sh.end, kind: 'work', icon: 'flag', title: '預計下班', plan: true, ref: { type: 'shift', id: sh.id } });
+    const jKind = jobKind(job);
+    ev.push({ t: sh.start, kind: jKind, icon: 'bag', title: `預計上班 · ${job?.name ?? '工作'}`, plan: true, ref: { type: 'shift', id: sh.id } });
+    ev.push({ t: sh.end, kind: jKind, icon: 'flag', title: '預計下班', plan: true, ref: { type: 'shift', id: sh.id } });
   }
   for (const sl of data.sleeps) {
     if (sleepWorkday(sl, data) !== wd) continue;

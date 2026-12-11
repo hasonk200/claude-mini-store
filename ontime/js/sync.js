@@ -270,7 +270,7 @@ async function onUser(u) {
   stopRetry();
   if (unsub) { unsub(); unsub = null; }
   if (!user) {
-    set({ status: 'signin', user: null });
+    set({ status: syncWanted ? 'signin' : 'off', user: null });
     return;
   }
   set({ status: 'loading', user: { name: user.displayName || '', email: user.email || '' } });

@@ -95,7 +95,8 @@ export function statsView(ctx) {
   const jobs = [...new Set(st.sessions.map((s) => s.jobId))];
   // 篩選：用工作簡稱排成一行（太多就打橫捲），完整名稱喺 title。
   const filters = jobs.length > 1 ? `<div class="filter-row" role="group" aria-label="只看邊份工作">${[['all', '全部', '全部工作'], ...jobs.map((id) => { const j = jobOf(data, id); return [id, j ? jobShort(j) : '工作', j?.name ?? '工作']; })].map(([id, n, full]) => `<button type="button" class="btn btn-sm ${jobFilter === id ? 'btn-ink' : 'btn-line'}" data-action="stats-job" data-id="${esc(id)}" aria-pressed="${jobFilter === id}" title="${esc(full)}">${esc(n)}</button>`).join('')}</div>` : '';
-  const rows = st.sessions.filter((s) => jobFilter === 'all' || s.jobId === jobFilter).sort((a, b) => b.start - a.start).map((s) => {
+  const filtered = st.sessions.filter((s) => jobFilter === 'all' || s.jobId === jobFilter).sort((a, b) => b.start - a.start);
+  const rows = filtered.map((s) => {
     const split = Object.entries(splitWorkByDay(s, now));
     const job = jobOf(data, s.jobId);
     const wd = workdayOfSession(s, data);
@@ -107,7 +108,13 @@ export function statsView(ctx) {
       <td class="t-right"><button type="button" class="btn btn-line btn-sm" data-action="open-trip" data-wd="${wd}" data-sid="${esc(s.id)}">修改</button></td></tr>`;
   }).join('');
 
-  const cards = st.sessions.filter((s) => jobFilter === 'all' || s.jobId === jobFilter).sort((a, b) => b.start - a.start).map((s) => tripCard(data, s, now, ui.attOpen?.has(s.id))).join('');
+  const cards = filtered.map((s) => tripCard(data, s, now, ui.attOpen?.has(s.id))).join('');
+  const filtMs = filtered.reduce((a, s) => a + sessionWorkMs(s, now), 0);
+  const filtPay = filtered.reduce((a, s) => a + (sessionPay(s, now) || 0), 0);
+  const filtMissing = filtered.filter((s) => s.payMode === 'perOrder' && s.income == null).length;
+  const filtSub = jobFilter !== 'all' && jobs.length > 1
+    ? `<div class="filter-sum">目前篩選 <strong>${esc(jobOf(data, jobFilter)?.name || '工作')}</strong>：${filtered.length} 班 · ${fmtDur(filtMs)}${filtPay > 0 ? ` · ${money(filtPay)}` : ''}${filtMissing ? ` · ${filtMissing} 班未填` : ''}</div>`
+    : '';
 
   const hasHourly = st.sessions.some((s) => s.payMode === 'hourly');
   const totalPay = (hasHourly ? st.hourlyPay : 0) + (st.perOrderCount ? st.income : 0);
@@ -122,7 +129,7 @@ export function statsView(ctx) {
       ${hasHourly
         ? `<div class="card kpi k-work-soft"><span>計薪 · 時薪</span><strong>${money(st.hourlyPay)}</strong><small>${st.hourlyKnown ? '用每班的計薪快照' : '部分班次未設時薪'}</small></div>`
         : `<div class="card kpi"><span>平均每班工時</span><strong>${st.sessions.length ? fmtDur(st.workMs / st.sessions.length) : '—'}</strong><small>${st.sessions.length} 班</small></div>`}
-      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單 · ${missingOrders} 班未填` : '沒有按單班次'}</small></div>
+      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單${missingOrders ? ` · ${missingOrders} 班未填` : ''}` : '沒有按單班次'}</small></div>
       <div class="card kpi k-commute-soft"><span>通勤</span><strong>${fmtDur(st.commuteMs)}</strong><small>只計完整路程</small></div>
       <div class="card kpi k-sleep-soft"><span>平均睡眠</span><strong>${sleep.avg == null ? '—' : fmtDur(sleep.avg)}</strong><small>${sleep.count} 天有完整紀錄</small></div>
     </section>
@@ -130,7 +137,7 @@ export function statsView(ctx) {
       <div class="card-fold-body"><div class="legend"><span><i class="sw k-work"></i>前一工作日帶過來</span><span><i class="sw k-work-light"></i>當天開始</span></div>
       <div class="bars ${ui.statsPeriod === 'month' ? 'bars-dense' : ''}">${bars}</div>
       <p class="fine">這裡按實際發生的日曆日計，包括上一段期間開始、跨午夜進來的夜班，所以加起來可能跟上面「按開班日」的實際工時不一樣。</p></div></details>
-    <section class="card card-flush"><div class="card-head"><h2 class="card-title">出勤明細</h2>${filters}</div>
+    <section class="card card-flush"><div class="card-head"><h2 class="card-title">出勤明細</h2>${filters}${filtSub}</div>
       ${!isDesktop && rows ? `<ul class="trip-cards">${cards}</ul>` : rows ? `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">實際開工日</th><th scope="col">工作</th><th scope="col">實際時段</th><th scope="col">工時（分日）</th><th scope="col">計算方式</th><th scope="col" class="t-right">收入</th><th scope="col" class="t-right">操作</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted pad">這段期間沒有出勤紀錄。</p>'}
     </section>`;
 }

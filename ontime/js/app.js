@@ -1,4 +1,4 @@
-import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, backupReminder, BACKUP_SNOOZE } from './planning.js';
+import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, tripWorkBreakMs, backupReminder, BACKUP_SNOOZE } from './planning.js';
 import { rangeText } from './views/planning.js';
 import { backupCSV } from './backup.js';
 import { readTemp, tempPreview, importTemp } from './temp-import.js';
@@ -39,7 +39,7 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 
 // 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
 // 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
-const APP_VERSION = '2.51.0';
+const APP_VERSION = '2.52.0';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -365,6 +365,7 @@ function render() {
     if (focusedName) view.querySelector(`[name="${CSS.escape(focusedName)}"]`)?.focus();
     else if (keep) view.querySelector(keep)?.focus({ preventScroll: true });
     fixLabels();
+    scrollWeekTrack(view);
     enhanceTimeInputs(view);
   }
   document.querySelectorAll('[data-route]').forEach((a) => {
@@ -384,6 +385,21 @@ function render() {
   const dot = sum.tone === 'warn' ? 'is-warn' : sum.tone === 'ok' ? 'k-ok' : 'is-off';
   const sub = sy.status === 'cloud' && sy.user ? `${esc(sy.user.email)}${sy.lastSync ? ' · ' + fmtTime(sy.lastSync) : ''}` : cloudOn ? esc(sy.message || '離線也能記錄') : `${st.lastSaved ? `最後儲存 ${fmtTime(st.lastSaved)} · ` : ''}<a href="#/settings">登入 Google 同步</a>`;
   $('#sync-card').innerHTML = `<span class="sync-line"><i class="dot ${dot}"></i>${line}</span><span class="fine">${sub}</span>`;
+}
+
+function scrollWeekTrack(view) {
+  if (ui.route !== 'week' || ui.weekTab === 'plan') { scrollWeekTrack.key = ''; return; }
+  const key = `${ui.weekMode}:${ui.weekOffset}`;
+  if (scrollWeekTrack.key === key) return;
+  scrollWeekTrack.key = key;
+  const wrap = view.querySelector('.wk-scroll-wrap .table-wrap');
+  const track = view.querySelector('.wk-track');
+  if (!wrap || !track || wrap.scrollWidth <= wrap.clientWidth + 4) return;
+  const pcts = [...view.querySelectorAll('.wk-track .seg-bar, .wk-track .now-line')]
+    .map((el) => parseFloat(el.style.left)).filter(Number.isFinite);
+  if (!pcts.length) return;
+  const minPct = Math.max(0, Math.min(...pcts) - 4);
+  wrap.scrollLeft = Math.max(0, (minPct / 100) * track.clientWidth);
 }
 
 // 按實際寬度隱藏會互相重疊的時間刻度；午夜的刻度優先保留。
@@ -1011,12 +1027,12 @@ const handlers = {
   },
   'batch-toggle': () => { ui.batch = !ui.batch; ui.batchDays = []; render(); },
   'batch-clear': () => { ui.batchDays = []; render(); },
-  'batch-off': () => { store.update(d=>{for(const k of ui.batchDays) if(!d.dayMarks.some(m=>m.date===k)) d.dayMarks.push({date:k,kind:'off'});}); ui.batchDays = []; toast('已更新休假'); },
+  'batch-off': () => { store.update(d=>{for(const k of ui.batchDays) if(!d.dayMarks.some(m=>m.date===k)) d.dayMarks.push({date:k,kind:'off'});}); ui.batchDays = []; toastUndo('已更新休假'); },
   'tpl-apply': (el) => {
     const keys = ui.batch ? ui.batchDays : ui.calDay ? [ui.calDay] : [];
     act.applyTemplate(el.dataset.id, keys);
     if (ui.batch) ui.batchDays = [];
-    toast(`已建立 ${keys.length} 天的班次`);
+    toastUndo(`已建立 ${keys.length} 天的班次`);
   },
   'tpl-delete': (el) => { act.deleteTemplate(el.dataset.id); render(); toastUndo('已刪除範本'); },
   'day-off': (el) => act.toggleDayOff(el.dataset.key),
@@ -1046,8 +1062,13 @@ const handlers = {
     if (!last) return;
     let start = fromInputs(dateKey(now), fmtTime(last.start));
     if (start <= now) start = fromInputs(addDays(dateKey(now), 1), fmtTime(last.start));
-    act.addSleepPlan(start, start + (last.end - last.start));
-    toast(`已建立計畫 ${fmtTime(start)} 開始`);
+    const end = start + (last.end - last.start);
+    if ((d.sleeps || []).some((s) => s.start == null && s.planStart != null && s.planEnd != null && s.planStart < end && s.planEnd > start)) {
+      toast('這個時段已經有睡眠計畫');
+      return;
+    }
+    act.addSleepPlan(start, end);
+    toastUndo(`已建立計畫 ${fmtTime(start)} 開始`);
   },
   // 計畫餐確認食咗。「提早確認」（未到時間，喺 ⋯ 入面）就記低現在嘅時間，一次過改，復原一撳返轉頭。
   'meal-confirm': (el) => {
@@ -1551,7 +1572,8 @@ function saveTripNow(sh, st, on, pay) {
   if (!r.ok) { toast(tripErrorText(r)); render(); return false; }
   ui.sheet = null;
   lastView = ''; lastSheet = null;
-  toastUndo(`已儲存整趟${st.summary.work != null ? ` · 上班 ${fmtDur(st.summary.work)}` : ''}`);
+  const netWork = st.summary.work != null ? Math.max(0, st.summary.work - tripWorkBreakMs(st)) : null;
+  toastUndo(`已儲存整趟${netWork != null ? ` · 上班 ${fmtDur(netWork)}` : ''}`);
   render();
   return true;
 }

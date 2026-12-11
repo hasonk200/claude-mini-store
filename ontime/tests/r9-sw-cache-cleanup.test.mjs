@@ -48,7 +48,7 @@ test('V1：設定頁顯示嘅版本就係 App 自己嘅版本，冇寫死舊版�
 });
 
 // 舊版快取清單：發新版唔使改呢度，而家嘅版本自動由 sw.js 讀。
-const OLD = ['ontime-2.24.0', 'ontime-2.25.0', 'ontime-2.26.0', 'ontime-2.27.0', 'ontime-2.28.0', 'ontime-2.29.0', 'ontime-2.30.0', 'ontime-2.31.0', 'ontime-2.32.0', 'ontime-2.33.0', 'ontime-2.34.0', 'ontime-2.35.0', 'ontime-2.36.0', 'ontime-2.37.0', 'ontime-2.37.1', 'ontime-2.38.0', 'ontime-2.39.0', 'ontime-2.40.0', 'ontime-2.41.0', 'ontime-2.42.0', 'ontime-2.43.0', 'ontime-2.44.0', 'ontime-2.45.0', 'ontime-2.45.1', 'ontime-2.46.0', 'ontime-2.47.0', 'ontime-2.48.0', 'ontime-2.48.1', 'ontime-2.49.0', 'ontime-2.50.0', 'ontime-2.50.1', 'ontime-2.50.2'];
+const OLD = ['ontime-2.24.0', 'ontime-2.25.0', 'ontime-2.26.0', 'ontime-2.27.0', 'ontime-2.28.0', 'ontime-2.29.0', 'ontime-2.30.0', 'ontime-2.31.0', 'ontime-2.32.0', 'ontime-2.33.0', 'ontime-2.34.0', 'ontime-2.35.0', 'ontime-2.36.0', 'ontime-2.37.0', 'ontime-2.37.1', 'ontime-2.38.0', 'ontime-2.39.0', 'ontime-2.40.0', 'ontime-2.41.0', 'ontime-2.42.0', 'ontime-2.43.0', 'ontime-2.44.0', 'ontime-2.45.0', 'ontime-2.45.1', 'ontime-2.46.0', 'ontime-2.47.0', 'ontime-2.48.0', 'ontime-2.48.1', 'ontime-2.49.0', 'ontime-2.50.0', 'ontime-2.50.1', 'ontime-2.50.2', 'ontime-2.51.0'];
 
 test('activate：刪 ontime 舊版快取，保留目前版本、字體和其他 App 的快取', async () => {
   const current = `ontime-${loadSW([]).version}`;
