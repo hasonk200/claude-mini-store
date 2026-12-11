@@ -1,14 +1,16 @@
 // 幾個頁面共用的片段：時間軸色條、工作日標籤。
 import { esc, icon, KIND } from '../ui.js';
-import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays, dayStart } from '../time.js';
-import { intervalsAround } from '../logic.js';
+import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays } from '../time.js';
+import { intervalsAround, JOB_KINDS, jobKind } from '../logic.js';
 
 const LANES = [
-  ['work', '工作', ['work', 'deliv']],
+  ['work', '工作', JOB_KINDS],
   ['commute', '通勤', ['commute']],
   ['meal', '用餐', ['meal']],
   ['sleep', '睡眠', ['sleep']]
 ];
+// 疊色次序：睡眠墊底，所有工作顏色同一層，通勤、用餐喺面。
+const BAND_ORDER = { sleep: 0, ...Object.fromEntries(JOB_KINDS.map((k) => [k, 1])), commute: 2, meal: 3 };
 
 export function pct(t, a, b) {
   return `${(((t - a) / (b - a)) * 100).toFixed(2)}%`;
@@ -89,29 +91,37 @@ export function bandItems(data, a, b, now) {
   return out;
 }
 
+// 「可能在睡」：漏按去瞓時，由最後一次肯定醒住到而家嘅淡色一段（只係畫面提示，唔係紀錄，唔計任何時數）。
+function maybeSeg(maybe, a, b) {
+  if (!maybe || maybe.b <= a || maybe.a >= b || maybe.b <= maybe.a) return null;
+  return { a: Math.max(maybe.a, a), b: Math.min(maybe.b, b) };
+}
+const MAYBE_TITLE = (m) => `可能在睡 ${fmtTime(m.a)}–${fmtTime(m.b)}（未記錄，撳「我瞓醒喇」補上）`;
+
 // 單一色條（手機）或分行色條（桌面）。
-export function ribbon(data, a, b, now, { lanes = false } = {}) {
+export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
   const items = bandItems(data, a, b, now);
+  const mb = maybeSeg(maybe, a, b);
+  const maybeHTML = mb ? `<div class="seg-bar k-sleep is-maybe" style="left:${pct(mb.a, a, b)};width:${(((mb.b - mb.a) / (b - a)) * 100).toFixed(2)}%" title="${esc(MAYBE_TITLE(mb))}">${lanes && (mb.b - mb.a) / (b - a) > 0.12 ? '<span>可能在睡</span>' : ''}</div>` : '';
   const ticks = ticksFor(a, b, lanes);
   const showNow = now > a && now < b;
   const nowMark = showNow ? `<div class="now-line" style="left:${pct(now, a, b)}"><span class="now-pill">現在 ${fmtTime(now)}</span></div>` : '';
   const grid = ticks.map((t) => `<div class="tick-line${t.mid ? ' is-mid' : ''}" style="left:${pct(t.t, a, b)}"></div>`).join('');
   const labels = tickLabels(ticks, a, b, 2000);
   if (!lanes) {
-    const order = { sleep: 0, work: 1, deliv: 1, commute: 2, meal: 3 };
-    const segs = items.sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9)).map((x) => segHTML({ ...x, label: '' }, a, b)).join('');
-    return `<div class="ribbon"><div class="ribbon-track">${grid}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
+    const segs = items.sort((x, y) => (BAND_ORDER[x.kind] ?? 9) - (BAND_ORDER[y.kind] ?? 9)).map((x) => segHTML({ ...x, label: '' }, a, b)).join('');
+    return `<div class="ribbon"><div class="ribbon-track">${grid}${maybeHTML}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
   }
   const rows = LANES.map(([key, label, kinds]) => {
     const segs = items.filter((x) => kinds.includes(x.kind)).map((x) => segHTML(x, a, b)).join('');
-    return `<div class="lane"><span class="lane-name">${label}</span><div class="lane-track">${grid}${segs}</div></div>`;
+    return `<div class="lane"><span class="lane-name">${label}</span><div class="lane-track">${grid}${key === 'sleep' ? maybeHTML : ''}${segs}</div></div>`;
   }).join('');
   const empty = items.length ? '' : '<div class="lanes-empty"><span>這段時間還沒有紀錄</span></div>';
   return `<div class="lanes${items.length ? '' : ' is-empty'}"><div class="lane-head"><span></span><div class="lane-labels">${labels}</div></div>${rows}<div class="lanes-now">${nowMark}${empty}</div></div>`;
 }
 
 export function legend(withPlan = true, data = null) {
-  const jobs = data && data.jobs.length ? data.jobs.map((j) => [j.color === 'deliv' ? 'deliv' : 'work', j.name]) : [['work', '工作']];
+  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), j.name]) : [['work', '工作']];
   const items = [...jobs, ['commute', '通勤'], ['meal', '用餐'], ['sleep', '睡眠']];
   return `<div class="legend">${items.map(([k, l]) => `<span><i class="sw k-${k}"></i>${esc(l)}</span>`).join('')}${withPlan ? '<span><i class="sw is-plan-sw"></i>計畫</span><span><i class="sw is-unknown-sw"></i>未記錄</span>' : ''}</div>`;
 }
@@ -134,16 +144,15 @@ export function syncSummary(sy = {}, st = {}) {
     case 'offline': return { tone: 'off', short: '待同步', line: '已存在這部裝置，待同步', detail: sy.message || '離線中，連線後會自動上傳。', actions: ['retry'] };
     case 'error': return { tone: 'warn', short: '同步失敗', line: '已存在這部裝置，待同步', detail: sy.message || '同步失敗，稍後會再試。', actions: ['retry', 'settings'] };
     case 'full': return { tone: 'warn', short: '雲端已滿', line: '已存在這部裝置，待同步', detail: sy.message || '雲端空間不足：請匯出備份，再刪除舊紀錄。', actions: ['settings'] };
-    default: return { tone: 'ok', short: '已存本機', line: '已存在這部裝置', detail: '沒有開雲端同步，紀錄只在這部裝置。', actions: ['signin'] };
+    // 冇開同步：灰點＋「只存本機」（之前係綠點，好似已經安全咗）。local 俾頂欄顯示字、俾備份提醒判斷。
+    default: return { tone: 'off', short: '只存本機', line: '只存在這部裝置', detail: '沒有開雲端同步：紀錄已經儲存，但只在這部裝置。換機或清除瀏覽器資料前，請先到「我的」匯出備份。', actions: ['signin', 'settings'], local: true };
   }
 }
 
-export function emptyHint(title, body, actionHTML = '') {
-  return `<div class="empty"><div class="empty-title">${esc(title)}</div><p>${esc(body)}</p>${actionHTML}</div>`;
-}
-
-export function pageHead(title, sub, right = '') {
-  return `<header class="page-head"><div class="page-head-text"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${right ? `<div class="page-head-tools">${right}</div>` : ''}</header>`;
+// me：手機每頁右上角都有「我的」入口（之前只有今天頁有）；電腦版側欄已有「我的 · 資料」，CSS 會收埋。
+export function pageHead(title, sub, right = '', { me = true } = {}) {
+  const meLink = me ? `<a class="avatar page-me" href="#/settings" aria-label="我的：設定與資料">${icon('user', 22, 1.8)}</a>` : '';
+  return `<header class="page-head${me ? ' has-me' : ''}"><div class="page-head-text"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${meLink}${right ? `<div class="page-head-tools">${right}</div>` : ''}</header>`;
 }
 
 export function dayNav(action, label, sub = '') {
@@ -178,9 +187,10 @@ const PHASE_NAME = { night: '夜晚', dawn: '清晨', day: '日間', dusk: '黃�
 export const phaseName = (t) => PHASE_NAME[phaseOf(t)];
 
 // 手機：一條橫向時間帶。上面係鐘數，中間係色條（睡眠、通勤、上班、食飯、計畫），下面係標籤，而家有一條指針。
-const TAG = { sleep: '瞓', work: '上班', deliv: '上班', commute: '通勤', meal: '食' };
-export function dayBand(data, a, b, now) {
+const TAG = { sleep: '瞓', ...Object.fromEntries(JOB_KINDS.map((k) => [k, '上班'])), commute: '通勤', meal: '食' };
+export function dayBand(data, a, b, now, { maybe = null } = {}) {
   const items = bandItems(data, a, b, now);
+  const mb = maybeSeg(maybe, a, b);
   const ticks = ticksFor(a, b, true);
   const nowIn = now > a && now < b;
   const fNow = nowIn ? (now - a) / (b - a) : -1;
@@ -197,40 +207,43 @@ export function dayBand(data, a, b, now) {
     const anchor = f < 0.04 ? '0' : f > 0.96 ? '-100%' : '-50%';
     return `<span class="band-hour${t.mid ? ' is-mid' : ''}" style="left:${(f * 100).toFixed(2)}%;transform:translateX(${anchor})">${t.mid ? '00' : esc(fmtTime(t.t).slice(0, 2))}</span>`;
   }).join('');
-  const order = { sleep: 0, work: 1, deliv: 1, commute: 2, meal: 3 };
-  const segs = items.sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9)).map((x) => {
+  const segs = items.sort((x, y) => (BAND_ORDER[x.kind] ?? 9) - (BAND_ORDER[y.kind] ?? 9)).map((x) => {
     const s0 = Math.max(x.a, a);
     const e0 = Math.min(x.b, b);
     const w = ((e0 - s0) / (b - a)) * 100;
     return `<span class="band-seg k-${x.kind}${x.plan ? ' is-plan' : ''}" style="left:${pct(s0, a, b)};width:${Math.max(w, 0.6).toFixed(2)}%" title="${esc(KIND[x.kind]?.label || '')} ${fmtTime(x.a)}–${fmtTime(x.b)}${x.plan ? '（計畫）' : ''}"></span>`;
   }).join('');
+  const maybeHTML = mb ? `<span class="band-seg k-sleep is-maybe" style="left:${pct(mb.a, a, b)};width:${Math.max(((mb.b - mb.a) / (b - a)) * 100, 0.6).toFixed(2)}%" title="${esc(MAYBE_TITLE(mb))}"></span>` : '';
   // 標籤：同類別（例如班內休息拆開嘅兩段上班）唔重複畫兩次「上班」，騰出空位俾食飯同通勤。
-  const cand = items.filter((x) => TAG[x.kind]).map((x) => {
+  // 「可能在睡」排最前，有位就一定寫出嚟。
+  const maybeCand = mb ? [{ x: { kind: 'sleep', maybe: true, plan: true }, mid: ((((mb.a + mb.b) / 2) - a) / (b - a)) * 100, w: ((mb.b - mb.a) / (b - a)) * 100 }] : [];
+  const cand = [...maybeCand, ...items.filter((x) => TAG[x.kind]).map((x) => {
     const s0 = Math.max(x.a, a);
     const e0 = Math.min(x.b, b);
     const mid = (((s0 + e0) / 2 - a) / (b - a)) * 100;
     return { x, mid, w: ((e0 - s0) / (b - a)) * 100 };
-  }).filter((c) => c.w >= 5 || c.x.kind === 'meal').sort((p, q) => (p.x.plan ? 1 : 0) - (q.x.plan ? 1 : 0) || q.w - p.w);
+  }).filter((c) => c.w >= 5 || c.x.kind === 'meal')].sort((p, q) => (q.x.maybe ? 1 : 0) - (p.x.maybe ? 1 : 0) || (p.x.plan ? 1 : 0) - (q.x.plan ? 1 : 0) || q.w - p.w);
+  const tagText = (x) => (x.maybe ? '可能在睡' : TAG[x.kind]);
   const kept = [];
   const seenLabels = new Set();
   for (const c of cand) {
-    const tagKey = `${TAG[c.x.kind]}:${c.x.plan ? 'p' : 'r'}`;
+    const tagKey = c.x.maybe ? 'maybe' : `${TAG[c.x.kind]}:${c.x.plan ? 'p' : 'r'}`;
     if (seenLabels.has(tagKey)) continue;
-    const half = (TAG[c.x.kind].length * 3.4 + 2.4);
+    const half = (tagText(c.x).length * 3.4 + 2.4);
     if (kept.some((k) => Math.abs(k.mid - c.mid) < half + k.half)) continue;
     seenLabels.add(tagKey);
     kept.push({ ...c, half });
   }
   const tags = kept.map((c) => {
     const anchor = c.mid < 5 ? '0' : c.mid > 95 ? '-100%' : '-50%';
-    return `<span class="band-tag k-${c.x.kind}${c.x.plan ? ' is-plan' : ''}" style="left:${c.mid.toFixed(2)}%;transform:translateX(${anchor})">${TAG[c.x.kind]}</span>`;
+    return `<span class="band-tag k-${c.x.kind}${c.x.plan ? ' is-plan' : ''}${c.x.maybe ? ' is-maybe' : ''}" style="left:${c.mid.toFixed(2)}%;transform:translateX(${anchor})">${tagText(c.x)}</span>`;
   }).join('');
   const needle = nowIn ? `<span class="band-now" style="left:${pct(now, a, b)}"><b style="transform:translateX(${fNow < 0.12 ? '0' : fNow > 0.88 ? '-100%' : '-50%'})">而家 ${fmtTime(now)}</b></span>` : '';
-  const label = `由 ${wdOf(a)} ${fmtTime(a)} 到 ${wdOf(b)} ${fmtTime(b)}；${items.filter((x) => !x.plan).length} 段紀錄`;
-  const emptyMsg = items.length ? '' : '<span class="band-empty" aria-hidden="true">這段時間未有紀錄</span>';
+  const label = `由 ${wdOf(a)} ${fmtTime(a)} 到 ${wdOf(b)} ${fmtTime(b)}；${items.filter((x) => !x.plan).length} 段紀錄${mb ? `；${fmtTime(mb.a)} 之後可能在睡（未記錄）` : ''}`;
+  const emptyMsg = items.length || mb ? '' : '<span class="band-empty" aria-hidden="true">這段時間未有紀錄</span>';
   return `<div class="band" role="img" aria-label="${esc(label)}">
     <div class="band-hours" aria-hidden="true">${hours}</div>
-    <div class="band-track">${grid}${segs}${emptyMsg}${needle}</div>
+    <div class="band-track">${grid}${maybeHTML}${segs}${emptyMsg}${needle}</div>
     <div class="band-tags" aria-hidden="true">${tags}</div>
   </div>`;
 }

@@ -1,6 +1,7 @@
 // 第二輪 2：列表直接修改——點整筆就打開修改面板；刪除放在面板裡做次要動作；
 // 剛改好的那一筆在原位亮一下（is-flash）。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';
@@ -24,7 +25,8 @@ test('最近睡眠（手機）：每筆是可點的一行，列表上沒有刪�
   const html = sleepView({ data: data(), now, ui: { drafts: {}, flash: 'sleep:a' }, wd: '2026-10-24', isDesktop: false });
   assert.match(html, /<li class="is-flash"><button type="button" class="rec-row" data-action="sleep-open" data-id="a"/);
   assert.match(html, /已更新/);
-  assert.match(html, /<li class="row-click" data-action="sleep-open" data-id="p">/);
+  // 下一次計畫寫喺計畫卡標題，撳旁邊筆仔就改（下面清單唔再重複同一個計畫）。
+  assert.match(html, /<button type="button" class="icon-btn icon-btn-sm" data-action="sleep-open" data-id="p" aria-label="修改下一次計畫">/);
   assert.doesNotMatch(html, /data-action="sleep-delete"/);
 });
 

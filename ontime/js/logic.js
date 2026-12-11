@@ -1,9 +1,8 @@
 // 作息規則：純函式，不碰畫面和儲存，方便測試。
 // data = { jobs, shifts, sessions, journeys, meals, sleeps, dayMarks, settings }
-import { MIN, HOUR, dateKey, dayStart, dayEnd, addDays, wdOfKey, at, fmtTime } from './time.js';
+import { MIN, HOUR, dateKey, dayStart, dayEnd, addDays, wdOfKey, at, fmtTime, fmtDur } from './time.js';
 
 export const STEPS = ['out', 'ride', 'arrive', 'clockIn', 'clockOut', 'ride2', 'home'];
-export const OPTIONAL_STEPS = new Set(['ride', 'ride2']);
 export const STEP_LABEL = {
   out: '出門', ride: '上車', arrive: '抵達', clockIn: '上班', clockOut: '下班',
   leave: '離開', ride2: '上車', home: '到家'
@@ -44,7 +43,6 @@ export function markFlag(rec, key, field, on) {
 // 你手動打勾、確認「這個時間是對的」：rec.verified = { start: true, ... }。沒有標記 = 還沒驗證。
 // 改時間不會自動取消打勾，要不要保留由你決定。
 export const isVerified = (rec, field) => isFlag(rec, 'verified', field);
-export const markVerified = (rec, field, on) => markFlag(rec, 'verified', field, on);
 
 // 時間線上的一個事件，對應的時間有沒有某個標記（目前只有 verified 已驗證）。計畫不算。
 function eventFlag(data, e, key) {
@@ -99,7 +97,10 @@ export function dayBoundaries(data) {
 
 // 某一刻屬於哪個工作日；附近沒有主睡眠紀錄時回傳 null，由呼叫者用舊規則。
 export function dayOf(data, t) {
-  const bs = dayBoundaries(data);
+  return dayOfIn(dayBoundaries(data), t);
+}
+// 同 dayOf 一樣，但用預先計好嘅起床邊界（一次過計好多筆時用，唔使逐筆重新檢查睡眠紀錄）。
+function dayOfIn(bs, t) {
   let lo = 0;
   let hi = bs.length - 1;
   let found = -1;
@@ -112,7 +113,7 @@ export function dayOf(data, t) {
 }
 
 // 補登時揀咗嘅工作日（workdayManual）優先；即時按掣的紀錄才用起床邊界推算。
-export const workdayOfSession = (s, data) => (s.workdayManual && s.workdayDate) || (data && dayOf(data, s.start)) || dateKey(s.start);
+export const workdayOfSession = (s, data, bs) => (s.workdayManual && s.workdayDate) || (data && dayOfIn(bs || dayBoundaries(data), s.start)) || dateKey(s.start);
 // 補舊班時收工留空 = 「待補收工」（endPending）：不是正在上班，也不會把工時一路算到現在。
 // 只有「收工留空、又沒標待補」的才是進行中的那一班。
 export const OPEN_LIMIT = 16 * HOUR;
@@ -154,8 +155,57 @@ export function shiftOf(data, s) {
   return s && s.shiftId ? data.shifts.find((x) => x.id === s.shiftId) || null : null;
 }
 
+// 提早下班：進行中那班有對應排班，而且現在比排班下班早 30 分鐘以上，就回傳 { shift, ms }（ms = 還差幾耐）。
+// 冇排班、或者正常時間下班，回傳 null（唔使確認）。
+export const EARLY_OUT_MS = 30 * MIN;
+export function earlyClockOut(data, now) {
+  const s = activeSession(data);
+  const sh = s ? shiftOf(data, s) : null;
+  if (!sh || sh.end == null || sh.end - now < EARLY_OUT_MS) return null;
+  return { shift: sh, ms: sh.end - now };
+}
+
 export function jobOf(data, id) {
   return data.jobs.find((j) => j.id === id) || null;
+}
+
+// 工作顏色：「work」（橙）和「deliv」（綠）沿用原本意思；第 3 份工作起有多 4 種可揀，
+// 唔會再同第 1 份撞色。未知或舊資料一律當橙色，所以舊紀錄唔使搬資料。
+export const JOB_KINDS = ['work', 'deliv', 'blue', 'purple', 'slate', 'pink'];
+export const isJobKind = (k) => JOB_KINDS.includes(k);
+export function jobKind(job) {
+  return isJobKind(job?.color) ? job.color : 'work';
+}
+// 新工作預設用未用過嘅第一隻顏色；全部用晒先返去橙色。
+export function nextJobColor(jobs = []) {
+  const used = new Set(jobs.map(jobKind));
+  return JOB_KINDS.find((k) => !used.has(k)) || 'work';
+}
+
+// 工作簡稱：月曆、色條、圖例、篩選掣用（長名喺手機會擠扁）。
+// 自己填咗（2–6 個字）就用；冇填就自動：中文（或日韓文）開頭攞頭 4 個字，遇到空格、符號就停；
+// 英文開頭攞第一個字，8 個字母以內原樣，太長就截 7 個加「…」。完整名稱照舊用喺列表、面板同提示。
+export const JOB_SHORT_MIN = 2;
+export const JOB_SHORT_MAX = 6;
+const CJK_CHAR = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/u;
+export function autoJobShort(name) {
+  const s = String(name ?? '').trim();
+  if (!s) return '工作';
+  const chars = [...s];
+  if (CJK_CHAR.test(chars[0])) {
+    let out = '';
+    for (const c of chars) {
+      if (!CJK_CHAR.test(c) || [...out].length >= 4) break;
+      out += c;
+    }
+    return out;
+  }
+  const word = [...(s.split(/[\s／/（(，,、·・|]+/u)[0] || s)];
+  return word.length <= 8 ? word.join('') : `${word.slice(0, 7).join('')}…`;
+}
+export function jobShort(job) {
+  const own = String(job?.short ?? '').trim();
+  return own || autoJobShort(job?.name);
 }
 
 // 為「現在上班」找合適的排班：前後四小時內、還沒有實際出勤連結的班次。
@@ -174,7 +224,6 @@ export function shiftForClockIn(data, t) {
 // 班次 = 一筆出勤（session）。補登時先選班次，只填「時：分」，日期由班次決定，不會跑去「現在」。
 export const SHIFT_FAR_MS = 12 * HOUR;
 const PRE_STEPS = new Set(['out', 'ride', 'arrive', 'clockIn']);
-const POST_STEPS = new Set(['clockOut', 'leave', 'ride2', 'home']);
 export const SHIFT_BOUND_STEPS = new Set(['out', 'ride', 'arrive', 'clockIn', 'break', 'clockOut', 'leave', 'ride2', 'home']);
 
 // 這一步「通常」落在班次的哪個時間附近（選日期、預設時間都靠它）。
@@ -344,6 +393,38 @@ export function latestOpenSleep(data) {
   return data.sleeps.filter((s) => s.start != null && s.end == null).sort((a, b) => b.start - a.start)[0] || null;
 }
 
+// 畫面上嘅「主睡眠」：瞓夠 3 個鐘（同「瞓醒喇」嘅「同上次一樣」一樣），或者自己勾咗「當作工作日分界」。
+// 睡眠頁頂大字、睡眠計畫預設、「沿用」都用佢，唔會俾 36 分鐘嘅午睡搶咗位（午睡照記、照計）。
+// 注意：工作日分界另外用上面嘅 MAIN_SLEEP_MS（4 個鐘），兩樣唔好混埋。
+export const LONG_SLEEP_MS = 3 * HOUR;
+export const isLongSleep = (s) => s?.start != null && s?.end != null && (s.end - s.start >= LONG_SLEEP_MS || s.mainSleep === true);
+// 已完成嘅主睡眠，最近瞓醒嗰覺排先。
+export function mainSleeps(data, limit = Infinity) {
+  return data.sleeps.filter(isLongSleep).sort((a, b) => b.end - a.end).slice(0, limit);
+}
+// 「沿用最近一次」抄邊一覺：最近一次主睡眠（午睡唔計）；未有主睡眠（例如啱啱開始用、只記過小睡）
+// 就照舊用最近一次睡眠，個掣唔會因此唔見。睡眠頁個掣同埋撳落去嘅動作都用呢個，顯示同實際抄嘅一定一樣。
+export function sleepToReuse(data) {
+  return mainSleeps(data, 1)[0] || data.sleeps.filter((s) => s.start != null && s.end != null).sort((a, b) => b.end - a.end)[0] || null;
+}
+// 睡眠計畫預設：最近 7 次主睡眠入面最常見嘅入睡時段（每半個鐘一格，打和揀最近嗰格），
+// 用嗰格最近一次嘅入睡時間同長度，執到 15 分鐘（例如 08:31–15:03 → 08:30–15:00）。
+export function typicalSleepSlot(data) {
+  const list = mainSleeps(data, 7);
+  if (!list.length) return null;
+  const minOfDay = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+  const slot = (t) => Math.round(minOfDay(t) / 30) % 48;
+  const count = new Map();
+  for (const s of list) count.set(slot(s.start), (count.get(slot(s.start)) || 0) + 1);
+  const best = Math.max(...count.values());
+  const pick = list.find((s) => count.get(slot(s.start)) === best);
+  const q15 = (m) => Math.round(m / 15) * 15;
+  const startMin = q15(minOfDay(pick.start)) % (24 * 60);
+  const lenMin = Math.max(15, q15((pick.end - pick.start) / MIN));
+  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return { start: hm(startMin), end: hm((startMin + lenMin) % (24 * 60)), ms: lenMin * MIN, count: best, of: list.length };
+}
+
 // 獨立休息（不屬於任何班別，不扣工時）。
 export function activeRest(data) {
   return (data.rests || []).filter((r) => r.start != null && r.end == null).sort((a, b) => b.start - a.start)[0] || null;
@@ -375,11 +456,6 @@ export function sleepWorkdayChanges(data) {
     if (to !== sl.workdayDate) out.push({ id: sl.id, from: sl.workdayDate, to, start: t });
   }
   return out;
-}
-
-export function sleepActualMs(sl, now) {
-  if (sl.start == null) return null;
-  return (sl.end ?? now) - sl.start;
 }
 
 // ---------- 目前的工作日 ----------
@@ -429,7 +505,42 @@ export function currentWorkday(data, now) {
 
 // ---------- 工作日範圍與事件 ----------
 export function sessionsOfWorkday(data, wd) {
-  return data.sessions.filter((s) => workdayOfSession(s, data) === wd).sort((a, b) => a.start - b.start);
+  const bs = dayBoundaries(data);
+  return data.sessions.filter((s) => workdayOfSession(s, data, bs) === wd).sort((a, b) => a.start - b.start);
+}
+
+// 一次過計好每筆紀錄屬邊個工作日（週頁、月曆、用餐頁用）。
+// 結果同逐筆叫 sessionsOfWorkday／mealWorkday／sleepWorkday 一模一樣，
+// 但唔使每一日、每一餐都重新掃晒全部班次同睡眠：資料多嗰陣快好多。
+// 只用嚟畫畫面：拎到之後唔好改 data。
+export function workdayIndex(data, now) {
+  let byWd = null;
+  let meals = null;
+  let sleeps = null;
+  const sessionsOf = (wd) => {
+    if (!byWd) {
+      byWd = new Map();
+      const bs = dayBoundaries(data);
+      for (const s of data.sessions) {
+        const k = workdayOfSession(s, data, bs);
+        if (!byWd.has(k)) byWd.set(k, []);
+        byWd.get(k).push(s);
+      }
+      for (const list of byWd.values()) list.sort((a, b) => a.start - b.start);
+    }
+    return (byWd.get(wd) || []).slice();
+  };
+  return {
+    sessionsOf,
+    mealWorkday(m) {
+      if (!meals) meals = new Map(data.meals.map((x) => [x, mealWorkday(x, data, now, sessionsOf)]));
+      return meals.get(m) ?? mealWorkday(m, data, now, sessionsOf);
+    },
+    sleepWorkday(sl) {
+      if (!sleeps) sleeps = new Map(data.sleeps.map((x) => [x, sleepWorkday(x, data)]));
+      return sleeps.get(sl) ?? sleepWorkday(sl, data);
+    }
+  };
 }
 
 export function shiftsOfWorkday(data, wd) {
@@ -483,19 +594,20 @@ export function workdaySpan(data, wd, now) {
 
 // 用餐歸屬：你手動指定的工作日（workdayManual + workdayDate）優先，跟睡眠、班次一致；
 // 冇指定（包括舊資料）就照舊自動推算。
-export function mealWorkday(meal, data, now) {
+// sessionsOf：可以傳入預先計好嘅「某工作日有邊幾班」（見 workdayIndex），結果一樣，只係快啲。
+export function mealWorkday(meal, data, now, sessionsOf) {
   if (meal.workdayManual && meal.workdayDate) return meal.workdayDate;
-  return mealAutoWorkday(meal, data, now);
+  return mealAutoWorkday(meal, data, now, sessionsOf);
 }
 
 // 自動推算：起床邊界 → 前一日跨午夜的班有冇包住 → 用餐日期。
-export function mealAutoWorkday(meal, data, now) {
+export function mealAutoWorkday(meal, data, now, sessionsOf = (wd) => sessionsOfWorkday(data, wd)) {
   const byWake = dayOf(data, meal.start);
   if (byWake) return byWake;
   const wd = dateKey(meal.start);
   const prev = addDays(wd, -1);
   // 前一個工作日的班次可能跨過午夜，要先看它有沒有包住這一餐。
-  for (const s of sessionsOfWorkday(data, prev)) {
+  for (const s of sessionsOf(prev)) {
     const j = journeyOfSession(data, s);
     const end = Math.max(sessionEndAt(s, now), j?.home ?? 0, j?.leave ?? 0);
     if (meal.start >= (j?.out ?? s.start) && meal.start <= end) return prev;
@@ -522,7 +634,7 @@ export function workdayEvents(data, wd, now) {
     }
     ev.push({ t: s.start, step: 'clockIn', kind: 'work', icon: 'bag', title: `上班 · ${job?.name ?? '工作'}`, ref: { type: 'session', id: s.id, field: 'start' } });
     for (const b of s.breaks || []) {
-      ev.push({ t: b.start, kind: 'break', icon: 'cup', title: '休息', detail: b.end ? `${Math.round((b.end - b.start) / MIN)} 分鐘` : '進行中', ref: { type: 'session', id: s.id, field: 'break' } });
+      ev.push({ t: b.start, kind: 'break', icon: 'cup', title: '休息', detail: b.end ? fmtDur(b.end - b.start) : '進行中', ref: { type: 'session', id: s.id, field: 'break' } });
     }
     if (s.end != null) {
       ev.push({ t: s.end, step: 'clockOut', kind: 'work', icon: 'flag', title: '下班', detail: `本班 ${fmtShort(sessionWorkMs(s, now))}`, ref: { type: 'session', id: s.id, field: 'end' } });
@@ -558,25 +670,26 @@ export function workdayEvents(data, wd, now) {
       ev.push({ t: sl.start, kind: 'sleep', icon: 'moon', title: '入睡', detail: sl.end ? `睡了 ${fmtShort(sl.end - sl.start)}` : '睡眠中', ref: { type: 'sleep', id: sl.id, field: 'start' } });
       if (sl.end != null) {
         const next = dayBoundaries(data).includes(sl.end) ? dayKeyOfWake(sl.end) : null;
-        const title = next && next !== wd ? `起床 · ${wdOfKey(next)}工作日開始` : '起床';
+        const title = next && next !== wd ? `瞓醒 · ${wdOfKey(next)}工作日開始` : '瞓醒';
         ev.push({ t: sl.end, kind: 'sleep', icon: 'sun', title, ref: { type: 'sleep', id: sl.id, field: 'end' } });
       }
-      else if (sl.planEnd != null) ev.push({ t: sl.planEnd, kind: 'sleep', icon: 'sun', title: '預計起床', detail: '計畫時間，發生前不計入睡眠時數', plan: true, ref: { type: 'sleep', id: sl.id, field: 'end' } });
+      else if (sl.planEnd != null) ev.push({ t: sl.planEnd, kind: 'sleep', icon: 'sun', title: '預計瞓醒', detail: '計畫時間，發生前不計入睡眠時數', plan: true, ref: { type: 'sleep', id: sl.id, field: 'end' } });
     } else if (sl.planStart != null) {
       ev.push({ t: sl.planStart, kind: 'sleep', icon: 'moon', title: '預計入睡', plan: true, ref: { type: 'sleep', id: sl.id, field: 'start' } });
-      if (sl.planEnd != null) ev.push({ t: sl.planEnd, kind: 'sleep', icon: 'sun', title: '預計起床', plan: true, ref: { type: 'sleep', id: sl.id, field: 'end' } });
+      if (sl.planEnd != null) ev.push({ t: sl.planEnd, kind: 'sleep', icon: 'sun', title: '預計瞓醒', plan: true, ref: { type: 'sleep', id: sl.id, field: 'end' } });
     }
   }
   for (const r of data.rests || []) {
     if (r.start == null || restWorkday(r, data) !== wd) continue;
     ev.push({
       t: r.start, kind: 'break', icon: 'cup', title: '休息',
-      detail: r.end ? `${Math.round((r.end - r.start) / MIN)} 分鐘` : '進行中',
+      detail: r.end ? fmtDur(r.end - r.start) : '進行中',
       ref: { type: 'rest', id: r.id, field: 'start' }
     });
   }
+  const idx = workdayIndex(data, now);
   for (const m of data.meals) {
-    if (mealWorkday(m, data, now) !== wd) continue;
+    if (idx.mealWorkday(m) !== wd) continue;
     const during = sessions.some((s) => m.start >= s.start && m.start <= sessionEndAt(s, now));
     ev.push({
       t: m.start, kind: 'meal', icon: 'meal', title: (m.name || '用餐') + (during ? '（工作中）' : ''),
@@ -601,19 +714,20 @@ function fmtShort(ms) {
 // 回傳 [{kind, a, b, plan, label}]
 export function intervalsAround(data, from, to, now) {
   const out = [];
-  const push = (kind, a, b, plan = false, label = '') => {
+  // jobId：畫面要用工作簡稱時用（例如週頁色條）；通勤、睡眠、用餐冇。
+  const push = (kind, a, b, plan = false, label = '', jobId = null) => {
     if (a == null || b == null || b <= a) return;
     if (b <= from || a >= to) return;
-    out.push({ kind, a, b, plan, label });
+    out.push({ kind, a, b, plan, label, ...(jobId ? { jobId } : {}) });
   };
   for (const s of data.sessions) {
     const job = jobOf(data, s.jobId);
-    const kind = job?.color === 'deliv' ? 'deliv' : 'work';
+    const kind = jobKind(job);
     const actualEnd = s.endPending && s.end == null ? s.start : s.end ?? Math.max(now, s.start);
-    for (const [a, b] of sessionWorkIntervals({ ...s, end: actualEnd }, now)) push(kind, a, b, false, job?.name ?? '');
+    for (const [a, b] of sessionWorkIntervals({ ...s, end: actualEnd }, now)) push(kind, a, b, false, job?.name ?? '', s.jobId);
     if (isOpenSession(s)) {
       const sh = shiftOf(data, s);
-      if (sh && sh.end > now) push(kind, now, sh.end, true, '預計');
+      if (sh && sh.end > now) push(kind, now, sh.end, true, '預計', s.jobId);
     }
     const j = journeyOfSession(data, s);
     if (j) {
@@ -627,7 +741,7 @@ export function intervalsAround(data, from, to, now) {
   for (const sh of data.shifts) {
     if (used.has(sh.id)) continue;
     const job = jobOf(data, sh.jobId);
-    push(job?.color === 'deliv' ? 'deliv' : 'work', sh.start, sh.end, true, job?.name ?? '');
+    push(jobKind(job), sh.start, sh.end, true, job?.name ?? '', sh.jobId);
   }
   for (const sl of data.sleeps) {
     if (sl.start != null) {
@@ -647,7 +761,7 @@ export function calendarAllocation(data, key, now) {
   const all = totalOf(clip(items.map((x) => [x.a, x.b]), a, b));
   const end = Math.min(b, Math.max(a, now));
   return {
-    work: by(['work', 'deliv']),
+    work: by(JOB_KINDS),
     commute: by(['commute']),
     sleep: by(['sleep']),
     meal: by(['meal']),
@@ -927,9 +1041,9 @@ export const WAKE_AGO = [['now', 0, '啱啱'], ['m15', 15, '15 分鐘前'], ['m3
 // 「瞓咗幾耐」的快捷（小時）。
 export const SLEEP_DUR_H = [1, 2, 6, 7, 8];
 export const QUICK_WAKE_ERROR = {
-  'no-wake': '請輸入起身時間',
+  'no-wake': '請輸入瞓醒時間',
   'no-start': '揀一個入睡時間，或者自己打',
-  'before-start': '起身時間要晚過入睡時間',
+  'before-start': '瞓醒時間要晚過入睡時間',
   overlap: '同另一筆睡眠重疊咗，請揀另一個時間',
   'too-long': '超過 24 個鐘，時間係咪打錯？'
 };
@@ -1004,18 +1118,23 @@ export function quickWakeState(data, now, sel = {}) {
 //  sleep = 去瞓（啱啱收工返到屋企，或者已經醒咗好耐）
 //  meal = 食咗飯（好耐冇食）
 const SILENT_GAP = 4 * HOUR;
-export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
-  if (latestOpenSleep(data)) return 'wakeNow';
-  if (activeSession(data)) return 'step';
-  if (cycle.journey && nextStep(cycle)) return 'step';
+// 最後一次瞓醒（lastWake），同最後一次「肯定醒住」的紀錄（lastSeen：瞓醒、上下班、通勤任何一步、已食的餐、休息）。
+// 冇紀錄就係 -Infinity。首頁主掣同時間帶「可能在睡」共用。
+export function lastSeenAwake(data, now) {
   const lastWake = data.sleeps.filter((s) => s.end != null && s.end <= now).reduce((m, s) => Math.max(m, s.end), -Infinity);
-  // 最後一次「肯定醒住」的紀錄：下班、通勤任何一步、食飯、休息。
   let lastSeen = lastWake;
   const see = (t) => { if (t != null && t <= now && t > lastSeen) lastSeen = t; };
   for (const s of data.sessions) { see(s.start); see(s.end); }
   for (const j of data.journeys) for (const k of JOURNEY_KEYS) see(j[k]);
   for (const m of data.meals) if (m.confirmed !== false) see(m.start);
   for (const r of data.rests || []) { see(r.start); see(r.end); }
+  return { lastWake, lastSeen };
+}
+export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
+  if (latestOpenSleep(data)) return 'wakeNow';
+  if (activeSession(data)) return 'step';
+  if (cycle.journey && nextStep(cycle)) return 'step';
+  const { lastWake, lastSeen } = lastSeenAwake(data, now);
   const hasAny = lastSeen > -Infinity;
   if (hasAny && now - lastSeen >= SILENT_GAP && now - lastWake >= 18 * HOUR) return 'wake';
   const outMs = ((data.settings?.commuteOutMin ?? 45) + 120) * MIN;
@@ -1031,7 +1150,6 @@ export function homeSuggestion(data, now, cycle = currentCycle(data, now)) {
 // ---------- 整趟：七個時間一次過填 ----------
 // 同臨時版（commute-log-temp）一樣嘅做法：一個實際日期，下面七格鐘數，由上而下，
 // 鐘數細過上一格就當係隔天。原有、冇改過嘅格保持原本嘅時間，唔會因為改第二格而走位。
-export const TRIP_GROUPS = [['去程', ['out', 'ride', 'arrive']], ['上班', ['clockIn', 'clockOut']], ['回程', ['ride2', 'home']]];
 export const TRIP_JOURNEY_STEPS = ['out', 'ride', 'arrive', 'ride2', 'home'];
 const TRIP_GAP_MAX = 16 * HOUR;
 // 撞班時講清楚撞到邊一班、點樣處理（補登、時間線、整趟面板共用）。

@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 安全設定（CSP，第 5 批 S3）：只准用 App 自己嘅程式，同 Google 登入／Firebase 同步要用嘅網域；
+     唔准網頁入面直接寫 script 或 onclick，就算有人整咗條特製紀錄塞入畫面都行唔到。
+     'unsafe-eval' 係為咗 Google 登入載入程式（apis.google.com）而保留，用真帳戶確認唔使之後可以拎走。
+     加新嘅 Firebase 服務（例如 Realtime Database、Storage）要同時喺下面加返網域；萬一登入出問題，刪走下面呢一行就還原。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://*.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#EEF1F5">
@@ -15,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
-<script>try{var t=localStorage.getItem("ontime-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;var dk=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector("meta[name=theme-color]").setAttribute("content",dk?"#0B1018":"#EEF1F5");}catch(e){}</script>
+<script src="js/theme-boot.js"></script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>

@@ -1,4 +1,4 @@
-import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps } from './planning.js';
+import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, backupReminder, BACKUP_SNOOZE } from './planning.js';
 import { rangeText } from './views/planning.js';
 import { backupCSV } from './backup.js';
 import { readTemp, tempPreview, importTemp } from './temp-import.js';
@@ -7,9 +7,9 @@ import * as store from './store.js';
 import * as act from './actions.js';
 import { icon, esc } from './ui.js';
 import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, endOnOrAfter, fmtDur } from './time.js';
-import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
-import { activeSession, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, workdayEvents, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
-import { todayView, refKey, heroFor } from './views/today.js';
+import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, sleepToReuse, JOB_SHORT_MIN, JOB_SHORT_MAX, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
+import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
+import { todayView, heroFor } from './views/today.js';
 import { phaseOf } from './views/shared.js';
 import { timelineView } from './views/timeline.js';
 import { weekView } from './views/week.js';
@@ -17,10 +17,10 @@ import { sleepView } from './views/sleep.js';
 import { mealsView } from './views/meals.js';
 import { statsView } from './views/stats.js';
 import { settingsView } from './views/settings.js';
-import { sheetView, defaultStepIn, openRecordSheet, nextRecordStep, previewText, freePreviewText, quickWakePreview, quickWakeChips, mealMovePreview, openTripSheet, tripHint, tripSummaryHTML, tripGroupDurText, tripGapHTML, tripRibbonHTML } from './views/sheet.js';
+import { sheetView, defaultStepIn, openRecordSheet, nextRecordStep, previewText, freePreviewText, quickWakePreview, quickWakeChips, mealMovePreview, openTripSheet, tripHint, tripSummaryHTML, tripSumLine, tripGroupDurText, tripGapHTML, tripRibbonHTML } from './views/sheet.js';
 import { sleepPairPreview, SLEEP_PAIR_ERROR, sleepEndKey } from './views/sleep.js';
 import { mealPreview } from './views/meals.js';
-import { initSync, onSync, syncState, signIn, signOut, retrySync } from './sync.js';
+import { initSync, onSync, syncState, signIn, signOut, retrySync, onAccountSwitch } from './sync.js';
 import { syncSummary, workdayPreview } from './views/shared.js';
 
 const ROUTES = {
@@ -32,27 +32,52 @@ const ROUTES = {
   stats: { title: '統計與收入', icon: 'chart', view: statsView },
   settings: { title: '我的', icon: 'user', view: settingsView }
 };
-const SIDEBAR = ['today', 'timeline', 'week', 'sleep', 'meals', 'stats'];
+// 電腦側欄同手機底欄用同一個次序（今天、時間線、班表、用餐、睡眠、統計），換機唔使重新認位。
+const SIDEBAR = ['today', 'timeline', 'week', 'meals', 'sleep', 'stats'];
 // 手機底欄：左邊係返工（今天、時間線、班表），右邊係生活（用餐、睡眠）同統計；「＋」保持喺正中。
 const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'], ['week', '班表', 'calendar'], ['+', '', 'plus'], ['meals', '用餐', 'meal'], ['sleep', '睡眠', 'moon'], ['stats', '統計', 'chart']];
 
-const APP_VERSION = '2.50.2';
+// 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
+// 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
+const APP_VERSION = '2.51.0';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
+  // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
+  weekTab: loadPref('ontime-week-tab') === 'plan' ? 'plan' : 'life',
   monthKey: null, calDay: null, batch: false, batchDays: [], statsPeriod: 'week', statsOffset: 0, statsJob: 'all',
   selRef: null, attOpen: new Set(), sheet: null, jobEdit: null, canInstall: false, appVersion: APP_VERSION,
   pendingRecord: null, pendingDelete: null, flash: null, sleepSaved: null,
   drafts: loadDrafts(), heroCollapsed: loadPref('ontime-scene') !== 'on',
   todayMore: loadPref('ontime-today-more') === 'open',
   sleepFill: loadPref('ontime-sleep-fill') === 'open', sleepAttr: loadPref('ontime-sleep-attr') === 'open',
-  mealFill: loadPref('ontime-meal-fill') === 'open'
+  mealFill: loadPref('ontime-meal-fill') === 'open', mealPlansMore: loadPref('ontime-meal-plans-more') === 'open',
+  todoMore: loadPref('ontime-todo-more') === 'open', todoOld: loadPref('ontime-todo-old') === 'open',
+  // 統計頁「進階：按日曆日看」：預設收起（同上面「按開班日」兩種算法唔好並排，攰嗰陣易睇錯）。
+  statsCal: loadPref('ontime-stats-cal') === 'open',
+  // 我的 › 資料與備份：備份預設打開；還原、維護預設收起。
+  setBackup: loadPref('ontime-set-backup') !== 'closed', setRestore: loadPref('ontime-set-restore') === 'open', setMaint: loadPref('ontime-set-maint') === 'open',
+  // 列表行嘅 ⋯ 選單（例如用餐頁「之後的計畫」）：記住打開咗邊行，重畫都唔會收埋；轉頁就收返。
+  rowMenu: null
 };
 // 可以展開／收起、而且會記住的區塊。
-const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill' };
+const PREF_KEYS = { todayMore: 'ontime-today-more', sleepFill: 'ontime-sleep-fill', sleepAttr: 'ontime-sleep-attr', mealFill: 'ontime-meal-fill', mealPlansMore: 'ontime-meal-plans-more', todoMore: 'ontime-todo-more', todoOld: 'ontime-todo-old', statsCal: 'ontime-stats-cal', setBackup: 'ontime-set-backup', setRestore: 'ontime-set-restore', setMaint: 'ontime-set-maint' };
 
 // 只屬於這部裝置的小偏好（例如街景收起）；讀不到就用預設。
 function loadPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function savePref(key, v) { try { localStorage.setItem(key, v); } catch { /* 忽略 */ } }
+
+// 備份提醒（只存本機時用）：上次匯出、第一次用呢個版本、暫不提醒到幾時，全部只記喺呢部裝置。
+// 示範模式唔讀唔寫，免得示範資料嘅匯出當咗真資料已備份。
+const BACKUP_KEYS = { lastExport: 'ontime-last-export', firstSeen: 'ontime-first-seen', snoozeUntil: 'ontime-backup-snooze' };
+function backupInfo() {
+  const num = (k) => { const v = Number(loadPref(k)); return Number.isFinite(v) && v > 0 ? v : null; };
+  return { lastExport: num(BACKUP_KEYS.lastExport), firstSeen: num(BACKUP_KEYS.firstSeen), snoozeUntil: num(BACKUP_KEYS.snoozeUntil) };
+}
+function markExported() {
+  if (store.demoMode) return;
+  savePref(BACKUP_KEYS.lastExport, String(nowFn()));
+  try { localStorage.removeItem(BACKUP_KEYS.snoozeUntil); } catch { /* 忽略 */ }
+}
 
 // ---------- 表單草稿 ----------
 // 有 data-draft 的表單，每次輸入都存一份（連相片）。重畫、同步、加相片、切換分頁都用草稿的值，
@@ -100,7 +125,10 @@ function ctx() {
   const data = store.get();
   const now = nowFn();
   const wd = ui.wd || currentWorkday(data, now);
-  return { data, now, ui, wd, isDesktop: desktopMQ.matches, sync: { state: syncState(), status: store.status() } };
+  const sy = syncState();
+  // 只存本機（未登入；登入中唔計，免得開 App 嗰下閃一閃）先會提備份。
+  const backup = store.demoMode ? null : backupReminder(backupInfo(), now, { local: !sy.user && sy.status !== 'loading', enabled: data.settings.reminders?.backup !== false });
+  return { data, now, ui, wd, isDesktop: desktopMQ.matches, sync: { state: sy, status: store.status() }, backup, lastExport: store.demoMode ? null : backupInfo().lastExport };
 }
 
 function shell() {
@@ -261,6 +289,51 @@ let userDepth = 0;
 let pendingView = false;
 let pendingSheet = false;
 function asUser(fn) { userDepth++; try { return fn(); } finally { userDepth--; } }
+
+// 出錯時話俾用家知，唔好個掣好似冇反應；同一個錯誤 5 秒內只提一次。
+// 第三方（Firebase、Google 登入）自己處理嘅錯誤只記低，唔彈提示。
+let lastErrorToast = 0;
+function reportError(err) {
+  console.error(err);
+  const code = String(err?.code || '');
+  if (err?.name === 'FirebaseError' || code.startsWith('auth/') || code.startsWith('firestore/')) return;
+  const t = Date.now();
+  if (t - lastErrorToast < 5000) return;
+  lastErrorToast = t;
+  try { toast('出了點問題，剛才的操作可能未完成，請再試一次'); } catch { /* 畫面未準備好 */ }
+}
+function runSafely(fn) {
+  try {
+    const r = asUser(fn);
+    if (r && typeof r.catch === 'function') r.catch(reportError);
+  } catch (err) { reportError(err); }
+}
+
+// 換帳戶（sync.js 問）：呢部裝置嘅紀錄屬於另一個帳戶時，由用家揀合併、用雲端資料定取消。
+let switchChoice = null;
+function askAccountSwitch(u) {
+  return new Promise((resolve) => {
+    switchChoice = resolve;
+    ui.sheet = {
+      type: 'choose',
+      title: '這部裝置的紀錄屬於另一個帳戶',
+      body: `你正在登入 ${u.email || u.name || '另一個 Google 帳戶'}，但這部裝置現有的紀錄是之前另一個帳戶的。要怎樣處理？`,
+      options: [
+        { action: 'switch-merge', label: '合併：把這些紀錄加入這個帳戶', tone: 'ink' },
+        { action: 'switch-cloud', label: '只用這個帳戶的雲端紀錄（本機紀錄先自動備份）', tone: 'line' },
+        { action: 'switch-cancel', label: '取消登入，保留現狀', tone: 'line' }
+      ]
+    };
+    render();
+  });
+}
+function settleSwitch(choice) {
+  const done = switchChoice;
+  switchChoice = null;
+  ui.sheet = null;
+  render();
+  done?.(choice);
+}
 function typingIn(sel) {
   const a = document.activeElement;
   return !!(a && a.closest?.(sel) && a.matches('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])'));
@@ -342,9 +415,17 @@ function toast(msg, actionHTML = '', ms = 3200) {
 }
 
 function route() {
-  const r = (location.hash.replace(/^#\/?/, '') || 'today').split('?')[0];
+  const [r, query = ''] = (location.hash.replace(/^#\/?/, '') || 'today').split('?');
   ui.route = ROUTES[r] ? r : 'today';
+  // 「#/week?tab=plan」：由今天頁「班表／排班」掣直接去「排班」分頁；用完就清走條件，重新整理唔會卡住。
+  const tab = new URLSearchParams(query).get('tab');
+  if (ui.route === 'week' && (tab === 'plan' || tab === 'life')) {
+    ui.weekTab = tab;
+    savePref('ontime-week-tab', tab);
+    history.replaceState(null, '', '#/week');
+  }
   ui.sleepSaved = null;
+  ui.rowMenu = null;
   lastView = '';
   dirty = false;
   // 切換分頁一定立即重畫（就算焦點還留在上一頁的欄位裡）。
@@ -387,6 +468,7 @@ function openRecord(wd, step, sid = null) {
 }
 
 function closeSheet() {
+  if (switchChoice) { settleSwitch('cancel'); return; }
   // 主動關掉「修改舊紀錄」的面板 = 放棄修改，不留草稿（免得下次打開以為已經存了）。
   // 新增用的表單照樣保留草稿。
   const sh = ui.sheet;
@@ -459,6 +541,7 @@ async function afterRecovery(change) {
   asUser(change);
 }
 let replacingText = null;
+let jobToDelete = null;
 let removeIds = [];
 function removePlanned(ids) {
   store.update(d => {
@@ -510,17 +593,18 @@ const handlers = {
     if(!cal.count){toast('請先加入未來班表或睡眠計畫，並開啟相應提醒');return}
     download('ontime-reminders.ics',cal.text,'text/calendar;charset=utf-8');toast(`已匯出 ${cal.count} 個提醒`);
   },
-  'export-full-csv': () => download(`ontime-backup-${dateKey(nowFn())}.csv`,backupCSV(store.getRaw()),'text/csv;charset=utf-8'),
+  'export-full-csv': () => { download(`ontime-backup-${dateKey(nowFn())}.csv`,backupCSV(store.getRaw()),'text/csv;charset=utf-8'); markExported(); render(); },
+  'backup-snooze': () => { if (!store.demoMode) savePref(BACKUP_KEYS.snoozeUntil, String(nowFn() + BACKUP_SNOOZE)); render(); toast('好，7 日後再提醒'); },
   'recovery-download': async () => {
     try {
       const data=await store.readRecovery();
-      if(!data){toast('這部裝置暫時沒有取代前的備份');return}
+      if(!data){toast('這部裝置暫時沒有匯入前的備份');return}
       download('ontime-before-replace.json',JSON.stringify({app:'ONTIME',data}),'application/json');
     } catch { toast('讀取安全備份失敗'); }
   },
   'replace-confirm': () => {
     const text=replacingText;
-    if(text) afterRecovery(()=>{act.importJSON(text,'replace');replacingText=null;ui.sheet=null;render();toast('已還原完整備份');});
+    if(text) afterRecovery(()=>{act.importJSON(text,'replace');replacingText=null;ui.sheet=null;render();toastUndo('已還原完整備份（已先自動備份）');});
   },
   'sync-in': () => { if(store.demoMode){toast('請先返回自己的紀錄再登入同步');return;} if (ui.sheet?.type === 'sync') ui.sheet = null; signIn(); render(); },
   'sync-open': () => { ui.sheet = { type: 'sync' }; render(); },
@@ -534,9 +618,22 @@ const handlers = {
   'sync-out': () => { signOut(); toast('已登出，這部裝置上的紀錄仍然保留'); },
   'step': (el) => {
     const step = el.dataset.step;
-    const r = act.recordStep(step, nowFn());
+    const now = nowFn();
+    if (el.dataset.confirmed) { ui.sheet = null; render(); }
+    else if (step === 'clockOut') {
+      // 提早下班：有排班、而且比排班早 30 分鐘以上先問一句；冇排班或者正常收工就照舊一撳就記。
+      const early = earlyClockOut(store.get(), now);
+      if (early) {
+        const end = early.shift.end;
+        const endText = `${dateKey(end) !== dateKey(now) ? `${wdOf(end)} ` : ''}${fmtTime(end)}`;
+        showSheet('confirm', { title: '提早下班？', body: `距離排班 ${endText} 還有 ${fmtDur(early.ms)}，確定現在下班？`, confirm: '確認下班', tone: 'ink', action: 'step', step: 'clockOut' });
+        return;
+      }
+    }
+    const r = act.recordStep(step, now);
     if (!r.ok) { toast('剛剛已經記過了，等一下再按'); return; }
-    toastUndo(`已記錄${el.textContent.replace(' · 現在', '').replace('記錄', '').trim()} ${fmtTime(nowFn())}`);
+    const label = el.dataset.confirmed ? STEP_LABEL[step] : el.textContent.replace(' · 現在', '').replace('記錄', '').trim();
+    toastUndo(`已記錄${esc(label)} ${fmtTime(now)}`);
   },
   'meal-fill': (el) => {
     const input = el.closest('form')?.querySelector(`[name="${el.dataset.field}"]`);
@@ -546,7 +643,11 @@ const handlers = {
     dirty = true;
     input.focus();
   },
-  'undo': () => { if (store.undo()) toast('已復原'); },
+  'undo': () => { if (store.undo()) toast('已復原'); else toast('沒有可以復原的修改了（剛才已復原，或之後有新的修改）'); },
+  'switch-merge': () => settleSwitch('merge'),
+  'switch-cloud': () => settleSwitch('cloud'),
+  'switch-cancel': () => settleSwitch('cancel'),
+  'app-update': () => { window.ontimeUpdate?.(); },
   'show-templates': () => { ui.showTemplates = true; render(); },
   'break': () => {
     const working = !!activeSession(store.get());
@@ -556,16 +657,16 @@ const handlers = {
   },
   'sleep-start': () => {
     const r = act.startSleep(nowFn());
-    if (!r.ok) { toast('已經有一筆進行中的睡眠，先按「現在起床」'); return; }
+    if (!r.ok) { toast('已經有一筆進行中的睡眠，先按「瞓醒喇 · 現在」'); return; }
     toastUndo(`已開始睡眠計時 ${fmtTime(nowFn())}`);
   },
   'wake': () => {
     const r = act.wakeUp(nowFn());
     if (!r.ok) {
-      toast(r.reason === 'before-start' ? '起床時間不能早於入睡時間' : '現在沒有進行中的睡眠');
+      toast(r.reason === 'before-start' ? '瞓醒時間不能早於入睡時間' : '現在沒有進行中的睡眠');
       return;
     }
-    toastUndo(`早安，起床時間 ${fmtTime(nowFn())}`);
+    toastUndo(`早安，瞓醒時間 ${fmtTime(nowFn())}`);
   },
   // ---------- 整趟：七個時間一次過填 ----------
   'open-trip': (el) => {
@@ -586,8 +687,21 @@ const handlers = {
     const sh = ui.sheet;
     if (sh?.type !== 'trip') return;
     const st = tripState(store.get(), sh, nowFn());
-    ui.sheet = { ...sh, focus: null, vals: st.vals, jobId: el.dataset.job };
+    // 揀好工作就縮返做一行（撳「改」可以再打開）。
+    ui.sheet = { ...sh, focus: null, vals: st.vals, jobId: el.dataset.job, showPick: false };
     render();
+  },
+  // 「改日期」：只係打開／收起實際日期格，唔重畫面板（已填嘅時間唔受影響）；之後重畫都跟你今次揀嘅。
+  'trip-date-toggle': (el) => {
+    const sh = ui.sheet;
+    if (sh?.type !== 'trip') return;
+    const hero = el.closest('.trip-hero');
+    const open = !hero?.classList.contains('is-date-open');
+    sh.showDate = open;
+    hero?.classList.toggle('is-date-open', open);
+    el.textContent = open ? '收起日期' : '改日期';
+    el.setAttribute('aria-expanded', String(open));
+    if (open) hero?.querySelector('input[name="anchor"]')?.focus();
   },
   'stale-clear': (el) => {
     if (!el.dataset.confirmed) staleJourneyToDelete = el.dataset.jid || null;
@@ -672,7 +786,7 @@ const handlers = {
       ...(res.jobId ? { jobId: res.jobId } : {}),
       ...(hasCom ? { showCommute: true } : {}),
       ...(res.anchorShifted
-        ? { anchor: res.anchor, anchorShifted: true, anchorShiftNote: res.anchorShiftNote }
+        ? { anchor: res.anchor, anchorShifted: true, anchorShiftNote: res.anchorShiftNote, showDate: undefined }
         : { anchorShifted: false, anchorShiftNote: '' })
     };
     render();
@@ -810,7 +924,7 @@ const handlers = {
     ui.sheet.step = defaultStepIn(store.get(), ui.sheet.wd, cat, ui.sheet.sid);
     render();
   },
-  'meal-open': (el) => { ui.sheet = { type: 'meal', id: el.dataset.id }; render(); },
+  'meal-open': (el) => { ui.rowMenu = null; ui.sheet = { type: 'meal', id: el.dataset.id }; render(); },
   'sleep-open': (el) => { const sl=store.get().sleeps.find(s=>s.id===el.dataset.id); if(sl && sl.start==null) {showSheet('plan-clock',{id:sl.id});return} ui.sheet = { type: 'sleep', id: el.dataset.id }; render(); },
   'draft-clear': (el) => { clearDraft(el.dataset.key); lastView = ''; lastSheet = null; render(); },
   // 補登先選班次：之後所有時間都扣在這一班上。
@@ -874,6 +988,7 @@ const handlers = {
     if (el.dataset.seg === 'theme') { act.saveSettings({ theme: el.dataset.value }); return; }
     ui[el.dataset.seg] = el.dataset.value;
     if (el.dataset.seg === 'statsPeriod') ui.statsOffset = 0;
+    if (el.dataset.seg === 'weekTab') savePref('ontime-week-tab', el.dataset.value);
     render();
   },
   'select-ref': (el) => { ui.selRef = el.dataset.ref; render(); },
@@ -903,8 +1018,7 @@ const handlers = {
     if (ui.batch) ui.batchDays = [];
     toast(`已建立 ${keys.length} 天的班次`);
   },
-  'tpl-delete': (el) => act.deleteTemplate(el.dataset.id),
-  'shift-delete': (el) => act.deleteShift(el.dataset.id),
+  'tpl-delete': (el) => { act.deleteTemplate(el.dataset.id); render(); toastUndo('已刪除範本'); },
   'day-off': (el) => act.toggleDayOff(el.dataset.key),
   'sleep-wd-clear': (el) => { act.setSleepWorkday(el.dataset.id, null); toast('改為按入睡日期'); },
   'sleep-wd-reset': (el) => {
@@ -927,15 +1041,23 @@ const handlers = {
   'sleep-reuse': () => {
     const d = store.get();
     const now = nowFn();
-    const last = d.sleeps.filter((s) => s.start != null && s.end != null).sort((a, b) => b.end - a.end)[0];
+    // 沿用最近一次主睡眠（3 個鐘以上），唔會抄咗午睡；未有主睡眠就照舊抄最近一次睡眠。同睡眠頁個掣用同一個 helper。
+    const last = sleepToReuse(d);
     if (!last) return;
     let start = fromInputs(dateKey(now), fmtTime(last.start));
     if (start <= now) start = fromInputs(addDays(dateKey(now), 1), fmtTime(last.start));
     act.addSleepPlan(start, start + (last.end - last.start));
     toast(`已建立計畫 ${fmtTime(start)} 開始`);
   },
-  'meal-confirm': (el) => { act.confirmMeal(el.dataset.id); toastUndo('已確認這一餐'); },
-  'meal-delete': (el) => { act.deleteMeal(el.dataset.id); if (['ref', 'meal', 'meal-quick'].includes(ui.sheet?.type)) ui.sheet = null; clearDraft(`meal:${el.dataset.id}`); toastUndo('已刪除'); render(); },
+  // 計畫餐確認食咗。「提早確認」（未到時間，喺 ⋯ 入面）就記低現在嘅時間，一次過改，復原一撳返轉頭。
+  'meal-confirm': (el) => {
+    ui.rowMenu = null;
+    if (el.dataset.now) { const t = nowFn(); act.confirmMeal(el.dataset.id, t); toastUndo(`已確認，記低現在 ${fmtTime(t)}`); return; }
+    act.confirmMeal(el.dataset.id); toastUndo('已確認這一餐');
+  },
+  // 列表行嘅 ⋯：撳一下打開（同時收埋其他行），再撳一下收埋。
+  'row-menu': (el) => { ui.rowMenu = ui.rowMenu === el.dataset.key ? null : el.dataset.key; render(); },
+  'meal-delete': (el) => { ui.rowMenu = null; act.deleteMeal(el.dataset.id); if (['ref', 'meal', 'meal-quick'].includes(ui.sheet?.type)) ui.sheet = null; clearDraft(`meal:${el.dataset.id}`); toastUndo('已刪除'); render(); },
   'delete-ref': () => {
     const sh = ui.sheet;
     if (!sh || sh.type !== 'ref' || !sh.ref) return;
@@ -999,12 +1121,32 @@ const handlers = {
   'stats-job': (el) => { ui.statsJob = el.dataset.id; render(); },
   'job-edit': (el) => { ui.jobEdit = el.dataset.id; render(); },
   'job-cancel': () => { ui.jobEdit = null; render(); },
-  'job-delete': (el) => act.deleteJob(el.dataset.id),
-  'export-json': () => { download(`ontime-backup-${dateKey(nowFn())}.json`, act.exportJSON(), 'application/json'); toast('已匯出 JSON 備份'); },
+  'job-delete': (el) => {
+    if (!el.dataset.confirmed) jobToDelete = el.dataset.id;
+    const d = store.get();
+    const job = d.jobs.find((j) => j.id === jobToDelete);
+    if (!job) { jobToDelete = null; toast('找不到這份工作'); return; }
+    const shifts = d.shifts.filter((s) => s.jobId === job.id);
+    const future = shifts.filter((s) => s.start >= nowFn()).length;
+    const tpls = d.templates.filter((t) => t.jobId === job.id).length;
+    const parts = [];
+    if (shifts.length) parts.push(`${shifts.length} 個班表${future ? `（其中 ${future} 個未到）` : ''}`);
+    if (tpls) parts.push(`${tpls} 個範本`);
+    const body = `${parts.length ? `會連同 ${parts.join('和')}一起刪除。` : '這份工作沒有班表和範本。'}刪除後可以即時「復原」。`;
+    if (confirmFirst(el, `刪除「${job.name}」？`, body, '刪除工作')) {
+      const r = act.deleteJob(job.id);
+      jobToDelete = null;
+      if (ui.jobEdit === job.id) ui.jobEdit = null;
+      render();
+      if (r.ok) toastUndo(`已刪除「${esc(job.name)}」${r.shifts || r.templates ? `，連同 ${[r.shifts ? `${r.shifts} 個班表` : '', r.templates ? `${r.templates} 個範本` : ''].filter(Boolean).join('和')}` : ''}`);
+      else toast(r.reason === 'used' ? '這份工作已有出勤紀錄，不能刪除' : '找不到這份工作');
+    }
+  },
+  'export-json': () => { download(`ontime-backup-${dateKey(nowFn())}.json`, act.exportJSON(), 'application/json'); markExported(); toast('已匯出 JSON 備份'); render(); },
   'export-csv': () => { download(`ontime-${dateKey(nowFn())}.csv`, act.exportCSV(nowFn()), 'text/csv;charset=utf-8'); toast('已匯出 CSV'); },
   'demo': () => demoURL(true),
   'clear-all': el => {
-    if(confirmFirst(el,'清除全部紀錄？','會先保留完整本機備份。清除也會在已登入的裝置同步。','備份並清除')) afterRecovery(()=>{act.clearAll();render();toast('已備份並清除紀錄');});
+    if(confirmFirst(el,'清除全部紀錄？','會先保留完整本機備份。清除也會在已登入的裝置同步。','備份並清除')) afterRecovery(()=>{act.clearAll();render();toastUndo('已備份並清除紀錄');});
   },
   'install': async () => { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; ui.canInstall = false; render(); } }
 };
@@ -1179,7 +1321,8 @@ function tripAnchorTo(sh, anchor) {
   const st = tripState(store.get(), sh, nowFn());
   const next = { ...sh, focus: null, vals: st.vals, anchor, anchorShifted: false, anchorShiftNote: '', moveOk: false };
   const days = tripMoveDays(tripState(store.get(), next, nowFn()));
-  if (days) Object.assign(next, { anchorShifted: true, anchorShiftNote: tripMoveText(days) });
+  // 成趟搬日：日期格重設做自動（會打開），等你一定見到搬咗幾多日。
+  if (days) Object.assign(next, { anchorShifted: true, anchorShiftNote: tripMoveText(days), showDate: undefined });
   return next;
 }
 
@@ -1258,6 +1401,8 @@ function tripTyped(f, editedStep = null, { forceShift = false } = {}) {
   if (comBtn) comBtn.disabled = st.times.clockIn == null && st.times.clockOut == null;
   const sum = f.querySelector('[data-trip-sum]');
   if (sum) sum.innerHTML = tripSummaryHTML(st, { prefilled: ui.sheet?.prefilled });
+  const sumLine = f.querySelector('[data-trip-sum-line]');
+  if (sumLine) sumLine.innerHTML = tripSumLine(st);
   const rib = f.querySelector('[data-trip-ribbon]');
   if (rib) rib.innerHTML = tripRibbonHTML(st, rib.dataset.workKind || 'work');
   // 實際日期未手動揀過：跟住第一格自動變（凌晨 4 點前 = 工作日隔天）。
@@ -1313,10 +1458,10 @@ function savePending(p) {
 }
 
 const RECORD_ERROR = {
-  sleeping: '已經有一筆進行中的睡眠，先記「起床」',
+  sleeping: '已經有一筆進行中的睡眠，先記「瞓醒」',
   missing: '找不到可以更新的睡眠，請先補登入睡',
   'missing-start': '這筆睡眠沒有入睡時間，請先補登入睡',
-  'before-start': '起床時間不能早於入睡時間',
+  'before-start': '瞓醒時間不能早於入睡時間',
   'no-session': '這個工作日還沒有上班紀錄，請先補登「上班」',
   'before-clock-in': '下班時間不能早於上班時間',
   'break-end-before-start': '休息結束不能早於開始',
@@ -1431,7 +1576,7 @@ const forms = {
   },
   'plan-clock': f => {
     const r=clockRange(f.date.value,f.start.value,f.end.value);
-    if(!r || r.end<=nowFn()){toast('請確認計畫起止時間，起身應在將來');return}
+    if(!r || r.end<=nowFn()){toast('請確認計畫起止時間，瞓醒應在將來');return}
     if(ui.sheet.id){const saved=act.saveSleepPlan(ui.sheet.id,r.start,r.end);if(!saved.ok){toast('計畫未能儲存');return}}
     else act.addSleepPlan(r.start,r.end);
     ui.sheet=null;render();toastUndo('已儲存睡眠計畫');
@@ -1676,16 +1821,8 @@ const forms = {
     toast(`已用 ${fmtTime(t)} 收工估算睡前空檔`);
     render();
   },
-  'sleep-plan': (f) => {
-    const s = fromInputs(f.sd.value, f.st.value);
-    const e = fromInputs(f.ed.value, f.et.value);
-    if (e <= s) { toast('起床時間要晚於入睡時間'); return; }
-    act.addSleepPlan(s, e);
-    toast('已儲存睡眠計畫');
-  },
   'sleep-workday': (f) => { act.setSleepWorkday(f.id.value, f.wd.value || null); toast('已更改所屬工作日'); },
   'tpl-add': (f) => { act.saveTemplate({ name: f.name.value.trim(), jobId: f.jobId.value, start: f.start.value, end: f.end.value }); toast('已新增範本'); },
-  'shift-add': (f) => { act.addShift(f.jobId.value, f.key.value, f.start.value, f.end.value); toast('已加入班次'); },
   'income': (f) => {
     const inc = f.income.value === '' ? null : Number(f.income.value);
     const ord = f.orders.value === '' ? null : Number(f.orders.value);
@@ -1695,7 +1832,10 @@ const forms = {
   },
   'settings': (f) => { act.saveSettings({ name: f.name.value.trim(), commuteOutMin: Number(f.commuteOutMin.value) || 0, commuteBackMin: Number(f.commuteBackMin.value) || 0 }); toast('已儲存設定'); },
   'job': (f) => {
-    act.saveJob({ ...(f.id.value ? { id: f.id.value } : {}), name: f.name.value.trim(), color: f.color.value, payMode: f.payMode.value, rate: f.payMode.value!=='hourly' || f.rate.value === '' ? null : Number(f.rate.value) });
+    // 簡稱可以留空（自動用名稱頭幾個字）；有填就要 2–6 個字（前後空白唔計）。
+    const short = f.short ? f.short.value.trim() : '';
+    if (short && ([...short].length < JOB_SHORT_MIN || [...short].length > JOB_SHORT_MAX)) { toast(`簡稱要 ${JOB_SHORT_MIN}–${JOB_SHORT_MAX} 個字，或者留空`); f.short.focus(); return; }
+    act.saveJob({ ...(f.id.value ? { id: f.id.value } : {}), name: f.name.value.trim(), short, color: f.color.value, payMode: f.payMode.value, rate: f.payMode.value!=='hourly' || f.rate.value === '' ? null : Number(f.rate.value) });
     ui.jobEdit = null;
     toast('已儲存工作');
   }
@@ -1792,7 +1932,7 @@ function bind() {
     if (!fn) return;
     if (el.tagName !== 'A') e.preventDefault();
     if (el.dataset.action === 'close-sheet-nav') { ui.sheet = null; return; }
-    asUser(() => fn(el));
+    runSafely(() => fn(el));
   });
   document.addEventListener('input', (e) => {
     const form = e.target.closest('form');
@@ -1833,6 +1973,11 @@ function bind() {
       if (d.open) ui.attOpen.add(d.dataset.sid); else ui.attOpen.delete(d.dataset.sid);
       return;
     }
+    // 面板入面嘅摺疊（例如整趟嘅「趟次・工作」）：記喺 ui.sheet，重畫面板都唔會自己收返。
+    if (d.matches?.('details[data-sheet-open]')) {
+      if (ui.sheet) ui.sheet[d.dataset.sheetOpen] = d.open;
+      return;
+    }
     const key = d.matches?.('details[data-pref]') ? d.dataset.pref : null;
     if (!key || !(key in PREF_KEYS) || ui[key] === d.open) return;
     ui[key] = d.open;
@@ -1855,7 +2000,7 @@ function bind() {
       if (!fixTimeText(inp)) { inp.reportValidity(); return; }
     }
     dirty = false;
-    asUser(() => forms[f.dataset.form]?.(f, e));
+    runSafely(() => forms[f.dataset.form]?.(f, e));
   });
   document.addEventListener('change', async (e) => {
     const el = e.target;
@@ -1930,8 +2075,8 @@ function bind() {
           showSheet('confirm',{action:'replace-confirm',title:'用備份取代所有紀錄？',body:'會先保存完整本機備份，再還原所選檔案。已登入時會同步至其他裝置。',confirm:'備份並還原'});
           el.value='';return;
         }
-        act.importJSON(text, mode);
-        toast(mode === 'replace' ? '已用備份取代目前資料' : '已合併備份中的新紀錄');
+        // 合併都會改到現有紀錄（同一筆用較新嘅版本），所以一樣先留安全備份，做完可以復原。
+        afterRecovery(() => { act.importJSON(text, 'merge'); render(); toastUndo('已合併備份（已先自動備份）'); });
       } catch (err) {
         toast(err.message && err.message.includes('ONTIME') ? err.message : '讀取失敗：檔案格式不正確');
       }
@@ -1944,6 +2089,14 @@ function bind() {
   }, 0));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && ui.sheet) { asUser(closeSheet); return; }
+    // ⋯ 選單打開咗：Esc 收埋，焦點返去個 ⋯ 掣。
+    if (e.key === 'Escape' && ui.rowMenu) {
+      const k = ui.rowMenu;
+      ui.rowMenu = null;
+      asUser(render);
+      $(`[data-action="row-menu"][data-key="${CSS.escape(k)}"]`)?.focus();
+      return;
+    }
     // 面板打開時，Tab 只在面板裡循環。
     if (e.key === 'Tab' && ui.sheet) {
       const box = $('#sheet-host .sheet:not(.is-leave)');
@@ -1992,8 +2145,19 @@ function bind() {
 }
 
 async function start() {
+  window.addEventListener('error', (e) => { if (!e.filename || e.filename.startsWith(location.origin)) reportError(e.error || e.message); });
+  window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
   shell();
   await store.load();
+  // 備份提醒由第一次用呢個版本開始計 14 日（之前有冇匯出過無從得知，唔好一開就催）。
+  if (!store.demoMode && !loadPref(BACKUP_KEYS.firstSeen)) savePref(BACKUP_KEYS.firstSeen, String(nowFn()));
+  // 轉去背景、關分頁：即刻寫入，唔好等 150 毫秒；返嚟前景：讀返其他分頁存咗嘅嘢（冇 BroadcastChannel 嘅瀏覽器都得）。
+  window.addEventListener('pagehide', () => { store.flush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') store.flush();
+    else store.refreshFromDisk();
+  });
+  onAccountSwitch(askAccountSwitch);
   store.subscribe(() => render());
   onSync(() => { lastView = ''; render(); });
   if (store.demoMode) { if (!store.get().jobs.length) act.loadDemo(nowFn()); }
@@ -2013,7 +2177,7 @@ async function start() {
     else if (doAct === 'sleep') {
       const r = act.startSleep(nowFn());
       if (r.ok) toastUndo(`已開始睡眠計時 ${fmtTime(nowFn())}`);
-      else toast('已經有一筆進行中的睡眠，先按「現在起床」');
+      else toast('已經有一筆進行中的睡眠，先按「瞓醒喇 · 現在」');
     }
     else if (doAct === 'out' || doAct === 'clockIn') {
       const r = act.recordStep(doAct, nowFn());
@@ -2039,7 +2203,7 @@ async function start() {
       location.reload();
     });
     sw.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'version') { ui.appVersion = e.data.version; if (ui.route === 'settings') render(); }
+      if (e.data && e.data.type === 'version' && e.data.version) { ui.appVersion = e.data.version; if (ui.route === 'settings') render(); }
     });
     sw.ready.then((r) => r.active?.postMessage('get-version')).catch(() => {});
     sw.register('./sw.js').then((reg) => {
@@ -2047,7 +2211,7 @@ async function start() {
         if (reg.waiting) reg.waiting.postMessage('skip-waiting');
         else location.reload();
       };
-      const offer = () => toast('有新版本', '<button type="button" class="btn btn-lime btn-sm" onclick="window.ontimeUpdate()">更新</button>', 60000);
+      const offer = () => toast('有新版本', '<button type="button" class="btn btn-lime btn-sm" data-action="app-update">更新</button>', 60000);
       if (reg.waiting && sw.controller) offer();
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;
@@ -2063,4 +2227,9 @@ async function start() {
   }
 }
 
-start();
+start().catch((err) => {
+  console.error(err);
+  const host = document.getElementById('view') || document.body;
+  host.innerHTML = '<div class="empty" role="alert"><div class="empty-title">ONTIME 開不到</div><p>請重新整理一次。紀錄仍然儲存在這部裝置。</p><button type="button" class="btn btn-ink">重新整理</button></div>';
+  host.querySelector('button')?.addEventListener('click', () => location.reload());
+});

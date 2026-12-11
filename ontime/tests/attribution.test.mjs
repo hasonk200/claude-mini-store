@@ -1,5 +1,6 @@
 // 睡眠歸屬與補登流程：舊資料先保留、重算才改；起床找得到進行中的那一筆。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { at } from '../js/time.js';

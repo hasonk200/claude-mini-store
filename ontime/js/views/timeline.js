@@ -38,7 +38,7 @@ function workdayList(data, wd, now) {
     return `${divider}<li class="tl-item${last ? ' is-last' : ''} k-${e.kind}">
       <div class="tl-time${e.plan ? ' is-plan-text' : ''}"><strong>${fmtTime(e.t)}</strong><span>${wdOf(e.t)}</span></div>
       <div class="tl-rail">${bubble(e.icon, e.kind, { plan: e.plan, iconSize: 18 })}<i></i></div>
-      <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
+      <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
         <strong>${esc(e.title)}</strong>${e.detail ? `<span>${esc(e.detail)}</span>` : ''}${e.pending ? stateTag('pending') : e.plan ? stateTag('plan') : ''}${e.verified ? stateTag('verified') : ''}
       </button>
       <div class="tl-vf">${e.plan ? '' : verifyBtn(e)}</div>
@@ -55,12 +55,12 @@ function workdayList(data, wd, now) {
 function verifiedNote(ev) {
   const real = ev.filter((e) => !e.plan);
   if (!real.length) return '';
-  return `已驗證 ${real.filter((e) => e.verified).length}／${real.length} · `;
+  return `已核對 ${real.filter((e) => e.verified).length}／${real.length} · `;
 }
 
 // 時間旁邊的小勾勾：點一下打勾（已驗證），再點取消。
 function verifyBtn(e) {
-  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已驗證' : '標成已驗證'}">${icon('check', 12, 3.4)}</button>`;
+  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已核對' : '標成已核對'}">${icon('check', 12, 3.4)}</button>`;
 }
 
 function workdaySummary(data, wd, now) {
@@ -84,8 +84,6 @@ function workdaySummary(data, wd, now) {
   const jr = tg.journey;
   const workStep = pending ? 'clockOut' : !sess || sess.start == null ? 'clockIn' : sess.end == null ? 'clockOut' : 'clockIn';
   const commuteStep = ['out', 'arrive', 'home'].find((k) => jr?.[k] == null) || 'out';
-  const sl = tg.sleep;
-  const sleepStep = !sl || sl.start == null ? 'sleepStart' : sl.end == null ? 'sleepEnd' : 'sleepStart';
   const card = (cls, label, value, note, action, step) =>
     `<button type="button" class="card mini mini-btn ${cls}" data-action="${action}" data-wd="${wd}" data-step="${step}" aria-label="修改${label}"><span>${label}</span><strong>${value}</strong><small>${note}</small></button>`;
   return `<section class="summary-3">
@@ -118,7 +116,7 @@ function calendarView(data, key, now) {
 function spanText(data, key) {
   const ws = wakeSpan(data, key);
   if (!ws) return '沒有主睡眠紀錄時，按上班日期';
-  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 起床${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 起床` : ' 開始'}`;
+  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 瞓醒${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 瞓醒` : ' 開始'}`;
 }
 
 export function timelineView(ctx) {

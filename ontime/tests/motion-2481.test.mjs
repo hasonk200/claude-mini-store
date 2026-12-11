@@ -1,5 +1,6 @@
 // 2.48.1 動畫打磨：街景定時更新唔會跳返起點、減少動態時街景停喺合理位置、面板之間切換唔閃。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

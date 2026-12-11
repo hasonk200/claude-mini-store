@@ -1,5 +1,6 @@
 // 獨立休息：不屬於班別、不影響工時，只在時間軸出現。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, getRaw, visible, emptyData } from '../js/store.js';

@@ -1,6 +1,6 @@
 import { esc, icon, seg, money } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtMD, wdShort, fmtDur, addDays, weekStartKey, monthStartKey, monthEndKey, fromKey, HOUR, daysBetween, wdOfKey } from '../time.js';
-import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession } from '../logic.js';
+import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession, jobKind, jobShort } from '../logic.js';
 import { pageHead } from './shared.js';
 
 export function periodRange(ui, now) {
@@ -17,7 +17,7 @@ export function periodRange(ui, now) {
 // 收入：時薪顯示金額；按單已填就顯示金額同單數，未填就一粒「未填收入」掣開收入面板；不計薪唔顯示。
 function payOf(s, now) {
   if (s.payMode === 'hourly') return s.rate == null ? { label: '未設時薪', missing: true } : { amount: money(sessionPay(s, now)) };
-  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${s.orders} 單` : '' };
+  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${esc(s.orders)} 單` : '' };
   return null;
 }
 function payButton(s) { return `<button type="button" class="att-missing" data-action="income-open" data-id="${esc(s.id)}">未填收入</button>`; }
@@ -39,7 +39,7 @@ function attBar(sum, workMs, kind) {
 const CELL_LABEL = { out: '出門', ride: '上車', arrive: '抵達', clockIn: '上班', clockOut: '下班', ride2: '上車', home: '到家' };
 export function tripCard(data, s, now, open = false) {
   const job = jobOf(data, s.jobId);
-  const kind = job?.color === 'deliv' ? 'deliv' : 'work';
+  const kind = jobKind(job);
   const wd = workdayOfSession(s, data);
   const times = tripTimes({ session: s, journey: journeyOfSession(data, s) });
   const sum = tripSummary(times);
@@ -57,7 +57,7 @@ export function tripCard(data, s, now, open = false) {
   const cells = STEPS.map((k) => `<div class="trip-cell${k === 'clockIn' || k === 'clockOut' ? ` is-work k-${kind}` : ''}${times[k] == null ? ' is-empty' : ''}"><span>${CELL_LABEL[k]}</span><b>${times[k] != null ? fmtTime(times[k]) : '—'}</b><small>${nextDay(times[k]) ? '隔天' : ''}</small></div>`).join('');
   return `<li><details class="att-card" data-sid="${esc(s.id)}"${open ? ' open' : ''}>
     <summary>
-      <div class="att-top"><span class="att-date">${wdOf(s.start)} ${fmtMD(startKey)}</span><span class="dot-label"><i class="sw k-${kind}"></i>${esc(job?.name ?? '工作')}</span><span class="att-chev" aria-hidden="true">${icon('right', 16, 2)}</span></div>
+      <div class="att-top"><span class="att-date">${wdOf(s.start)} ${fmtMD(startKey)}</span><span class="dot-label" title="${esc(job?.name ?? '工作')}"><i class="sw k-${kind}"></i>${esc(job ? jobShort(job) : '工作')}</span><span class="att-chev" aria-hidden="true">${icon('right', 16, 2)}</span></div>
       <div class="att-mid"><div class="att-lead">${big}<span class="att-range">${range}</span></div>${right}</div>
       ${attBar(sum, workMs, kind)}
       <div class="att-foot"><span>${facts || '冇記通勤'}</span>${otherWd}</div>
@@ -78,7 +78,7 @@ export function statsView(ctx) {
   const title = ui.statsPeriod === 'month' ? `${fromKey(from).getFullYear()} 年 ${fromKey(from).getMonth() + 1} 月` : `${fmtMD(from)} – ${fmtMD(addDays(to, -1))}`;
   const tools = `${seg('statsPeriod', '期間', [['week', '週'], ['month', '月']], ui.statsPeriod)}
     <div class="day-switch"><button type="button" class="icon-btn" data-action="stats-shift" data-dir="-1" aria-label="上一段">${icon('left', 18, 2)}</button><button type="button" class="icon-btn" data-action="stats-shift" data-dir="1" aria-label="下一段">${icon('right', 18, 2)}</button></div>
-    <button type="button" class="btn btn-ink btn-sm" data-action="export-csv">${icon('download', 16, 2)}匯出 CSV</button>`;
+    <button type="button" class="btn btn-line btn-sm" data-action="export-csv">${icon('download', 16, 2)}匯出 CSV</button>`;
 
   // 每個日曆日的工時：前一個工作日帶過來的部分和當天開始的部分分開顯示。
   const maxMs = Math.max(4 * HOUR, ...keys.map((k) => st.byDay[k] || 0));
@@ -93,13 +93,14 @@ export function statsView(ctx) {
   }).join('');
 
   const jobs = [...new Set(st.sessions.map((s) => s.jobId))];
-  const filters = jobs.length > 1 ? `<div class="btn-wrap">${[['all', '全部'], ...jobs.map((id) => [id, jobOf(data, id)?.name ?? '工作'])].map(([id, n]) => `<button type="button" class="btn btn-sm ${jobFilter === id ? 'btn-ink' : 'btn-line'}" data-action="stats-job" data-id="${id}" aria-pressed="${jobFilter === id}">${esc(n)}</button>`).join('')}</div>` : '';
+  // 篩選：用工作簡稱排成一行（太多就打橫捲），完整名稱喺 title。
+  const filters = jobs.length > 1 ? `<div class="filter-row" role="group" aria-label="只看邊份工作">${[['all', '全部', '全部工作'], ...jobs.map((id) => { const j = jobOf(data, id); return [id, j ? jobShort(j) : '工作', j?.name ?? '工作']; })].map(([id, n, full]) => `<button type="button" class="btn btn-sm ${jobFilter === id ? 'btn-ink' : 'btn-line'}" data-action="stats-job" data-id="${esc(id)}" aria-pressed="${jobFilter === id}" title="${esc(full)}">${esc(n)}</button>`).join('')}</div>` : '';
   const rows = st.sessions.filter((s) => jobFilter === 'all' || s.jobId === jobFilter).sort((a, b) => b.start - a.start).map((s) => {
     const split = Object.entries(splitWorkByDay(s, now));
     const job = jobOf(data, s.jobId);
     const wd = workdayOfSession(s, data);
-    return `<tr><td><b>${wdOf(s.start)} ${fmtMD(dateKey(s.start))}</b>${wd !== dateKey(s.start) ? `<br><span class="muted small">計入 ${wdOfKey(wd)} ${fmtMD(wd)} 工作日</span>` : ''}</td><td><span class="dot-label"><i class="sw k-${job?.color === 'deliv' ? 'deliv' : 'work'}"></i>${esc(job?.name ?? '工作')}</span></td>
-      <td>${fmtTime(s.start)} → ${s.end ? `${dateKey(s.end) !== dateKey(s.start) ? wdOf(s.end) + ' ' : ''}${fmtTime(s.end)}` : '<span class="chip chip-real">進行中</span>'}${attBar(tripSummary(tripTimes({ session: s, journey: journeyOfSession(data, s) })), sessionWorkMs(s, now), job?.color === 'deliv' ? 'deliv' : 'work')}</td>
+    return `<tr><td><b>${wdOf(s.start)} ${fmtMD(dateKey(s.start))}</b>${wd !== dateKey(s.start) ? `<br><span class="muted small">計入 ${wdOfKey(wd)} ${fmtMD(wd)} 工作日</span>` : ''}</td><td><span class="dot-label"><i class="sw k-${jobKind(job)}"></i>${esc(job?.name ?? '工作')}</span></td>
+      <td>${fmtTime(s.start)} → ${s.end ? `${dateKey(s.end) !== dateKey(s.start) ? wdOf(s.end) + ' ' : ''}${fmtTime(s.end)}` : '<span class="chip chip-real">進行中</span>'}${attBar(tripSummary(tripTimes({ session: s, journey: journeyOfSession(data, s) })), sessionWorkMs(s, now), jobKind(job))}</td>
       <td><b>${fmtDur(sessionWorkMs(s, now))}</b>${split.length > 1 ? `<br><span class="muted small">${split.map(([k, v]) => `${wdShort(k)} ${fmtDur(v)}`).join(' · ')}</span>` : ''}</td>
       <td class="muted">${{ hourly: '時薪', perOrder: '按單 · 整次實收', none: '不計薪' }[s.payMode] || ''}</td>
       <td class="t-right">${incomeCell(s, now)}</td>
@@ -121,13 +122,14 @@ export function statsView(ctx) {
       ${hasHourly
         ? `<div class="card kpi k-work-soft"><span>計薪 · 時薪</span><strong>${money(st.hourlyPay)}</strong><small>${st.hourlyKnown ? '用每班的計薪快照' : '部分班次未設時薪'}</small></div>`
         : `<div class="card kpi"><span>平均每班工時</span><strong>${st.sessions.length ? fmtDur(st.workMs / st.sessions.length) : '—'}</strong><small>${st.sessions.length} 班</small></div>`}
-      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${st.orders} 單 · ${missingOrders} 班未填` : '沒有按單班次'}</small></div>
+      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.perOrderCount ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單 · ${missingOrders} 班未填` : '沒有按單班次'}</small></div>
       <div class="card kpi k-commute-soft"><span>通勤</span><strong>${fmtDur(st.commuteMs)}</strong><small>只計完整路程</small></div>
       <div class="card kpi k-sleep-soft"><span>平均睡眠</span><strong>${sleep.avg == null ? '—' : fmtDur(sleep.avg)}</strong><small>${sleep.count} 天有完整紀錄</small></div>
     </section>
-    <section class="card"><div class="card-head"><h2 class="card-title">每個日曆日的工時（按日曆日）</h2><div class="legend"><span><i class="sw k-work"></i>前一工作日帶過來</span><span><i class="sw k-work-light"></i>當天開始</span></div></div>
+    <details class="card card-fold" aria-label="每個日曆日的工時" data-pref="statsCal"${ui.statsCal ? ' open' : ''}><summary><div><h2 class="card-title">進階：按日曆日看</h2><span class="muted small">每個日曆日的工時；跨午夜嘅班會分開兩日計</span></div></summary>
+      <div class="card-fold-body"><div class="legend"><span><i class="sw k-work"></i>前一工作日帶過來</span><span><i class="sw k-work-light"></i>當天開始</span></div>
       <div class="bars ${ui.statsPeriod === 'month' ? 'bars-dense' : ''}">${bars}</div>
-      <p class="fine">這裡按實際發生的日曆日計，包括上一段期間開始、跨午夜進來的夜班，所以加起來可能跟上面「按開班日」的實際工時不一樣。</p></section>
+      <p class="fine">這裡按實際發生的日曆日計，包括上一段期間開始、跨午夜進來的夜班，所以加起來可能跟上面「按開班日」的實際工時不一樣。</p></div></details>
     <section class="card card-flush"><div class="card-head"><h2 class="card-title">出勤明細</h2>${filters}</div>
       ${!isDesktop && rows ? `<ul class="trip-cards">${cards}</ul>` : rows ? `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">實際開工日</th><th scope="col">工作</th><th scope="col">實際時段</th><th scope="col">工時（分日）</th><th scope="col">計算方式</th><th scope="col" class="t-right">收入</th><th scope="col" class="t-right">操作</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted pad">這段期間沒有出勤紀錄。</p>'}
     </section>`;

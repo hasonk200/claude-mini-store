@@ -1,6 +1,7 @@
 // R4：只填「時：分」的跨日結束時間，用日曆日推算，不是固定 +24 小時。
 // 2026-11-01 凌晨夏令時間結束（多一小時），23:00 → 07:00 實際是 9 小時。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';

@@ -33,7 +33,11 @@ let relistenN = 0;
 let lastResume = 0;
 const uploadedPhotos = new Map();
 const listeners = new Set();
-const state = { status: 'off', user: null, lastSync: null, message: '' };
+const state = { status: 'off', user: null, lastSync: null, message: '', usage: null };
+
+// 雲端主文件上限：Firestore 一份文件最多 1 MiB，按 bytes 計（中文字一個 3 bytes），留啲位俾欄位名。
+export const CLOUD_LIMIT = 1000000;
+export const bytesOf = (s) => new TextEncoder().encode(s).length;
 
 let acknowledged = new Map();
 export function syncVersions(data) {
@@ -60,23 +64,9 @@ function set(patch) { Object.assign(state, patch); for (const fn of listeners) f
 
 // 逐筆合併兩份資料：同一筆紀錄取 updatedAt 較新的一份（一樣新時以 primary 為準）；
 // 只在一邊有的紀錄都保留；刪除標記也會合併，所以刪除在各裝置都生效。
+// 規則同本機多分頁合併一樣（store.mergeRecords），呢度另外複製一份再清走過期嘅刪除標記。
 export function mergeData(primary, secondary) {
-  const out = structuredClone(primary);
-  for (const k of store.RECORD_KEYS) {
-    const map = new Map((out[k] || []).map((x) => [store.keyOf(x), x]));
-    for (const x of secondary[k] || []) {
-      const key = store.keyOf(x);
-      const cur = map.get(key);
-      if (!cur || (x.updatedAt || 0) > (cur.updatedAt || 0)) {
-        // 保留本機已有的相片，避免雲端版本（沒有相片）把它清走
-        const keep = cur && cur.photo && !x.photo && x.hasPhoto !== false && !x.deletedAt ? { ...x, photo: cur.photo } : x;
-        map.set(key, structuredClone(keep));
-      }
-    }
-    out[k] = [...map.values()];
-  }
-  if ((secondary.settings?.updatedAt || 0) > (out.settings?.updatedAt || 0)) out.settings = { ...secondary.settings };
-  return store.purge(out);
+  return store.purge(structuredClone(store.mergeRecords(primary, secondary).out));
 }
 
 // 上傳前移除相片，只留下「有相片」的標記。
@@ -141,6 +131,45 @@ function boot() {
     set({ status: offline ? 'offline' : 'error', message: offline ? '離線中，連線後會自動同步' : '連不上 Google 伺服器，稍後會自動再試' });
     bootTimer = setTimeout(boot, RETRY_STEPS[Math.min(bootN++, RETRY_STEPS.length - 1)]);
   });
+}
+
+// 換帳戶：呢部裝置嘅紀錄本來屬於另一個帳戶時，先問用家點做，唔好自動合併入新帳戶。
+// 畫面嗰邊登記 handler：收 { name, email }，回 'merge'（合併）、'cloud'（用雲端資料，先備份本機）或 'cancel'（登出）。
+const OWNER = 'ontime-sync-owner';
+let askSwitch = null;
+export function onAccountSwitch(fn) { askSwitch = fn; }
+const readLS = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const writeLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 私密瀏覽等情況 */ } };
+const hasLocalRecords = () => store.RECORD_KEYS.some((k) => (store.get()[k] || []).length > 0);
+
+// 雲端相片：餐刪咗、相片移除咗，雲端嗰份相片文件都要刪（私隱、慳位）。
+// 要刪嘅編號先記喺本機，刪唔到（例如離線）下次同步再試。
+const PHOTO_GONE = 'ontime-photo-delete:';
+const PHOTO_SWEEP = 'ontime-photo-sweep-v1:';
+export function photosToDelete(remote, merged) {
+  const had = new Set((remote?.meals || []).filter((m) => m.hasPhoto && !m.deletedAt).map((m) => m.id));
+  return merged.meals.filter((m) => had.has(m.id) && (m.deletedAt || (!m.photo && m.hasPhoto === false))).map((m) => m.id);
+}
+async function deletePhotos(owner, ids, merged) {
+  let pending;
+  try { pending = new Set(JSON.parse(readLS(PHOTO_GONE + owner.uid)) || []); } catch { pending = new Set(); }
+  for (const id of ids) pending.add(id);
+  // 舊版刪餐唔會刪相片：每個帳戶第一次用新版時，順手清一次已刪嘅餐。
+  if (!readLS(PHOTO_SWEEP + owner.uid)) {
+    for (const m of merged.meals) if (m.deletedAt) pending.add(m.id);
+    writeLS(PHOTO_SWEEP + owner.uid, String(Date.now()));
+  }
+  for (const id of [...pending]) {
+    if (user !== owner) return;
+    const m = store.getRaw().meals.find((x) => x.id === id);
+    if (m && !m.deletedAt && (m.photo || m.hasPhoto)) { pending.delete(id); continue; } // 已經復原咗，唔好刪
+    try {
+      await photoDoc(id).delete();
+      pending.delete(id);
+      uploadedPhotos.delete(id); // 之後如果復原，要重新上傳
+    } catch { break; }
+  }
+  writeLS(PHOTO_GONE + owner.uid, pending.size ? JSON.stringify([...pending]) : null);
 }
 
 const mainDoc = () => db.collection('users').doc(user.uid).collection('apps').doc('ontime');
@@ -249,13 +278,29 @@ async function onUser(u) {
     const ref = mainDoc();
     const snap = await ref.get();
     if (user!==u) return;
-    if (snap.exists) {
-      const remote = parseRemote(snap);
-      if (remote) {
-        // 第一次在這部裝置登入：雲端為準，再加入只存在本機的紀錄。
-        applyRemote(remote);
+    const remote = snap.exists ? parseRemote(snap) : null;
+    const owner = readLS(OWNER);
+    if (owner && owner !== u.uid && hasLocalRecords()) {
+      const choice = askSwitch ? await askSwitch({ name: u.displayName || '', email: u.email || '' }) : 'merge';
+      if (user !== u) return;
+      if (choice === 'cancel') { await signOut(); return; }
+      if (choice === 'cloud') {
+        // 用呢個帳戶嘅雲端資料：先將本機（另一個帳戶）嘅紀錄存做安全備份，再整份換走；唔留刪除標記，免得同步去新帳戶。
+        try { await store.saveRecovery(); }
+        catch {
+          await signOut();
+          set({ status: 'error', message: '未能先備份本機紀錄，所以沒有改用這個帳戶的資料，已取消登入' });
+          return;
+        }
+        if (user !== u) return;
+        applyingRemote = true;
+        store.replaceAll(remote || store.emptyData(), { tombstone: false });
+        applyingRemote = false;
       }
     }
+    writeLS(OWNER, u.uid);
+    // 第一次在這部裝置登入：雲端為準，再加入只存在本機的紀錄。
+    if (remote) applyRemote(remote);
     await push(true);
     if (user!==u) return;
     listen(u);
@@ -269,7 +314,7 @@ async function onUser(u) {
 async function uploadPhotos(data,owner) {
   for (const m of data.meals) {
     if (user!==owner) return;
-    if (!m.photo) continue;
+    if (!m.photo || m.deletedAt) continue;
     if (uploadedPhotos.get(m.id) === m.photo) continue;
     try {
       await photoDoc(m.id).set({ data: m.photo, updatedAt: fb.firestore.FieldValue.serverTimestamp() });
@@ -289,13 +334,16 @@ async function push(force = false) {
     // 交易：先讀雲端最新版本，逐筆合併後才寫回，另一部裝置剛寫入的紀錄不會被蓋掉。
     const ref = mainDoc();
     let merged = data;
+    let remote = null;
+    let size = 0;
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (user!==owner) throw Error('account-changed');
-      const remote = snap.exists ? parseRemote(snap) : null;
+      remote = snap.exists ? parseRemote(snap) : null;
       merged = remote ? mergeData(store.getRaw(), remote) : store.purge(store.getRaw());
       const json = JSON.stringify(stripPhotos(merged));
-      if (json.length > 950000) throw Object.assign(new Error('full'), { code: 'full' });
+      size = bytesOf(json);
+      if (size > CLOUD_LIMIT) throw Object.assign(new Error('full'), { code: 'full', size });
       lastPushed = json;
       if (snap.exists && (snap.data() || {}).json === json) return; // 雲端已經一樣，唔使寫
       tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() });
@@ -304,14 +352,17 @@ async function push(force = false) {
     if (JSON.stringify(stripPhotos(merged)) !== JSON.stringify(stripPhotos(store.getRaw()))) applyRemote(merged);
     await uploadPhotos(merged,owner);
     if (user!==owner) return;
+    await deletePhotos(owner, photosToDelete(remote, merged), merged);
+    if (user!==owner) return;
     acknowledge(merged);
     clearTimeout(retryTimer); retryTimer = null; retryN = 0;
+    state.usage = size / CLOUD_LIMIT;
     set({ status: 'cloud', message: '' });
 
   } catch (e) {
     if (user!==owner) return;
     lastPushed = '';
-    if (e?.code === 'full') { set({ status: 'full', message: '雲端空間不足：請匯出備份，再刪除舊紀錄' }); return; }
+    if (e?.code === 'full') { state.usage = (e.size || CLOUD_LIMIT) / CLOUD_LIMIT; set({ status: 'full', message: '雲端空間不足：請匯出備份，再刪除舊紀錄' }); return; }
     set({ status: navigator.onLine ? 'error' : 'offline', message: navigator.onLine ? '同步失敗，稍後會自動再試' : '離線中，連線後會自動上傳' });
     if (e?.code !== 'permission-denied') scheduleRetry();
   } finally {

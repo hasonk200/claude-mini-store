@@ -34,6 +34,7 @@ export const ICONS = {
   cloud: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
   gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 };
 
@@ -44,6 +45,10 @@ export function icon(name, size = 20, stroke = 1.9) {
 export const KIND = {
   work: { label: '工作', icon: 'bag' },
   deliv: { label: '外送', icon: 'bag' },
+  blue: { label: '工作', icon: 'bag' },
+  purple: { label: '工作', icon: 'bag' },
+  slate: { label: '工作', icon: 'bag' },
+  pink: { label: '工作', icon: 'bag' },
   commute: { label: '通勤', icon: 'bus' },
   home: { label: '到家', icon: 'home' },
   meal: { label: '用餐', icon: 'meal' },
@@ -84,7 +89,7 @@ export function seg(key, name, options, value) {
 
 // 時間與狀態只用五個詞：實際、計畫、未記錄、待補、已驗證。
 // 每個標記都有文字和形狀符號，不會只靠顏色分辨。
-export const STATE_TEXT = { real: '實際', plan: '計畫', none: '未記錄', pending: '待補', verified: '已驗證' };
+export const STATE_TEXT = { real: '實際', plan: '計畫', none: '未記錄', pending: '待補', verified: '已核對' };
 const STATE_MARK = { real: '●', plan: '◌', none: '–', pending: '!' };
 export function stateTag(kind, text) {
   const mark = kind === 'verified' ? icon('check', 11, 3.4) : `<i class="chip-mark" aria-hidden="true">${STATE_MARK[kind]}</i>`;
@@ -93,5 +98,5 @@ export function stateTag(kind, text) {
 
 // 「已驗證」打勾：你手動確認這個時間是對的。預設沒勾。
 export function verifyToggle(on) {
-  return `<label class="verify-toggle"><input type="checkbox" name="verified"${on ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已驗證</strong><small>我確認這個時間是對的</small></span></label>`;
+  return `<label class="verify-toggle"><input type="checkbox" name="verified"${on ? ' checked' : ''}><span class="verify-box" aria-hidden="true">${icon('check', 14, 3.2)}</span><span class="verify-text"><strong>已核對</strong><small>我確認這個時間是對的</small></span></label>`;
 }

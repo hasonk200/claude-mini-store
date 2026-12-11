@@ -41,7 +41,7 @@ export function reminders(data, now) {
       const days = Math.floor(awake.ms / DAY);
       rows.push({ title: `已經 ${days} 日冇記過瞓覺`, action: 'sleep-catchup', label: '補返近幾日', t: awake.since });
     } else if (!recentHome) {
-      rows.push({ title: `起身後已過 ${fmtDurLong(awake.ms)}，可能漏記咗瞓覺`, action: 'quick-wake', label: '瞓醒喇', t: awake.since });
+      rows.push({ title: `瞓醒後已過 ${fmtDurLong(awake.ms)}，可能漏記咗瞓覺`, action: 'quick-wake', label: '瞓醒喇', t: awake.since });
     }
   }
   const closed = data.sessions.filter(s => s.end != null && s.end <= now).sort((a,b) => b.end-a.end);
@@ -68,6 +68,20 @@ export function reminders(data, now) {
     }
   }
   return rows;
+}
+
+// 備份提醒：只存本機（未登入雲端同步）時，超過 14 日冇匯出備份就喺「需要補的紀錄」提一次。
+// 「7 日後再提醒」延後 7 日；匯出 JSON 或完整 CSV 備份就重新計 14 日。唔會彈窗，亦唔會每次開都提。
+// info 嚟自呢部裝置嘅 localStorage：lastExport 上次匯出、firstSeen 第一次用呢個版本、snoozeUntil 暫停到幾時。
+export const BACKUP_EVERY = 14 * DAY;
+export const BACKUP_SNOOZE = 7 * DAY;
+export function backupReminder(info = {}, now, { local = true, enabled = true } = {}) {
+  if (!enabled || !local) return null;
+  const { lastExport = null, firstSeen = null, snoozeUntil = null } = info || {};
+  if (snoozeUntil != null && now < snoozeUntil) return null;
+  const since = lastExport ?? firstSeen;
+  if (since == null || now - since < BACKUP_EVERY) return null;
+  return { days: Math.floor((now - since) / DAY), never: lastExport == null, since };
 }
 
 // 掛住超過 4 小時仍未上班的獨立通勤旅程（例如 01:42 已抵達但一直冇上班）：主動問用戶要補記定清除。

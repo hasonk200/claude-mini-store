@@ -1,5 +1,6 @@
 // 2.49.0：夜班隔天一鍵掣 ＋ 整趟／逐項補登底層邏輯、驗證與資料一致性測試
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
