@@ -1,7 +1,7 @@
 // 幾個頁面共用的片段：時間軸色條、工作日標籤。
 import { esc, icon, KIND } from '../ui.js';
 import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays } from '../time.js';
-import { intervalsAround, JOB_KINDS, jobKind, jobShort } from '../logic.js';
+import { intervalsAround, JOB_KINDS, jobKind, jobOf, jobShort } from '../logic.js';
 
 const LANES = [
   ['work', '工作', JOB_KINDS],
@@ -61,12 +61,14 @@ export function tickLabels(ticks, a, b, trackPx) {
   return kept.sort((p, q) => p.f - q.f).map((it) => `<span class="tick-label${it.t.mid ? ' is-mid' : ''}" style="left:${(it.f * 100).toFixed(2)}%;transform:translateX(${it.anchor})">${esc(it.t.label)}</span>`).join('');
 }
 
-function segHTML(x, a, b) {
+function segHTML(x, a, b, data = null) {
   const s = Math.max(x.a, a);
   const e = Math.min(x.b, b);
   const w = ((e - s) / (b - a)) * 100;
-  const label = w > 9 && x.label ? `<span>${esc(x.label)}</span>` : '';
-  return `<div class="seg-bar k-${x.kind}${x.plan ? ' is-plan' : ''}" style="left:${pct(s, a, b)};width:${w.toFixed(2)}%" title="${esc(KIND[x.kind]?.label || '')} ${fmtTime(x.a)}–${fmtTime(x.b)}${x.plan ? '（計畫）' : ''}">${label}</div>`;
+  const job = data && x.jobId ? jobOf(data, x.jobId) : null;
+  const disp = job && x.label === job.name ? jobShort(job) : x.label;
+  const label = w > 7 && disp ? `<span>${esc(disp)}</span>` : '';
+  return `<div class="seg-bar k-${x.kind}${x.plan ? ' is-plan' : ''}" style="left:${pct(s, a, b)};width:${w.toFixed(2)}%" title="${esc(x.label || KIND[x.kind]?.label || '')} ${fmtTime(x.a)}–${fmtTime(x.b)}${x.plan ? '（計畫）' : ''}">${label}</div>`;
 }
 
 // 畫面時間帶專用：在 intervalsAround 之外，也把尚未掛到出勤的獨立通勤畫出來（不影響任何工時與通勤統計計算）。
@@ -113,7 +115,7 @@ export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
     return `<div class="ribbon"><div class="ribbon-track">${grid}${maybeHTML}${segs}</div>${nowMark}<div class="ribbon-labels">${labels}</div></div>`;
   }
   const rows = LANES.map(([key, label, kinds]) => {
-    const segs = items.filter((x) => kinds.includes(x.kind)).map((x) => segHTML(x, a, b)).join('');
+    const segs = items.filter((x) => kinds.includes(x.kind)).map((x) => segHTML(x, a, b, data)).join('');
     return `<div class="lane"><span class="lane-name">${label}</span><div class="lane-track">${grid}${key === 'sleep' ? maybeHTML : ''}${segs}</div></div>`;
   }).join('');
   const empty = items.length ? '' : '<div class="lanes-empty"><span>這段時間還沒有紀錄</span></div>';
@@ -121,9 +123,9 @@ export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
 }
 
 export function legend(withPlan = true, data = null, { short = false } = {}) {
-  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), short ? jobShort(j) : j.name]) : [['work', '工作']];
-  const items = [...jobs, ['commute', '通勤'], ['meal', '用餐'], ['sleep', '睡眠']];
-  return `<div class="legend">${items.map(([k, l]) => `<span><i class="sw k-${k}"></i>${esc(l)}</span>`).join('')}${withPlan ? '<span><i class="sw is-plan-sw"></i>計畫</span><span><i class="sw is-unknown-sw"></i>未記錄</span>' : ''}</div>`;
+  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), short ? jobShort(j) : j.name, j.name]) : [['work', '工作', '工作']];
+  const items = [...jobs, ['commute', '通勤', ''], ['meal', '用餐', ''], ['sleep', '睡眠', '']];
+  return `<div class="legend">${items.map(([k, l, full]) => `<span${short && full && full !== l ? ` title="${esc(full)}"` : ''}><i class="sw k-${k}"></i>${esc(l)}</span>`).join('')}${withPlan ? '<span><i class="sw is-plan-sw"></i>計畫</span><span><i class="sw is-unknown-sw"></i>未記錄</span>' : ''}</div>`;
 }
 
 export function wdLabel(wd) {

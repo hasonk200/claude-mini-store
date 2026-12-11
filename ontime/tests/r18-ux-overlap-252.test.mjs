@@ -144,9 +144,24 @@ test('2.52 Meals / Stats / Week / Timeline / Settings UX 整理驗證（零刪�
   assert.match(setHtml, /簡稱「倉庫夜班」/);
 });
 
-test('2.52 CSS：表格靠右標題、睡眠泡泡不拉長、手機 44px、月統計刻度去重疊', () => {
+test('2.52 CSS：表格靠右標題、睡眠泡泡不拉長、手機 44px、月統計刻度去重疊、白卡快捷掣與緊湊頂卡', () => {
   assert.match(css, /\.table th\.t-right \{ text-align: right; \}/);
   assert.match(css, /\.plain-list li \.bubble \{ flex: none; \}/);
   assert.match(css, /\.bars-dense \.bar-col:first-child \.bar-label[\s\S]*visibility: visible/);
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.trip-hero \.trip-day-pill,[\s\S]*min-height: 44px;/);
+  assert.match(css, /\.life-tile \{ background: var\(--surface\); color: var\(--ink\);/);
+  assert.match(css, /\.dayhero\.is-wide \{ grid-template-areas: "head head" "band status" "steps steps";/);
+  assert.match(css, /\.dayhero \.lane-track \.seg-bar\.k-meal[\s\S]*border-radius: 999px;/);
+});
+
+test('2.52 Desktop 時間帶與圖例：使用工作簡稱（完整名稱放 title）', () => {
+  const now = at('2026-12-10', '22:00');
+  const d = fresh({
+    jobs: [J('j1', '皮爾遜機場物流支援', 'purple', { short: '機場' }), J('j2', 'Uber Eats / DoorDash 外送', 'deliv', { short: '外送' })],
+    sessions: [ses('s1', 'j1', at('2026-12-10', '16:00'), at('2026-12-10', '21:30'))]
+  });
+  const desk = todayView({ data: d, now, ui: {}, wd: '2026-12-10', isDesktop: true });
+  assert.match(desk, /title="皮爾遜機場物流支援 16:00–21:30"><span>機場<\/span>/);
+  assert.match(desk, /<span title="皮爾遜機場物流支援"><i class="sw k-purple"><\/i>機場<\/span>/);
+  assert.match(desk, /<span title="Uber Eats \/ DoorDash 外送"><i class="sw k-deliv"><\/i>外送<\/span>/);
 });

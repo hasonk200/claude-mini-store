@@ -430,7 +430,7 @@ function dayHero(ctx, wd, cycle, a, b, isAuto, other, steps = '', choice = mainC
   const clock = `<div class="dh-clock"><b>${fmtTime(now)}</b><small>${phaseName(now)} · ${wdOf(now)} ${fmtMD(dateKey(now))}</small></div>`;
   const back = isAuto ? '' : '<button type="button" class="btn btn-sm dh-back" data-action="wd-auto">回到現在</button>';
   const band = isDesktop
-    ? `${ribbon(data, a, b, now, { lanes: true, maybe })}${legend(true, data)}`
+    ? `${ribbon(data, a, b, now, { lanes: true, maybe })}${legend(true, data, { short: true })}`
     : dayBand(data, a, b, now, { maybe });
   return `<section class="dayhero${isDesktop ? ' is-wide' : ''}" data-phase="${phaseOf(now)}" aria-label="今日時間帶同現在狀態">
     <div class="dh-head">${nav}${back}${clock}</div>

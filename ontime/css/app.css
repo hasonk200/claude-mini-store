@@ -2476,3 +2476,24 @@ details.trip-pre-fold[open] > summary { margin-bottom: 6px; }
 @media (max-width: 400px) {
   .tabbar { left: 8px; right: 8px; }
 }
+
+/* 三格快捷掣：白卡細邊＋彩色小圖示；收緊電腦版頂卡＋全闊步進條；電腦時間帶用餐膠囊 */
+.life-tile { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line-soft), 0 1px 2px rgba(16, 24, 40, .04); }
+.life-tile:hover { filter: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--lt-ic) 42%, var(--line)), 0 4px 12px -8px rgba(16, 24, 40, .18); }
+.life-tile strong { color: var(--ink); }
+.life-tile small { color: var(--muted); }
+.life-tile .tile-icon { background: var(--lt); color: var(--lt-deep); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-ic) 22%, transparent); }
+.life-tile.is-dup { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.life-tile.is-dup .tile-icon { opacity: .5; }
+.life-tile.is-dup strong, .life-tile.is-dup small { color: var(--muted); }
+
+.dayhero.is-wide { grid-template-areas: "head head" "band status" "steps steps"; padding: 18px 22px 16px; }
+.dayhero.is-wide .dh-status { grid-row: 2; align-self: center; }
+.dayhero.is-wide .dh-band, .dayhero.is-wide .dh-status { margin-top: 14px; }
+.dayhero.is-wide .lane-track { height: 32px; }
+.dayhero.is-wide .dh-steps { margin-top: 12px; padding-top: 10px; }
+
+.dayhero .lane-track .seg-bar.k-meal,
+.lane-track .seg-bar.k-meal { top: 50%; bottom: auto; height: 10px; min-width: 10px; transform: translateY(-50%); border-radius: 999px; }
+.dayhero .lane-track .seg-bar.k-meal.is-plan,
+.lane-track .seg-bar.k-meal.is-plan { background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }

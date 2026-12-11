@@ -112,7 +112,7 @@ function calendarView(data, key, now, isDesktop = false) {
     ['none', '未安排／未記錄', al.unscheduled, now < b ? '計至現在；沒有紀錄的時間可能偏高' : '沒有紀錄的空檔']
   ];
   const heroBox = isDesktop
-    ? `<div class="card"><div class="card-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${ribbon(data, a, b, now, { lanes: true })}${legend(false, data, { short: data.jobs.length > 2 })}</div>`
+    ? `<div class="card"><div class="card-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${ribbon(data, a, b, now, { lanes: true })}${legend(false, data, { short: true })}</div>`
     : `<div class="dayhero tl-band tl-cal" data-phase="${phaseOf(now)}"><div class="tl-cal-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${dayBand(data, a, b, now)}${legend(false, data, { short: true })}</div>`;
   return `${heroBox}
   <ul class="card alloc">${rows.map(([k, l, v, n]) => `<li><i class="sw k-${k}"></i><div><strong>${l}</strong><span>${esc(n)}</span></div><b>${fmtDur(v)}</b></li>`).join('')}</ul>
@@ -133,6 +133,6 @@ export function timelineView(ctx) {
     ${seg('tlMode', '查看方式', [['workday', '工作日'], ['calendar', '日曆日']], mode)}
     ${weekStrip(data, key, now)}
     ${mode === 'workday'
-      ? `${dayNav('tl-shift', `${wdOfKey(key)}工作日 · ${fmtMD(key)}`, spanText(data, key))}${ctx.isDesktop ? `<div class="card">${(() => { const [a, b] = workdaySpan(data, key, now); return ribbon(data, a, b, now, { lanes: true }); })()}${legend(true, data)}</div>` : `<div class="dayhero tl-band" data-phase="${phaseOf(now)}">${(() => { const [a, b] = workdaySpan(data, key, now); return dayBand(data, a, b, now); })()}</div>`}<div class="grid-2-1 tl-grid">${workdayList(data, key, now)}<div class="stack">${workdaySummary(data, key, now)}</div></div>`
+      ? `${dayNav('tl-shift', `${wdOfKey(key)}工作日 · ${fmtMD(key)}`, spanText(data, key))}${ctx.isDesktop ? `<div class="card">${(() => { const [a, b] = workdaySpan(data, key, now); return ribbon(data, a, b, now, { lanes: true }); })()}${legend(true, data, { short: true })}</div>` : `<div class="dayhero tl-band" data-phase="${phaseOf(now)}">${(() => { const [a, b] = workdaySpan(data, key, now); return dayBand(data, a, b, now); })()}</div>`}<div class="grid-2-1 tl-grid">${workdayList(data, key, now)}<div class="stack">${workdaySummary(data, key, now)}</div></div>`
       : `${dayNav('tl-shift', `${wdOfKey(key)} ${fmtMD(key)}`, '日曆日')}${calendarView(data, key, now, ctx.isDesktop)}`}`;
 }
