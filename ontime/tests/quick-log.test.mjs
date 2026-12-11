@@ -1,6 +1,7 @@
 // 一撳就記（2.31）：「我瞓醒喇」「食咗飯」。重點係跨夜唔會撈亂日期：
 // 你只答鐘數或者「幾耐之前」，日期由現在倒數；工作日歸屬照舊用起床邊界。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';

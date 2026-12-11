@@ -1,5 +1,6 @@
 // PR A（2.39.0）回歸測試：H1 回到現在、H4 Space 快捷鍵、H5 月曆點選日面板、H6 獨立休息同分鐘取消、M3 黑框與 M10 深色示範條。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

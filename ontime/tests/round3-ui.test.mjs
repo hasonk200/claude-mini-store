@@ -1,6 +1,7 @@
 // 第三輪：介面精修——緊湊首頁、內容次序、補登面板、手機列表、用語標記、
 // 驗證按鈕可點範圍、同步狀態入口、不閃爍、鍵盤與讀屏標籤。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

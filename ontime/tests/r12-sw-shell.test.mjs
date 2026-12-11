@@ -1,5 +1,6 @@
 // R12：Service Worker 外殼一律用安裝嗰陣下載嗰套檔案，唔會喺背景將新檔寫入舊版快取（2026-12 健檢 B10）。
 // 執行：npm test
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';

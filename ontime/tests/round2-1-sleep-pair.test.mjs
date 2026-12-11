@@ -1,6 +1,7 @@
 // 第二輪 1：睡眠成對補記——入睡和起床一個表單填齊、一次寫入；
 // 儲存後講清楚長度和歸屬哪個工作日，跨午夜一眼看到。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';

@@ -1,6 +1,7 @@
 // 2.50.2：同步失敗會自動再試、即時監聽斷咗會自動重連、由背景返嚟即刻對一次（唔使重新整理）。
 // 真正嘅流程用假 Firebase 喺瀏覽器測過（見 PR）；呢度鎖住關鍵寫法，免得之後改走。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

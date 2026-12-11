@@ -2,6 +2,7 @@
 // B2：刪除工作會連帶刪班表同範本，所以要講清楚刪幾多、可以復原；有出勤嘅工作唔准刪。
 // S1：紀錄編號、數字欄位放入 HTML 屬性前一定要跳脫；匯入備份時擋走有 HTML 字元嘅編號。
 // 執行：npm test
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, getRaw, get, visible, emptyData, undo } from '../js/store.js';

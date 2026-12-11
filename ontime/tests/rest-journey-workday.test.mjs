@@ -1,6 +1,7 @@
 // 休息、冇班次的獨立通勤：可以手動指定歸屬工作日（同用餐 #28 一致），
 // 以及補登面板的防撳錯確認。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, getRaw, emptyData, visible } from '../js/store.js';

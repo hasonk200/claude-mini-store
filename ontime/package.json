@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "TZ=America/Toronto node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   }
 }

@@ -5,7 +5,8 @@
 // P11 統計頁日曆日收入「進階」、匯出淡色、篩選一行；P13 我的 › 資料與備份三個摺疊區；
 // P12 補完：矮手機今天頁次要掣同「補登其他時間」排同一行。
 // 每項都驗「功能冇少」：舊掣、舊動作仍然喺度，只係搬位或者收埋。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

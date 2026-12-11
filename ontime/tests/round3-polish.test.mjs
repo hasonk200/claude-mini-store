@@ -1,7 +1,8 @@
 // 第三輪（2.41.0）測試：
 // PR B 回饋三項（補睡眠預設唔剔、唔估到而家、食飯 >=48h 改寫幾多日）＋ PR C/D/E 全部介面與提醒改動，
 // 以及「瞓醒喇」預設揀法在跨午夜、連續兩晚夜班與多倫多夏令時間轉鐘日嘅測試。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

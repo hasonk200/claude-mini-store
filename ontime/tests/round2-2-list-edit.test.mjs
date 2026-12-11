@@ -1,6 +1,7 @@
 // 第二輪 2：列表直接修改——點整筆就打開修改面板；刪除放在面板裡做次要動作；
 // 剛改好的那一筆在原位亮一下（is-flash）。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';

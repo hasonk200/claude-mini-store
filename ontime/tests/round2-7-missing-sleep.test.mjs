@@ -1,5 +1,6 @@
 // 第二輪 7：缺少睡眠紀錄時，不顯示誤導的「已清醒好耐」或「過去 24 小時睡了 0」。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

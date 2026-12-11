@@ -1,6 +1,7 @@
 // 第二輪 4：日期承接——切到舊工作日時，補登和用餐新表單沿用所選日期並預覽歸屬；
 // 即時打卡的按鈕講明是「記錄現在」。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

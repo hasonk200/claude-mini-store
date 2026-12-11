@@ -1,7 +1,8 @@
 // 2.51（第 4 批 B，第 2 部份）整趟面板與共用層：
 // P2 整趟面板頂部縮細、合計搬去底部；P8 第 3 份工作起有自己顏色；
 // P9「只存本機」、備份提醒、每頁「我的」入口、側欄次序；P14 用字（瞓醒、已核對、Xh Ym）。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

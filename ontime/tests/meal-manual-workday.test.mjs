@@ -1,6 +1,7 @@
 // 用餐可以手動指定歸屬工作日（同睡眠、班次一致）：
 // 補登面板揀 10/28 工作日、用餐 10/29 10:10 → 歸屬 10/28；可以改返自動；同步、匯入匯出都保留。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, getRaw, emptyData, visible } from '../js/store.js';

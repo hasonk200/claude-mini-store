@@ -1,6 +1,7 @@
 // 整趟一次過填（2.32）：七格鐘數 → 真實時間。做法同臨時版一樣：由上而下，鐘數細過上一格就係隔天；
 // 原有、冇改過嘅格唔會走位。重點測跨夜、連續兩晚夜班、同埋擋住唔合理嘅時間。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';

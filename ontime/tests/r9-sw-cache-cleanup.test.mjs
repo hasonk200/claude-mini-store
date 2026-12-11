@@ -1,5 +1,6 @@
 // R9：Service Worker 啟用新版時，只清 OnTime 自己的舊快取，不刪同網域其他 App 的快取。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

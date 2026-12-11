@@ -1,5 +1,6 @@
 // R3：補很久以前的班、收工留空 → 「待補收工」，不當作正在上班，也不累計工時到現在。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';

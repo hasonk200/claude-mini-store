@@ -1,6 +1,7 @@
 // R7：週日 23:00 → 週一 07:00 的夜班，在由週一開始的一週裡，週一要顯示 7 小時（按日曆日）；
 // 工時總數、收入、班數仍按開班日期，算在上一週。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { periodStats } from '../js/logic.js';

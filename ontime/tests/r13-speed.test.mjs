@@ -1,6 +1,7 @@
 // R13：資料多嗰陣都要快（2026-12 健檢 U1）。
 // workdayIndex 一次過計好每筆紀錄屬邊個工作日：結果一定要同逐筆計一模一樣；週頁同時間線唔可以再慢返。
 // 執行：npm test
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

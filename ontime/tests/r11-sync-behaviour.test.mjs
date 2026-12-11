@@ -1,6 +1,7 @@
 // R11：雲端同步嘅真實流程（2026-12 健檢 T1、B3、B7、B8、B9）。
 // 用記憶體入面嘅假 Firebase（登入、Firestore 文件、交易、即時監聽），唔會連網、唔會掂真帳戶。
 // 執行：npm test
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

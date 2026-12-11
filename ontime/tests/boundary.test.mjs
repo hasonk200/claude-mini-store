@@ -1,5 +1,6 @@
 // 工作日分界：主睡眠 4 小時門檻，以及「手動標成主睡眠」的例外。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { at } from '../js/time.js';

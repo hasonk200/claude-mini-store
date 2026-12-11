@@ -1,6 +1,7 @@
 // R8：睡前空檔估算。正在上班但不知道幾點收工時不估空檔（只保留倒數）；
 // 上緊班、超時未收工、收工後回程都要扣，不能把整段當成自由時間。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beforeBedBudget, workEndEstimate } from '../js/logic.js';

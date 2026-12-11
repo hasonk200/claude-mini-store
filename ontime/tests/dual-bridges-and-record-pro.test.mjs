@@ -1,5 +1,6 @@
 // 2.50.0：雙面板互跳橋樑（整趟 ⇄ 逐項補登 ⇄ 時間線單筆）＋ 補登 Pro 深藍頂欄與類別著色測試
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';
