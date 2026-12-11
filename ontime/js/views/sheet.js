@@ -614,9 +614,10 @@ function tripSheet(ctx) {
 
   const allFilled = STEPS.every((k) => !!st.vals[k]);
   const showPrefillBar = (!st.exists || !allFilled || preSet.size > 0) && (shift || tpl.go || tpl.back);
-  const prefillBar = showPrefillBar
+  const inProgress = st.exists && st.times.clockIn != null && st.times.clockOut == null && (st.times.out != null || st.times.arrive != null);
+  const prefillRaw = showPrefillBar
     ? `<div class="trip-prefill" role="group" aria-label="快速預填">
-        <span class="trip-bar-label">快速預填</span>
+        ${inProgress ? '' : '<span class="trip-bar-label">快速預填</span>'}
         <div class="trip-prefill-btns">
           ${shift && shiftRecorded
             ? `<button type="button" class="btn btn-line btn-sm trip-pre-btn is-recorded" data-trip-recorded disabled>呢班已經記咗（${fmtTime(shift.start)}–${fmtTime(shift.end)}）</button>`
@@ -626,6 +627,9 @@ function tripSheet(ctx) {
         ${sh.prefillNote ? `<p class="fine trip-prefill-note" role="status">${esc(sh.prefillNote)}</p>` : ''}
       </div>`
     : '';
+  const prefillBar = prefillRaw && inProgress && !sh.prefillNote
+    ? `<details class="trip-pre-fold"><summary>快速預填</summary>${prefillRaw}</details>`
+    : prefillRaw;
 
   const allVerified = tripAllVerified(st.trip);
   const verified = sh.verified !== undefined ? sh.verified : allVerified;

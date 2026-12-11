@@ -31,8 +31,8 @@ const meal = (id, name, t, confirmed, extra = {}) => ({ id, name, place: '', not
 const shift = (id, jobId, a, b) => ({ id, jobId, start: a, end: b });
 const fresh = (d) => { replaceAll({ ...emptyData(), ...d }, { tombstone: false }); return get(); };
 const LONG = 'Mississauga 物流倉 夜更分揀（長工）';
-const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 // ---------- P7 工作簡稱 ----------
 

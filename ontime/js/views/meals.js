@@ -124,18 +124,22 @@ export function mealsView(ctx) {
     <button type="button" class="link-inline suggest-link" data-action="meal-open" data-id="${esc(m.id)}">時間唔啱？改時間</button></section>`;
   }).join('');
   const upcomingHTML = upcoming.length ? planCard(upcoming, ui) : '';
+  const shownMeals = meals.filter((m) => m.confirmed || m.start <= now);
+  const futureCount = meals.length - shownMeals.length;
   // 點整筆就打開修改；刪除放在修改面板裡（次要動作）。時間、內容、相片固定在同一位置。
-  const list = meals.map((m) => {
+  const list = shownMeals.map((m) => {
     const during = sessions.some((s) => m.start >= s.start && m.start <= (s.end ?? now));
     const fresh = ui.flash === `meal:${m.id}`;
+    const overdue = !m.confirmed && m.start < now - 3 * HOUR && now - m.start <= 48 * HOUR;
     return `<li class="${fresh ? 'is-flash' : ''}"><button type="button" class="rec-row meal-row" data-action="meal-open" data-id="${esc(m.id)}" aria-label="修改這一餐：${esc(m.name || '用餐')} ${wdOf(m.start)} ${fmtTime(m.start)}">
       <span class="rec-date"><strong>${fmtTime(m.start)}</strong><small>${m.end ? `至 ${fmtTime(m.end)}` : wdOf(m.start)}</small></span>
       <span class="rec-span"><strong>${esc(m.name || '用餐')}</strong><small>${[m.place, m.note].filter(Boolean).map(esc).join(' · ') || `${wdOf(m.start)} ${fmtMD(dateKey(m.start))}`}</small>
-        <span class="rec-tags">${m.workdayManual && m.workdayDate ? `<span class="chip chip-soft">手動歸屬</span>` : ''}${m.confirmed ? '' : stateTag('plan')}${during ? '<span class="chip chip-work">工作中</span>' : ''}${fresh ? '<span class="saved-tag" role="status">已更新</span>' : ''}</span></span>
+        <span class="rec-tags">${m.workdayManual && m.workdayDate ? `<span class="chip chip-soft">手動歸屬</span>` : ''}${m.confirmed ? '' : overdue ? '<span class="chip chip-plan is-overdue">已過時間 · 未確認</span>' : stateTag('plan')}${during ? '<span class="chip chip-work">工作中</span>' : ''}${fresh ? '<span class="saved-tag" role="status">已更新</span>' : ''}</span></span>
       ${m.photo ? `<img class="rec-photo" src="${esc(m.photo)}" alt="">` : `<span class="rec-photo is-empty" aria-hidden="true">${icon('meal', 18)}</span>`}
     </button></li>`;
   }).join('');
-  const listHTML = `${dayNav('wd-shift', `${wdOfKey(wd)}工作日 · ${fmtMD(wd)}`, `${meals.length} 餐 · 點一餐可以修改`)}${list ? `<section class="card card-flush"><ul class="rec-list">${list}</ul></section>` : '<p class="card muted">這個工作日還沒有用餐紀錄。</p>'}`;
+  const futureHint = futureCount ? `<p class="fine meal-wd-future">這個工作日另有 ${futureCount} 個未到時間的計畫（見下方「之後的計畫」）</p>` : '';
+  const listHTML = `${dayNav('wd-shift', `${wdOfKey(wd)}工作日 · ${fmtMD(wd)}`, `${shownMeals.length} 餐 · 點一餐可以修改`)}${list ? `<section class="card card-flush"><ul class="rec-list">${list}</ul>${futureHint}</section>` : `<div class="card"><p class="muted">${futureCount ? `這個工作日還沒有已用餐紀錄；另有 ${futureCount} 個未到時間的計畫（見下方「之後的計畫」）。` : '這個工作日還沒有用餐紀錄。'}</p></div>`}`;
   const hasDraft = Object.keys(ui.drafts?.['meal:new'] || {}).length > 0;
   const openFill = ui.mealFill || hasDraft;
   const formBody = mealForm({ data, now, ui, key: 'meal:new', defaultStart: timeOnWorkday(data, wd, now) });

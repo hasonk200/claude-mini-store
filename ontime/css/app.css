@@ -2366,3 +2366,113 @@ details.set-fold > .set-list { margin-top: 4px; }
   .dayhero:not(.is-wide):not(.tl-band) .status-sub:has(> .status-sub-job) { display: flex; white-space: nowrap; }
   .dayhero:not(.is-wide):not(.tl-band) .status-sub-job { min-width: 0; margin-left: .3em; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---------- 2.52 視覺重疊修復與 UX 細節整理 ---------- */
+.table th.t-right { text-align: right; }
+.plain-list li .bubble { flex: none; }
+
+/* 班表 › 日期面板：班次卡兩行排版，唔再水平爆出畫面 */
+.shift-list li .btn.shift-btn { flex: 1 1 auto; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 14px; text-align: left; white-space: normal; height: auto; }
+.shift-list li .shift-btn span { flex: none; }
+.shift-btn-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; width: 100%; }
+.shift-btn-top strong { font-size: 14px; font-weight: 600; color: var(--ink); }
+.shift-btn-time { font-family: var(--font-num); font-size: 12.5px; color: var(--muted); font-weight: 500; }
+
+/* 睡眠目標線：移去右上角線下＋底色，唔撞左邊數值 */
+.bars-sleep .goal-line b { left: auto; right: 0; top: 3px; padding: 0 5px; border-radius: 999px; background: var(--surface); }
+
+/* 統計 › 月份日曆柱狀圖：手機每 5 日留一格刻度，避免兩位數重疊 */
+@media (max-width: 600px) {
+  .bars-dense .bar-label { visibility: hidden; }
+  .bars-dense .bar-col:first-child .bar-label,
+  .bars-dense .bar-col:nth-child(5n) .bar-label,
+  .bars-dense .bar-col:last-child .bar-label { visibility: visible; overflow: visible; width: max-content; }
+  .bars-dense .bar-col:nth-last-child(2) .bar-label { visibility: hidden; }
+}
+
+/* 桌面右欄窄欄：日期與時間上下疊，唔會迫到月曆圖示遮住年份 */
+@media (min-width: 1024px) {
+  .grid-2-1 > aside .field-pair,
+  .grid-2-1 > .stack .field-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 整趟面板：上車地點唔過界、桌面時間輸入齊平 */
+.trip-lab-sub { min-width: 0; }
+.trip-ride-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 960px) {
+  .trip-lab { min-height: 44px; }
+  .trip-ctrl { margin-top: 0; }
+  .trip-row .trip-now { margin-top: 2px; }
+}
+
+/* 手機今天頁切去舊日：工作日標題同鐘數留喺第一行，「回到現在」退下一行 */
+@media (max-width: 520px) {
+  .dayhero:not(.is-wide) .dh-head { flex-wrap: wrap; row-gap: 8px; }
+  .dayhero:not(.is-wide) .dh-head .day-switch { flex: 1 1 calc(100% - 96px); min-width: 0; }
+  .dayhero:not(.is-wide) .dh-head .dh-clock { order: 2; }
+  .dayhero:not(.is-wide) .dh-head .dh-back { order: 3; margin-left: auto; min-height: 44px; }
+}
+
+/* 面板底欄分隔線；後面仲有刪除掣時唔用 sticky 免得遮住下面 */
+.sheet-foot:not(.trip-foot) { border-top: 1px solid var(--line-soft); margin: 8px -20px -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 16px -10px rgba(16, 24, 40, .14); z-index: 2; }
+.sheet-foot:has(~ .btn-text-danger) { position: static; margin: 4px 0 0; padding: 4px 0 0; border-top: 0; box-shadow: none; }
+
+/* 手機 44px 觸控高度還原（放最底免被舊規則蓋走） */
+@media (max-width: 1023px) {
+  .trip-hero .trip-day-pill,
+  .trip-bar .chip-btn,
+  .trip-bar .trip-pre-btn,
+  .trip-pick-body .chip-btn,
+  .rec-quick .btn,
+  .plan-acts .btn-sm { min-height: 44px; }
+}
+
+/* 班表：週導航融入複製上週卡；手機範本一欄一行 */
+.card.row-card.wk-copy { flex-direction: column; align-items: stretch; gap: 10px; }
+.wk-copy-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wk-copy .wk-nav { background: var(--surface-2); box-shadow: none; padding: 4px 6px; min-height: 44px; border-radius: 10px; }
+@media (max-width: 480px) {
+  .tpl-list { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 全日時間帶用餐標記：貼底細膠囊，唔再喺工時條中間變成「0」字框 */
+.dayhero:not(.is-wide) .band-seg.k-meal { top: auto; bottom: 2px; height: 7px; min-width: 7px; border-radius: 999px; box-shadow: 0 0 0 1.5px var(--hb-track); z-index: 2; }
+.dayhero:not(.is-wide) .band-seg.k-meal.is-plan { background: var(--hb-bg, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 1px var(--hb-track); }
+
+/* 深色模式日間街景柔和降亮、時間線日曆模式統一外觀 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero:not([data-sky="night"]) { filter: brightness(.82) saturate(.88); }
+}
+:root[data-theme="dark"] .hero:not([data-sky="night"]) { filter: brightness(.82) saturate(.88); }
+.tl-cal { gap: 12px; }
+.tl-cal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tl-cal-head .card-title { margin: 0; color: var(--hb-fg); }
+.tl-cal-head .muted { color: var(--hb-muted); }
+.tl-cal .legend { color: var(--hb-muted); }
+
+/* 時間線未來計畫摺疊、整趟進行中預填摺疊、用餐逾期標示、統計篩選小計 */
+.tl-future { margin-top: 8px; border-top: 1px solid var(--line-soft); padding-top: 4px; }
+.tl-future > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tl-future > summary::-webkit-details-marker { display: none; }
+.tl-future > summary::after { content: '展開'; font-size: 12px; color: var(--muted); }
+.tl-future[open] > summary::after { content: '收起'; }
+
+details.trip-pre-fold { width: 100%; }
+details.trip-pre-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+details.trip-pre-fold > summary::-webkit-details-marker { display: none; }
+details.trip-pre-fold[open] > summary { margin-bottom: 6px; }
+
+.chip.chip-plan.is-overdue { background: var(--meal-tint); color: var(--meal-deep); border-color: color-mix(in srgb, var(--meal) 45%, transparent); }
+.meal-wd-future { padding: 8px 18px 6px; margin: 0; }
+.filter-sum { flex: 1 1 100%; font-size: 12.5px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.filter-sum strong { color: var(--ink); }
+
+@media (max-width: 480px) and (max-height: 700px) {
+  .add-menu { gap: 7px; }
+  .add-item { min-height: 54px; padding: 8px 12px; }
+  .add-sub-title { margin-top: 2px; }
+  .add-sub-row { min-height: 44px; }
+}
+@media (max-width: 400px) {
+  .tabbar { left: 8px; right: 8px; }
+}

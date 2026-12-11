@@ -3,7 +3,7 @@ import { esc, icon, bubble, durHTML, STEP_ICON, STEP_KIND, stateTag, verifyToggl
 import { dateKey, fmtTime, wdOf, fmtDayMD, wdOfKey, fmtMD, MIN, HOUR, fmtDur, fmtDurLong, toDateInput, toTimeInput } from '../time.js';
 import {
   STEPS, STEP_LABEL, lastMeal, awakeSince, sleepLast24h, currentCycle, nextStep, statusOf, beforeBedBudget, shiftOf, sessionWorkMs,
-  workdaySpan, workdayEvents, jobOf, currentWorkday, pendingItems, activeSession, workEndEstimate,
+  workdaySpan, workdayEvents, jobOf, jobKind, currentWorkday, pendingItems, activeSession, workEndEstimate,
   homeSuggestion, latestOpenSleep, lastSeenAwake, dayKeyOfWake
 } from '../logic.js';
 import { findWorkdayTargets } from '../actions.js';
@@ -35,7 +35,9 @@ export function heroFor(data, wd, cycle, now, compact = false, collapsed = false
   else if (b.state === 'unset' && awakeSince(data, now)) line = `距離上次記錄瞓醒 ${fmtDur(awakeSince(data, now).ms)}`;
   else if (st.key === 'sleep') line = `入睡 ${fmtTime(st.since)} · 已睡 ${fmtDur(now - st.since)}`;
   else if (upcoming) line = `下一班 ${wdOf(upcoming.start)} ${fmtTime(upcoming.start)}`;
-  return heroHTML({ state: st.key, now, headline: H[st.key] || '', line, eyebrow: `ONTIME · ${wdOfKey(wd)}工作日`, compact, collapsed });
+  const wakeSug = st.key === 'free' && homeSuggestion(data, now, cycle) === 'wake';
+  const headline = wakeSug ? '看來你剛睡醒，記得記錄一下。' : (H[st.key] || '');
+  return heroHTML({ state: st.key, now, headline, line, eyebrow: `ONTIME · ${wdOfKey(wd)}工作日`, compact, collapsed });
 }
 
 function stepValues(data, wd, cycle) {
@@ -56,9 +58,10 @@ function stepValues(data, wd, cycle) {
 }
 
 function stepper(data, wd, cycle, now) {
-  const { val, plan } = stepValues(data, wd, cycle);
+  const { val, plan, session, shift } = stepValues(data, wd, cycle);
   const active = cycle.session || cycle.journey;
   const next = active ? nextStep(cycle) : null;
+  const stepJob = session?.jobId ? jobOf(data, session.jobId) : shift?.jobId ? jobOf(data, shift.jobId) : data.jobs?.[0] || null;
   let doneCount = 0;
   STEPS.forEach((k, i) => { if (val(k) != null) doneCount = i + 1; });
   const items = STEPS.map((k) => {
@@ -67,8 +70,9 @@ function stepper(data, wd, cycle, now) {
     const p = plan[k];
     const time = v != null ? fmtTime(v) : p != null ? fmtTime(p) : '—';
     const note = v != null ? wdOf(v) : p != null ? '計畫' : '未記錄';
+    const kind = (k === 'clockIn' || k === 'clockOut') && stepJob ? jobKind(stepJob) : STEP_KIND[k];
     return `<li class="step${v != null ? ' is-done' : ''}${isCur ? ' is-current' : ''}" data-action="open-trip" data-wd="${wd}" data-step="${k}">
-      ${bubble(STEP_ICON[k], STEP_KIND[k], { done: v != null, current: isCur, empty: v == null && !isCur, size: 'lg', iconSize: 20 })}
+      ${bubble(STEP_ICON[k], kind, { done: v != null, current: isCur, empty: v == null && !isCur, size: 'lg', iconSize: 20 })}
       <span class="step-label">${STEP_LABEL[k]}</span>
       <span class="step-time">${time}</span>
       <span class="step-note">${note}</span>
@@ -142,15 +146,20 @@ function statusCard(data, wd, cycle, now, manual = false, bare = false, choice =
     const main = MAIN[choice.action];
     buttons.push(`<button type="button" class="btn btn-lime btn-block main-act" data-action="${main[0]}"${main[1]}>${main[2]}</button>`);
     const alt = [];
-    // 主掣唔係通勤／上下班時，下一步（例如休息中嘅「記錄下班」）退做次要掣，照樣一撳就到。
-    if (main[0] !== 'step') alt.push([ns, `記錄${STEP_LABEL[ns]}`]);
-    if (ns === 'out') alt.push(['clockIn', '直接上班']);
-    if (ns === 'ride') alt.push(['arrive', '步行直接抵達']);
-    if (ns === 'arrive') alt.push(['clockIn', '直接上班']);
-    if (ns === 'ride2') alt.push(['home', '直接到家']);
+    // 剛瞓醒時簡化次要動作：保留一粒最常用嘅「直接上班」同一行補登，出門／休息隨時可由「＋」或快捷掣開。
+    if (choice.sug === 'wake') {
+      alt.push(['clockIn', '直接上班']);
+    } else {
+      // 主掣唔係通勤／上下班時，下一步（例如休息中嘅「記錄下班」）退做次要掣，照樣一撳就到。
+      if (main[0] !== 'step') alt.push([ns, `記錄${STEP_LABEL[ns]}`]);
+      if (ns === 'out') alt.push(['clockIn', '直接上班']);
+      if (ns === 'ride') alt.push(['arrive', '步行直接抵達']);
+      if (ns === 'arrive') alt.push(['clockIn', '直接上班']);
+      if (ns === 'ride2') alt.push(['home', '直接到家']);
+    }
     const altHTML = alt.map(([k, l]) => `<button type="button" class="btn btn-ghost-dark" data-action="step" data-step="${k}">${l}${nowTag}</button>`).join('');
-    // 休息一律可以按：上班中記的是班內休息，沒班時記獨立休息。休息中「結束休息」已經係主掣，唔再出多一粒。
-    const brk = resting ? '' : `<button type="button" class="btn btn-ghost-dark" data-action="break">開始休息${nowTag}</button>`;
+    // 休息一律可以按：上班中記的是班內休息，沒班時記獨立休息。休息中「結束休息」已經係主掣，唔再出多一粒；剛瞓醒簡化畫面，休息由＋打開。
+    const brk = resting || choice.sug === 'wake' ? '' : `<button type="button" class="btn btn-ghost-dark" data-action="break">開始休息${nowTag}</button>`;
     buttons.push(`<div class="btn-row">${altHTML}${brk}</div>`);
   }
   // 切到別的工作日時，這張卡的按鈕仍然是「記錄現在」；講清楚，補舊日請用補登。
@@ -323,8 +332,17 @@ function nextCard(data, now) {
   // 只顯示未到點的下一餐（已到點嘅由「需要補的紀錄」處理，唔再重複）。
   // 未到時間唔問「已經吃了」：改做「改時間」；真係想提早確認，入面板「狀態」揀「已經吃了」，或者用餐頁「提早確認」。
   const meal = data.meals.filter((m) => !m.confirmed && m.start > now).sort((a, b) => a.start - b.start)[0];
+  const mealInWork = meal && ((data.shifts || []).some((sh) => meal.start >= sh.start && meal.start <= sh.end)
+    || (data.sessions || []).some((ss) => {
+      const sh = shiftOf(data, ss);
+      const ssEnd = ss.end ?? (ss.endPending ? ss.start : (sh && sh.end > now ? sh.end : now));
+      return meal.start >= ss.start && meal.start <= ssEnd;
+    }));
+  const mealSub = meal
+    ? `${wdOf(meal.start)} ${fmtMD(dateKey(meal.start))}${mealInWork ? ' · 工作中用餐不扣休息' : meal.place ? ` · ${esc(meal.place)}` : ''}`
+    : '';
   rows.push(meal
-    ? `<li class="todo-row">${stateTag('plan')}<div class="todo-text"><strong>${esc(meal.name || '用餐')} ${fmtTime(meal.start)}</strong><span>${wdOf(meal.start)} ${fmtMD(dateKey(meal.start))} · 工作中用餐不扣休息</span></div><button type="button" class="btn btn-line btn-sm" data-action="meal-open" data-id="${esc(meal.id)}" aria-label="修改${esc(meal.name || '用餐')}的時間">改時間</button></li>`
+    ? `<li class="todo-row">${stateTag('plan')}<div class="todo-text"><strong>${esc(meal.name || '用餐')} ${fmtTime(meal.start)}</strong><span>${mealSub}</span></div><button type="button" class="btn btn-line btn-sm" data-action="meal-open" data-id="${esc(meal.id)}" aria-label="修改${esc(meal.name || '用餐')}的時間">改時間</button></li>`
     : `<li class="todo-row">${stateTag('none', '未安排')}<div class="todo-text"><strong>下一餐</strong><span>還沒安排</span></div><a class="btn btn-soft btn-sm" href="#/meals">用餐／安排</a></li>`);
   return `<section class="card next-card" aria-label="下一件事"><div class="card-head"><h2 class="card-title">下一件事</h2></div><ul class="todo-list">${rows.join('')}</ul>${mealDue ? '' : lastMealLine(data, now)}</section>`;
 }
@@ -460,7 +478,8 @@ export function todayView(ctx) {
   const next = `${nextCard(data, now)}${budgetUp ? budget : ''}`;
   // 正在返工途中／上班中：通勤進度有用，放上面；其餘時間收入「詳細」。
   const stepUp = !!(cycle.session || cycle.journey);
-  const more = (inner) => `<details class="today-more" data-pref="todayMore"${ui.todayMore ? ' open' : ''}><summary class="section-label">詳細<span class="today-more-hint">通勤進度、睡眠數字</span></summary><div class="today-more-body">${inner}</div></details>`;
+  const moreInner = `${budgetUp ? '' : budget}${stepUp ? '' : stepCard}`;
+  const more = (inner) => (inner.trim() ? `<details class="today-more" data-pref="todayMore"${ui.todayMore ? ' open' : ''}><summary class="section-label">詳細<span class="today-more-hint">通勤進度、睡眠數字</span></summary><div class="today-more-body">${inner}</div></details>` : '');
 
   // 次序：時間帶＋現在狀態（主掣）→ 一撳就記 → 需要補的紀錄 → 下一件事；詳細收起。
   // 電腦版：通勤進度縮細放入時間帶框入面（色條下面），唔再獨立一張卡。
@@ -477,5 +496,5 @@ export function todayView(ctx) {
       </div>
       ${eventTable(data, wd, now, ui)}`;
   }
-  return `${topBar(ctx)}${hero}${tiles}${todo}${stepUp ? stepCard : ''}${next}${budgetState==='unset' ? '<button class="btn btn-soft btn-block" data-action="plan-clock">設定睡眠計畫</button>' : ''}${more(`${budgetUp ? '' : budget}${stepUp ? '' : stepCard}`)}`;
+  return `${topBar(ctx)}${hero}${tiles}${todo}${stepUp ? stepCard : ''}${next}${budgetState==='unset' ? '<button class="btn btn-soft btn-block" data-action="plan-clock">設定睡眠計畫</button>' : ''}${more(moreInner)}`;
 }

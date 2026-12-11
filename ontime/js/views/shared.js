@@ -1,7 +1,7 @@
 // 幾個頁面共用的片段：時間軸色條、工作日標籤。
 import { esc, icon, KIND } from '../ui.js';
 import { dateKey, fmtTime, wdOf, wdOfKey, fmtDayMD, fmtMD, HOUR, addDays } from '../time.js';
-import { intervalsAround, JOB_KINDS, jobKind } from '../logic.js';
+import { intervalsAround, JOB_KINDS, jobKind, jobShort } from '../logic.js';
 
 const LANES = [
   ['work', '工作', JOB_KINDS],
@@ -120,8 +120,8 @@ export function ribbon(data, a, b, now, { lanes = false, maybe = null } = {}) {
   return `<div class="lanes${items.length ? '' : ' is-empty'}"><div class="lane-head"><span></span><div class="lane-labels">${labels}</div></div>${rows}<div class="lanes-now">${nowMark}${empty}</div></div>`;
 }
 
-export function legend(withPlan = true, data = null) {
-  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), j.name]) : [['work', '工作']];
+export function legend(withPlan = true, data = null, { short = false } = {}) {
+  const jobs = data && data.jobs.length ? data.jobs.map((j) => [jobKind(j), short ? jobShort(j) : j.name]) : [['work', '工作']];
   const items = [...jobs, ['commute', '通勤'], ['meal', '用餐'], ['sleep', '睡眠']];
   return `<div class="legend">${items.map(([k, l]) => `<span><i class="sw k-${k}"></i>${esc(l)}</span>`).join('')}${withPlan ? '<span><i class="sw is-plan-sw"></i>計畫</span><span><i class="sw is-unknown-sw"></i>未記錄</span>' : ''}</div>`;
 }

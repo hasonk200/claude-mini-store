@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const src = readFileSync(new URL('../js/sync.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../js/sync.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const fn = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
 
 test('上傳失敗：排定自動再試（5 秒起，最長每 5 分鐘），成功就清走', () => {
