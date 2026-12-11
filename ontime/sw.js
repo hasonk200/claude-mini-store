@@ -6,7 +6,7 @@ const VERSION = '2.50.2';
 const CACHE = `ontime-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/store.js', './js/sync.js', './js/legacy.js', './js/backup.js', './js/planning.js', './js/temp-import.js', './js/views/planning.js', './js/actions.js', './js/logic.js', './js/time.js', './js/ui.js',
+  './js/theme-boot.js', './js/app.js', './js/store.js', './js/sync.js', './js/legacy.js', './js/backup.js', './js/planning.js', './js/temp-import.js', './js/views/planning.js', './js/actions.js', './js/logic.js', './js/time.js', './js/ui.js',
   './js/views/shared.js', './js/views/today.js', './js/views/hero.js', './js/views/timeline.js', './js/views/week.js',
   './js/views/sleep.js', './js/views/meals.js', './js/views/stats.js', './js/views/settings.js', './js/views/sheet.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
