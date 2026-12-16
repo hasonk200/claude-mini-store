@@ -219,3 +219,39 @@ test('B8 換帳戶揀「合併」：照舊合併，並記低新擁有者', async
   assert.equal(ls.get('ontime-sync-owner'), 'u2');
   await sync.signOut();
 });
+
+test('換帳戶未確認前，本機修改和手動重試都不會寫入新帳戶', async () => {
+  const original = cloudData('u1');
+  const count = cloud.writes;
+  let decide;
+  sync.onAccountSwitch(() => new Promise(resolve => { decide = resolve; }));
+  nextUser = U1;
+  const pending = sync.signIn();
+  await until(() => !!decide, '等候用家確認');
+  update(d => { d.meals.push({ id: 'hold', name: '未同步', start: NOW }); });
+  await sync.retrySync();
+  assert.equal(cloud.writes, count);
+  assert.deepEqual(cloudData('u1'), original);
+  decide('cancel');
+  await pending;
+  assert.equal(ls.get('ontime-sync-owner'), 'u2');
+  assert.equal(sync.syncState().status, 'off');
+});
+
+test('現有雲端文件讀不到時暫停，不能當作空白並覆蓋，修好後能重試', async () => {
+  const path = 'users/u2/apps/ontime';
+  const original = cloud.docs.get(path);
+  const writes = cloud.writes;
+  nextUser = U2;
+  cloud.docs.set(path, { json: JSON.stringify({ ...emptyData(), meals: 'bad' }) });
+  await sync.signIn();
+  assert.equal(sync.syncState().status, 'error');
+  assert.match(sync.syncState().message, /暫停同步/);
+  await sync.retrySync();
+  assert.equal(cloud.writes, writes);
+  cloud.docs.set(path, original);
+  await sync.retrySync();
+  await until(() => sync.syncState().status === 'cloud', '修復後重試同步');
+  assert.ok(seen(cloudData('u2')).includes('hold'));
+  await sync.signOut();
+});
