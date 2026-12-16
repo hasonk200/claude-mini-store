@@ -3,7 +3,8 @@
 // 2. H2 整趟面板選工作（未排班記外送＋收入、既有紀錄快照不受影響）
 // 3. H3 掛住舊旅程提示＋自動備份與復原、>=48h 提醒改天數、時間帶顯示獨立通勤不動計算法、
 //    批次追補多日睡眠（跨午夜、連續兩晚夜班、夏令時間、整批復原、擋重疊）
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

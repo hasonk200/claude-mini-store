@@ -1,5 +1,6 @@
 // R6：復原是一次新的修改，帶刪除標記／新時間戳，跟雲端合併後不會「回魂」。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, update, undo, getRaw, visible, emptyData } from '../js/store.js';

@@ -1,13 +1,14 @@
 // 2.48.1 動畫打磨：街景定時更新唔會跳返起點、減少動態時街景停喺合理位置、面板之間切換唔閃。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { heroHTML } from '../js/views/hero.js';
 import { at, MIN } from '../js/time.js';
 
-const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-const cssSrc = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const cssSrc = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 // 結構骨架：每個元素嘅標籤名，加上 style（動畫參數）。就地更新只會改文字同其他屬性。
 const skeleton = (html) => [...html.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map(([, tag, attrs]) => `${tag}${(attrs.match(/style="[^"]*"/) || [''])[0]}`);

@@ -1,6 +1,7 @@
 // 一撳就記（2.31）：「我瞓醒喇」「食咗飯」。重點係跨夜唔會撈亂日期：
 // 你只答鐘數或者「幾耐之前」，日期由現在倒數；工作日歸屬照舊用起床邊界。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';
@@ -65,9 +66,9 @@ test('瞓醒喇（跨午夜）：週六 06:40 起身，答 23:30 瞓 → 一定�
   assert.equal(st.start, at('2026-11-13', '23:30'));
   assert.equal(st.error, null);
   const html = quickWakePreview(get(), st);
-  assert.match(html, /<strong>週五 11\/13 23:30<\/strong> 瞓<\/span> → <span class=\"nw\"><strong>週六 11\/14 06:40<\/strong> 起身/);
-  assert.match(html, /瞓咗 <strong>7 小時 10 分<\/strong> · 計入 <strong>週五 11\/13<\/strong> 工作日/);
-  assert.match(html, /起身之後開始 <strong>週六 11\/14<\/strong> 工作日/);
+  assert.match(html, /<strong>週五 11\/13 23:30<\/strong> 瞓<\/span> → <span class=\"nw\"><strong>週六 11\/14 06:40<\/strong> 瞓醒/);
+  assert.match(html, /瞓咗 <strong>7h 10m<\/strong> · 計入 <strong>週五 11\/13<\/strong> 工作日/);
+  assert.match(html, /瞓醒之後開始 <strong>週六 11\/14<\/strong> 工作日/);
 });
 
 test('瞓醒喇（午夜後先瞓）：週六 09:00 起身，答 01:20 瞓 → 同一日凌晨', () => {
@@ -175,14 +176,19 @@ test('首頁：狀態卡下面有三粒「一撳就記」；詳細預設收起�
   assert.match(html, /class="btn btn-lime btn-block main-act" data-action="quick-wake">我瞓醒喇/);
   assert.ok(pos('aria-label="現在狀態"') < pos('aria-label="一撳就記"'));
   assert.ok(pos('aria-label="一撳就記"') < pos('aria-label="下一件事"'));
-  for (const a of ['quick-meal', 'quick-wake', 'sleep-start']) assert.match(html, new RegExp(`class="tile life-tile lt-[a-z]+" data-action="${a}"`));
+  // 三格位置固定（食咗飯、瞓醒喇、去瞓）；同主掣「我瞓醒喇」一樣嗰格唔換走，只係淡化＋提你用上面主掣，照樣撳得。
+  for (const a of ['quick-meal', 'quick-wake', 'sleep-start']) assert.match(html, new RegExp(`class="tile life-tile lt-[a-z]+(?: is-dup)?" data-action="${a}"`));
+  assert.ok(pos('data-action="quick-meal"><span class="tile-icon') < pos('data-action="quick-wake"><span class="tile-icon'));
+  assert.ok(pos('data-action="quick-wake"><span class="tile-icon') < pos('data-action="sleep-start"><span class="tile-icon'));
+  assert.match(html, /class="tile life-tile lt-wake is-dup" data-action="quick-wake">.*?<small>↑ 用上面主掣<\/small>/s);
+  assert.equal((html.match(/ is-dup"/g) || []).length, 1);
   assert.match(html, /<details class="today-more" data-pref="todayMore"><summary/);
   assert.match(todayView({ data: d, now, ui: { todayMore: true }, wd: '2026-11-13', isDesktop: false }), /<details class="today-more" data-pref="todayMore" open>/);
   const sleeping = { ...d, sleeps: [...d.sleeps, slp('o', at('2026-11-13', '09:00'), null)] };
   const sh = todayView({ data: sleeping, now, ui: {}, wd: '2026-11-12', isDesktop: false });
   assert.doesNotMatch(sh, /aria-label="一撳就記"/);
-  assert.match(sh, /data-action="wake">現在起床/);
-  assert.match(sh, /data-action="quick-wake">唔係啱啱起身/);
+  assert.match(sh, /data-action="wake">瞓醒喇 · 現在/);
+  assert.match(sh, /data-action="quick-wake">唔係啱啱瞓醒？改瞓醒時間/);
 });
 
 test('面板：我瞓醒喇有確認行同「存低」；這一餐有「唔係啱啱食？」', () => {
@@ -191,7 +197,7 @@ test('面板：我瞓醒喇有確認行同「存低」；這一餐有「唔係�
   const w = sheetView({ data: d, now, ui: { sheet: { type: 'quick-wake' } } });
   assert.match(w, /data-form="quick-wake"/);
   assert.match(w, /data-action="qw-start" data-key="last" aria-pressed="true"><strong>同上次一樣<\/strong><small>09:10<\/small>/);
-  assert.match(w, /data-qw-preview[^>]*><span class=\"nw\"><strong>週五 11\/13 09:10<\/strong> 瞓<\/span> → <span class=\"nw\"><strong>週五 11\/13 16:00<\/strong> 起身/);
+  assert.match(w, /data-qw-preview[^>]*><span class=\"nw\"><strong>週五 11\/13 09:10<\/strong> 瞓<\/span> → <span class=\"nw\"><strong>週五 11\/13 16:00<\/strong> 瞓醒/);
   assert.match(w, /type="submit">存低/);
   const m = sheetView({ data: d, now, ui: { sheet: { type: 'meal-quick', id: 'm', base: at('2026-11-13', '15:55') } } });
   assert.match(m, /已記低一餐<\/span><strong>週五 11\/13 15:55<\/strong>/);

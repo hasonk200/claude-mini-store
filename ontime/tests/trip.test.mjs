@@ -1,6 +1,7 @@
 // 整趟一次過填（2.32）：七格鐘數 → 真實時間。做法同臨時版一樣：由上而下，鐘數細過上一格就係隔天；
 // 原有、冇改過嘅格唔會走位。重點測跨夜、連續兩晚夜班、同埋擋住唔合理嘅時間。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';
@@ -193,7 +194,7 @@ test('整趟面板：七格都喺度，每格下面寫明邊一日；「＋」�
   assert.match(html, /name="t_out" value="20:12"/);
   assert.match(html, /data-trip-hint="clockOut" class="is-next">週六 11\/14 隔天</);
   assert.match(html, /data-trip-hint="ride"></);
-  assert.match(html, /去程 <strong>0h 46m<\/strong> · 上班 <strong>12h 06m<\/strong> · 回程 <strong>0h 46m<\/strong>/);
+  assert.match(html, /去程 <strong>46m<\/strong> · 上班 <strong>12h 06m<\/strong> · 回程 <strong>46m<\/strong>/);
   assert.match(html, /data-action="trip-delete">刪除這一趟/);
   // 冇紀錄嘅日子：開一張新嘅，實際日期預設就係嗰個工作日。
   const blankSheet = openTripSheet(get(), '2026-11-09', now);

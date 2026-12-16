@@ -1,7 +1,8 @@
 // 第二輪 8：第一輪實測發現的問題。
 // (a) 開工日期跟工作日對不上要先問；(b) 時間線不要把較早的日期寫成「進入下一天」；
 // (c) 待補收工的工作日，工時卡不要寫「沒有出勤」。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

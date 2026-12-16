@@ -1,0 +1,15 @@
+rules_version = '2';
+// Firebase 專案 dicky-quota-tracker-2026 嘅 Firestore 規則（2026-12-11 入 repo，未部署）。
+// 三個 App 共用呢個專案：
+//   quota-tracker    → users/{uid}/apps/quotaTracker
+//   commute-log-temp → users/{uid}/apps/commute-log-temp
+//   ontime           → users/{uid}/apps/ontime、users/{uid}/apps/ontime-photo-{餐次 id}
+// 只准登入咗嘅本人讀寫自己嘅文件；其他路徑一律拒絕（Firestore 預設就係拒絕）。
+// 部署會即刻影響三個 App：部署之前先睇同一個資料夾嘅 README.md。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/apps/{doc} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

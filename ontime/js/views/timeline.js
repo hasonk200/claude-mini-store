@@ -22,45 +22,51 @@ function weekStrip(data, key, now) {
 function workdayList(data, wd, now) {
   const ev = workdayEvents(data, wd, now);
   if (!ev.length) return `<div class="card"><p class="muted">這個工作日還沒有紀錄或排班。</p><div class="btn-wrap"><button type="button" class="btn btn-ink" data-action="open-trip" data-wd="${wd}">補一整趟返工</button><button type="button" class="btn btn-line" data-action="open-record" data-wd="${wd}">補其他</button></div></div>`;
-  // 日期一變就加分隔線；早於工作日的（例如補登時揀了較早的開工日期）不要寫成「進入下一天」。
-  let prevKey = wd;
-  const items = ev.map((e, i) => {
-    let divider = '';
-    const k = dateKey(e.t);
-    if (k !== prevKey) {
-      const label = k > wd ? `午夜 · 進入${wdOf(e.t)}，仍屬${wdOfKey(wd)}工作日`
-        : k < wd ? `${wdOf(e.t)} ${fmtMD(k)} · 早於工作日 ${daysBetween(k, wd)} 天，仍屬${wdOfKey(wd)}工作日`
-        : `${wdOfKey(wd)} ${fmtMD(wd)} · 工作日當天`;
-      divider = `<li class="tl-divider${k < wd ? ' is-warn' : ''}"><span>${label}</span></li>`;
-      prevKey = k;
-    }
-    const last = i === ev.length - 1;
-    return `${divider}<li class="tl-item${last ? ' is-last' : ''} k-${e.kind}">
-      <div class="tl-time${e.plan ? ' is-plan-text' : ''}"><strong>${fmtTime(e.t)}</strong><span>${wdOf(e.t)}</span></div>
-      <div class="tl-rail">${bubble(e.icon, e.kind, { plan: e.plan, iconSize: 18 })}<i></i></div>
-      <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
-        <strong>${esc(e.title)}</strong>${e.detail ? `<span>${esc(e.detail)}</span>` : ''}${e.pending ? stateTag('pending') : e.plan ? stateTag('plan') : ''}${e.verified ? stateTag('verified') : ''}
-      </button>
-      <div class="tl-vf">${e.plan ? '' : verifyBtn(e)}</div>
-    </li>`;
-  }).join('');
+  const renderList = (list) => {
+    let prevKey = wd;
+    return list.map((e, i) => {
+      let divider = '';
+      const k = dateKey(e.t);
+      if (k !== prevKey) {
+        const label = k > wd ? `午夜 · 進入${wdOf(e.t)}，仍屬${wdOfKey(wd)}工作日`
+          : k < wd ? `${wdOf(e.t)} ${fmtMD(k)} · 早於工作日 ${daysBetween(k, wd)} 天，仍屬${wdOfKey(wd)}工作日`
+          : `${wdOfKey(wd)} ${fmtMD(wd)} · 工作日當天`;
+        divider = `<li class="tl-divider${k < wd ? ' is-warn' : ''}"><span>${label}</span></li>`;
+        prevKey = k;
+      }
+      const last = i === list.length - 1;
+      return `${divider}<li class="tl-item${last ? ' is-last' : ''} k-${e.kind}">
+        <div class="tl-time${e.plan ? ' is-plan-text' : ''}"><strong>${fmtTime(e.t)}</strong><span>${wdOf(e.t)}</span></div>
+        <div class="tl-rail">${bubble(e.icon, e.kind, { plan: e.plan, iconSize: 18 })}<i></i></div>
+        <button type="button" class="tl-body" data-action="edit-ref" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-title="${esc(e.title)}" data-plan="${e.plan ? 1 : 0}">
+          <strong>${esc(e.title)}</strong>${e.detail ? `<span>${esc(e.detail)}</span>` : ''}${e.pending ? stateTag('pending') : e.plan ? stateTag('plan') : ''}${e.verified ? stateTag('verified') : ''}
+        </button>
+        <div class="tl-vf">${e.plan ? '' : verifyBtn(e)}</div>
+      </li>`;
+    }).join('');
+  };
+  const future = ev.filter((e) => e.plan && e.t > now);
+  const splitFuture = future.length > 3;
+  const mainEv = splitFuture ? ev.filter((e) => !(e.plan && e.t > now)) : ev;
+  const items = renderList(mainEv);
+  const futureHTML = splitFuture ? `<details class="tl-future"><summary>之後的計畫（${future.length} 項）</summary><ol class="tl">${renderList(future)}</ol></details>` : '';
   return `<div class="card"><div class="card-head"><h2 class="card-title">事件紀錄（${ev.length} 項）</h2><button type="button" class="btn btn-soft btn-sm" data-action="open-trip" data-wd="${wd}">整趟修改</button></div><p class="muted small tl-note">${verifiedNote(ev)}右邊圓圈剔咗即係已核對；點項目可以修改</p>${sessionsOfWorkday(data,wd).map(s=>{
     const j=data.journeys.find(x=>x.sessionId===s.id);
     const step=s.end==null?'clockOut':j?.home==null?'home':null;
     return step?`<button type="button" class="btn btn-line" data-action="open-trip" data-wd="${wd}" data-sid="${esc(s.id)}" data-step="${step}">${fmtTime(s.start)} 班 · 補記${step==='home'?'到家':'下班'}</button>`:'';
-  }).join('')}<ol class="tl">${items}</ol></div>`;
+  }).join('')}<ol class="tl">${items}</ol>${futureHTML}</div>`;
 }
 
 // 這個工作日有幾個時間已經驗證（計畫不算）。
 function verifiedNote(ev) {
   const real = ev.filter((e) => !e.plan);
   if (!real.length) return '';
-  return `已驗證 ${real.filter((e) => e.verified).length}／${real.length} · `;
+  return `已核對 ${real.filter((e) => e.verified).length}／${real.length} · `;
 }
 
 // 時間旁邊的小勾勾：點一下打勾（已驗證），再點取消。
 function verifyBtn(e) {
-  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${e.t}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已驗證' : '標成已驗證'}">${icon('check', 12, 3.4)}</button>`;
+  return `<button type="button" class="vf-btn${e.verified ? ' is-on' : ''}" data-action="toggle-verified" data-ref="${esc(refKey(e.ref))}" data-t="${esc(e.t)}" data-on="${e.verified ? 1 : 0}" aria-pressed="${!!e.verified}" aria-label="${e.verified ? '取消已核對' : '標成已核對'}">${icon('check', 12, 3.4)}</button>`;
 }
 
 function workdaySummary(data, wd, now) {
@@ -84,8 +90,6 @@ function workdaySummary(data, wd, now) {
   const jr = tg.journey;
   const workStep = pending ? 'clockOut' : !sess || sess.start == null ? 'clockIn' : sess.end == null ? 'clockOut' : 'clockIn';
   const commuteStep = ['out', 'arrive', 'home'].find((k) => jr?.[k] == null) || 'out';
-  const sl = tg.sleep;
-  const sleepStep = !sl || sl.start == null ? 'sleepStart' : sl.end == null ? 'sleepEnd' : 'sleepStart';
   const card = (cls, label, value, note, action, step) =>
     `<button type="button" class="card mini mini-btn ${cls}" data-action="${action}" data-wd="${wd}" data-step="${step}" aria-label="修改${label}"><span>${label}</span><strong>${value}</strong><small>${note}</small></button>`;
   return `<section class="summary-3">
@@ -95,7 +99,7 @@ function workdaySummary(data, wd, now) {
   </section>`;
 }
 
-function calendarView(data, key, now) {
+function calendarView(data, key, now, isDesktop = false) {
   const a = dayStart(key);
   const b = dayEnd(key);
   const al = calendarAllocation(data, key, now);
@@ -107,10 +111,10 @@ function calendarView(data, key, now) {
     ['meal', '用餐', al.meal, '與工作重疊的時間不重複計入合計'],
     ['none', '未安排／未記錄', al.unscheduled, now < b ? '計至現在；沒有紀錄的時間可能偏高' : '沒有紀錄的空檔']
   ];
-  return `<div class="card"><div class="card-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>
-    ${ribbon(data, a, b, now)}
-    ${legend(false, data)}
-  </div>
+  const heroBox = isDesktop
+    ? `<div class="card"><div class="card-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${ribbon(data, a, b, now, { lanes: true })}${legend(false, data, { short: true })}</div>`
+    : `<div class="dayhero tl-band tl-cal" data-phase="${phaseOf(now)}"><div class="tl-cal-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${dayBand(data, a, b, now)}${legend(false, data, { short: true })}</div>`;
+  return `${heroBox}
   <ul class="card alloc">${rows.map(([k, l, v, n]) => `<li><i class="sw k-${k}"></i><div><strong>${l}</strong><span>${esc(n)}</span></div><b>${fmtDur(v)}</b></li>`).join('')}</ul>
   <p class="fine">跨日班次的工時按實際日期分開；收入只歸在開始上班那天，不會算兩次。</p>`;
 }
@@ -118,7 +122,7 @@ function calendarView(data, key, now) {
 function spanText(data, key) {
   const ws = wakeSpan(data, key);
   if (!ws) return '沒有主睡眠紀錄時，按上班日期';
-  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 起床${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 起床` : ' 開始'}`;
+  return `由${wdOf(ws.start)} ${fmtTime(ws.start)} 瞓醒${ws.end ? ` 到${wdOf(ws.end)} ${fmtTime(ws.end)} 瞓醒` : ' 開始'}`;
 }
 
 export function timelineView(ctx) {
@@ -129,6 +133,6 @@ export function timelineView(ctx) {
     ${seg('tlMode', '查看方式', [['workday', '工作日'], ['calendar', '日曆日']], mode)}
     ${weekStrip(data, key, now)}
     ${mode === 'workday'
-      ? `${dayNav('tl-shift', `${wdOfKey(key)}工作日 · ${fmtMD(key)}`, spanText(data, key))}${ctx.isDesktop ? `<div class="card">${(() => { const [a, b] = workdaySpan(data, key, now); return ribbon(data, a, b, now, { lanes: true }); })()}${legend(true, data)}</div>` : `<div class="dayhero tl-band" data-phase="${phaseOf(now)}">${(() => { const [a, b] = workdaySpan(data, key, now); return dayBand(data, a, b, now); })()}</div>`}<div class="grid-2-1 tl-grid">${workdayList(data, key, now)}<div class="stack">${workdaySummary(data, key, now)}</div></div>`
-      : `${dayNav('tl-shift', `${wdOfKey(key)} ${fmtMD(key)}`, '日曆日')}${calendarView(data, key, now)}`}`;
+      ? `${dayNav('tl-shift', `${wdOfKey(key)}工作日 · ${fmtMD(key)}`, spanText(data, key))}${ctx.isDesktop ? `<div class="card">${(() => { const [a, b] = workdaySpan(data, key, now); return ribbon(data, a, b, now, { lanes: true }); })()}${legend(true, data, { short: true })}</div>` : `<div class="dayhero tl-band" data-phase="${phaseOf(now)}">${(() => { const [a, b] = workdaySpan(data, key, now); return dayBand(data, a, b, now); })()}</div>`}<div class="grid-2-1 tl-grid">${workdayList(data, key, now)}<div class="stack">${workdaySummary(data, key, now)}</div></div>`
+      : `${dayNav('tl-shift', `${wdOfKey(key)} ${fmtMD(key)}`, '日曆日')}${calendarView(data, key, now, ctx.isDesktop)}`}`;
 }

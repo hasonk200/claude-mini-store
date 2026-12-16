@@ -1,6 +1,7 @@
 // 2.42 整趟面板重新設計測試：預填（跨午夜、午夜前調日期、連續兩晚夜班、夏令時間）、
 // 未改過預填格數確認、單一「現在」掣、兩點即時時長、清雜訊與外送收摺通勤。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData, replaceAll, get } from '../js/store.js';

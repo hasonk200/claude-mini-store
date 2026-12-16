@@ -1,6 +1,7 @@
 // 第二輪 3：任務先行的補登——先揀類別（工作／通勤／睡眠／用餐），
 // 只有工作和通勤要揀班次；按鈕是「儲存並繼續」「儲存並關閉」。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

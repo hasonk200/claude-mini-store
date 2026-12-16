@@ -1,5 +1,6 @@
 // 主按鈕防連點：同一個步驟 1.5 秒內只記一次。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordStep } from '../js/actions.js';

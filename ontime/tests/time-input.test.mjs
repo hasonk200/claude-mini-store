@@ -1,4 +1,5 @@
 // 自己打時間：各種寫法都整理成 HH:MM。
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normTime } from '../js/time.js';

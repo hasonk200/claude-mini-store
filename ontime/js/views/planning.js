@@ -1,11 +1,12 @@
 import { esc } from '../ui.js';
 import { fmtDayMD, dateKey, fmtTime, fmtDur, HOUR, addDays } from '../time.js';
 import { copyWeek, clockRange } from '../planning.js';
-import { jobOf, STEPS, STEP_LABEL } from '../logic.js';
+import { jobOf, STEPS, STEP_LABEL, typicalSleepSlot } from '../logic.js';
 
 export const momentText = t => t == null ? '—' : fmtDayMD(dateKey(t))+' '+fmtTime(t);
 export const rangeText = r => r ? momentText(r.start)+' 至 '+momentText(r.end)+' · '+fmtDur(r.end-r.start) : '請確認日期及時間，轉鐘日可能沒有這個時刻';
 const button = (action,label,extra='') => `<button type="button" class="btn btn-line" data-action="${action}" ${extra}>${label}</button>`;
+const dangerButton = (action,label,extra='') => `<button type="button" class="btn btn-text-danger btn-block" data-action="${action}" ${extra}>${label}</button>`;
 const input = (label,name,type,value) => `<label class="field"><span>${label}</span><input type="${type}" name="${name}" value="${esc(value)}" required></label>`;
 export function incomeFields(s={}) {
   return `<div class="field-pair"><label class="field"><span>整趟收入（元）</span><input type="number" min="0" step=".01" name="income" inputmode="decimal" value="${esc(s.income ?? '')}"></label>
@@ -25,7 +26,7 @@ export function planningSheet(ctx,wrap) {
     return wrap(s?'修改班次':'加入班次',`<form class="form" data-form="shift-editor"><input type="hidden" name="id" value="${esc(sh.id||'')}">${input('開始日期','date','date',key)}
       <label class="field"><span>工作</span><select name="jobId">${opts}</select></label><div class="field-pair">${input('上班','start','time',st)}${input('下班','end','time',en)}</div>
       <div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(key,st,en))}</div><button class="btn btn-ink">儲存班表</button>
-      ${s?button('remove-plan','刪除這個排班'):''}</form>`);
+      ${s?dangerButton('remove-plan','刪除這個排班'):''}</form>`);
   }
   if (sh.type==='copy-week') {
     const rows=sh.rows ?? copyWeek(data,sh.week);
@@ -33,10 +34,15 @@ export function planningSheet(ctx,wrap) {
   }
   if (sh.type==='plan-clock') {
     const s = data.sleeps.find(x=>x.id===sh.id);
-    const last=data.sleeps.filter(x=>x.start!=null&&x.end!=null).sort((a,b)=>b.end-a.end)[0];
-    const st=s?.planStart??last?.start??now+HOUR, en=s?.planEnd??last?.end??now+9*HOUR;
-    const date=s?dateKey(st):addDays(dateKey(now),fmtTime(st)<=fmtTime(now)?1:0);
-    return wrap(s?'修改睡眠計畫':'設定睡眠計畫',`<form class="form" data-form="plan-clock">${input('入睡日期','date','date',date)}<div class="field-pair">${input('預計入睡','start','time',fmtTime(st))}${input('預計起身','end','time',fmtTime(en))}</div><div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(date,fmtTime(st),fmtTime(en)))}</div><button class="btn btn-ink">儲存計畫</button>${s?button('sleep-delete','刪除這個計畫',`data-id="${esc(s.id)}"`):''}</form>`);
+    // 改舊計畫：照用佢自己嘅時間。新計畫：預設用最近 7 次主睡眠（3 個鐘以上）最常見嘅時段，
+    // 唔再抄「最近一覺」（可能只係 36 分鐘午睡）；完全冇紀錄先用「一個鐘後瞓、瞓 8 個鐘」。
+    const own = s?.planStart!=null;
+    const slot = own ? null : typicalSleepSlot(data);
+    const st = own ? fmtTime(s.planStart) : slot ? slot.start : fmtTime(now+HOUR);
+    const en = own && s.planEnd!=null ? fmtTime(s.planEnd) : slot ? slot.end : fmtTime(now+9*HOUR);
+    const date = own ? dateKey(s.planStart) : addDays(dateKey(now),st<=fmtTime(now)?1:0);
+    const why = slot ? `<p class="fine">預設用你最近 ${slot.of} 次主睡眠最常見嘅時段（午睡唔計），可以隨便改。</p>` : '';
+    return wrap(s?'修改睡眠計畫':'設定睡眠計畫',`<form class="form" data-form="plan-clock">${input('入睡日期','date','date',date)}<div class="field-pair">${input('預計入睡','start','time',st)}${input('預計瞓醒','end','time',en)}</div>${why}<div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(date,st,en))}</div><button class="btn btn-ink">儲存計畫</button>${s?dangerButton('sleep-delete','刪除這個計畫',`data-id="${esc(s.id)}"`):''}</form>`);
   }
   if(sh.type==='income-entry'){
     const s=data.sessions.find(x=>x.id===sh.id);

@@ -1,7 +1,8 @@
 // 第二輪 5：用餐草稿保留——日期、時間、文字、相片都從草稿重畫，
 // 加相片、同步、重畫、切換分頁都不會清空未儲存的輸入。
 // （草稿怎樣被記下來要在瀏覽器測；這裡測「有草稿時畫面一定用草稿」。）
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

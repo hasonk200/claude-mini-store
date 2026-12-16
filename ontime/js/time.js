@@ -47,17 +47,17 @@ export function durParts(ms) {
   return { h: Math.floor(total / 60), m: total % 60 };
 }
 
+// 時長全 App 統一寫「Xh Ym」（例如 9h 28m）；一個鐘以內只寫分鐘（52m），唔再寫「0h 52m」。
+// 之前同一個畫面有「0h 52m」「7 小時 43 分」「36 分鐘」三種寫法。
 export function fmtDur(ms) {
   if (ms == null || Number.isNaN(ms)) return '—';
   const { h, m } = durParts(ms);
-  return `${h}h ${pad(m)}m`;
+  return h ? `${h}h ${pad(m)}m` : `${m}m`;
 }
 
+// 舊名保留（提醒、狀態句子用緊），寫法同 fmtDur 一樣。
 export function fmtDurLong(ms) {
-  if (ms == null) return '—';
-  const { h, m } = durParts(ms);
-  if (h === 0) return `${m} 分鐘`;
-  return `${h} 小時 ${pad(m)} 分`;
+  return fmtDur(ms);
 }
 
 export const toDateInput = (t) => dateKey(t);

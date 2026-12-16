@@ -1,6 +1,7 @@
 // R5：休息日（這天沒有班次）用「＋」打開補登，不會被強制跳去新增班次，睡眠、用餐照樣可以揀。
 // 第二輪改成「先揀類別」之後，同一個要求仍然成立。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyData } from '../js/store.js';

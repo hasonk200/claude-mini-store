@@ -1,3 +1,4 @@
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as store from '../js/store.js';

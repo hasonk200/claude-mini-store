@@ -1,5 +1,6 @@
 // R2：修改時間不合理（開始晚過結束、結束早過開始）就不寫入；表單保留剛填的時間。
-// 執行：TZ=America/Toronto node --test tests/
+// 執行：npm test（時區已由 tests/_tz.mjs 統一設定）
+import './_tz.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceAll, get, emptyData } from '../js/store.js';
