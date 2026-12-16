@@ -73,7 +73,7 @@ export function mealPreview(data, t, now, { wd = null, mode = '' } = {}) {
   if (t == null || Number.isNaN(t)) return '';
   const auto = mealAutoWorkday({ start: t }, data, now);
   const wk = (mode === 'sheet' || mode === 'manual') && wd ? wd : auto;
-  return workdayPreview(t, wk, auto);
+  return workdayPreview(t, wk, auto) + (t > now ? ' · 未到時間，會儲存為用餐計畫' : '');
 }
 
 // 「之後的計畫」：一張卡，每餐一行（約 52px）：時間 · 名稱 · ⋯。頭 5 個直接顯示，其餘收入「之後再有 N 個」。
