@@ -1,6 +1,7 @@
 // 畫面工具：安全的 HTML 模板，同一個細小的 DOM 對比更新（保留輸入焦點、捲動位置）。
 
 import { escapeHtml } from './lib/text.js';
+import { toOut, isHans } from './i18n.js';
 
 const RAW = Symbol('raw');
 
@@ -34,6 +35,10 @@ export function html(strings, ...values) {
 }
 
 export const str = (h) => (h && typeof h === 'object' && RAW in h ? h[RAW] : String(h ?? ''));
+
+// 简体模式：畫面文字轉简体，但 data-* 屬性（程式用嘅鍵、名、計時器標籤）保持原文，比較先對得上。
+const DATA_ATTR = /(\sdata-[\w-]+="[^"]*")/;
+const outHtml = (s) => (isHans() ? s.split(DATA_ATTR).map((part, i) => (i % 2 ? part : toOut(part))).join('') : s);
 
 /** 條件 class：cls('a', on && 'b') → "a b" */
 export const cls = (...xs) => xs.filter(Boolean).join(' ');
@@ -135,6 +140,6 @@ const tpl = typeof document !== 'undefined' ? document.createElement('template')
 
 /** 把 target 的內容更新成 htmlString，只改有分別的地方。 */
 export function morph(target, markup) {
-  tpl.innerHTML = str(markup);
+  tpl.innerHTML = outHtml(str(markup));
   morphChildren(target, tpl.content);
 }

@@ -7,6 +7,7 @@ const P = {
   cleaver: '<path d="M3 6.5h11.5v7.5H7a4 4 0 0 1-4-4z"/><path d="M14.5 8.5h5.75a1.25 1.25 0 0 1 0 2.5H14.5"/><circle cx="6.5" cy="9.25" r=".9" fill="currentColor" stroke="none"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   basket: '<path d="M3 9.5h18l-1.8 9.2a2 2 0 0 1-2 1.6H6.8a2 2 0 0 1-2-1.6z"/><path d="M8 9.5l3-5.5M16 9.5l-3-5.5M9 13.5v3M12 13.5v3M15 13.5v3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   search: '<circle cx="10.75" cy="10.75" r="6.25"/><path d="M15.5 15.5l5 5"/>',
   heart: '<path d="M12 20s-7.5-4.5-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7C19.5 15.5 12 20 12 20z"/>',

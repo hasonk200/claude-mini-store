@@ -1,4 +1,5 @@
 // 材料解析、份量縮放、單位換算、數字格式。純函式。
+// 中文、简体同英文寫法都認得（2 tbsp soy sauce、3 cloves garlic, minced、Salt to taste）。
 //
 // 一行材料可以寫成：
 //   雞翼 8 隻        生抽 2 湯匙（老抽亦可）     200g 豬肉碎      兩湯匙生抽
@@ -6,34 +7,49 @@
 //   ## 醃料          醃料：                       【醬汁】
 //   醃料：生抽 1 茶匙、糖 ½ 茶匙、生粉 1 茶匙   （同一行寫晒一組）
 
+import { toSimplified } from './hans.js';
+import { isEn } from '../i18n.js';
+
 // ---------- 單位 ----------
 
 // dim：mass 重量、vol 容量、count 件數。g / ml 是換算成克或毫升的倍數。
 // decimal：顯示小數而不是分數（例如 1.3 磅，而不是 1⅓ 磅）。metric：公制，大數字會湊整。
+// en：英文顯示（單數、眾數）。
 const UNIT_DEFS = [
-  { name: '克', dim: 'mass', g: 1, metric: true, aliases: ['g', 'gm', 'gram', 'grams', '公克'] },
-  { name: '公斤', dim: 'mass', g: 1000, metric: true, aliases: ['kg', 'kgs', '千克'] },
-  { name: '斤', dim: 'mass', g: 604.79, decimal: true, aliases: [] },
-  { name: '兩', dim: 'mass', g: 37.8, decimal: true, aliases: ['両'] },
-  { name: '磅', dim: 'mass', g: 453.592, decimal: true, aliases: ['lb', 'lbs', 'pound', 'pounds'] },
-  { name: '安士', dim: 'mass', g: 28.3495, decimal: true, aliases: ['oz', 'ounce', 'ounces', '盎司'] },
-  { name: '毫升', dim: 'vol', ml: 1, metric: true, aliases: ['ml', 'mL', 'cc', '亳升'] },
-  { name: '公升', dim: 'vol', ml: 1000, metric: true, aliases: ['升', 'l', 'L', 'litre', 'liter', 'litres', 'liters'] },
-  { name: '杯', dim: 'vol', ml: 250, aliases: ['cup', 'cups', '量杯'] },
-  { name: '湯匙', dim: 'vol', ml: 15, aliases: ['湯羹', '大匙', 'tbsp', 'tbs', 'tablespoon', 'tablespoons'] },
-  { name: '茶匙', dim: 'vol', ml: 5, aliases: ['小匙', 'tsp', 'teaspoon', 'teaspoons'] },
-  { name: '小撮', dim: 'count', aliases: ['撮', 'pinch'] },
+  { name: '克', dim: 'mass', g: 1, metric: true, en: ['g'], aliases: ['g', 'gm', 'gram', 'grams', '公克'] },
+  { name: '公斤', dim: 'mass', g: 1000, metric: true, en: ['kg'], aliases: ['kg', 'kgs', '千克'] },
+  { name: '斤', dim: 'mass', g: 604.79, decimal: true, en: ['catty', 'catties'], aliases: ['catty', 'catties'] },
+  { name: '兩', dim: 'mass', g: 37.8, decimal: true, en: ['tael', 'taels'], aliases: ['両', 'tael', 'taels'] },
+  { name: '磅', dim: 'mass', g: 453.592, decimal: true, en: ['lb'], aliases: ['lb', 'lbs', 'pound', 'pounds'] },
+  { name: '安士', dim: 'mass', g: 28.3495, decimal: true, en: ['oz'], aliases: ['oz', 'ounce', 'ounces', '盎司'] },
+  { name: '毫升', dim: 'vol', ml: 1, metric: true, en: ['ml'], aliases: ['ml', 'mL', 'cc', '亳升'] },
+  { name: '公升', dim: 'vol', ml: 1000, metric: true, en: ['L'], aliases: ['升', 'l', 'L', 'litre', 'liter', 'litres', 'liters'] },
+  { name: '杯', dim: 'vol', ml: 250, en: ['cup', 'cups'], aliases: ['cup', 'cups', '量杯'] },
+  { name: '湯匙', dim: 'vol', ml: 15, en: ['tbsp'], aliases: ['湯羹', '大匙', 'tbsp', 'tbs', 'tablespoon', 'tablespoons'] },
+  { name: '茶匙', dim: 'vol', ml: 5, en: ['tsp'], aliases: ['小匙', 'tsp', 'teaspoon', 'teaspoons'] },
+  { name: '小撮', dim: 'count', en: ['pinch', 'pinches'], aliases: ['撮', 'pinch', 'pinches'] },
   // 件數：不換算，只縮放。
   ...[
     '隻', '個', '條', '片', '粒', '棵', '塊', '根', '顆', '瓣', '束', '把', '包', '罐', '盒', '碗',
     '小碗', '支', '枝', '張', '件', '份', '段', '朵', '頭', '球', '袋', '樽', '瓶', '滴', '餅', '扎',
     '紮', '排', '盒', '格', '底', '片段',
   ].map((name) => ({ name, dim: 'count', aliases: [] })),
+  // 英文件數單位：[單數, 眾數, 其他寫法…]
+  ...[
+    ['clove', 'cloves'], ['slice', 'slices'], ['can', 'cans', 'tin', 'tins'], ['pack', 'packs', 'packet', 'packets'],
+    ['bunch', 'bunches'], ['stalk', 'stalks'], ['sprig', 'sprigs'], ['head', 'heads'], ['sheet', 'sheets'],
+    ['bag', 'bags'], ['bottle', 'bottles'], ['drop', 'drops'], ['stick', 'sticks'], ['leaf', 'leaves'],
+    ['strip', 'strips'], ['block', 'blocks'], ['fillet', 'fillets'], ['piece', 'pieces', 'pc', 'pcs'],
+    ['handful', 'handfuls'], ['bowl', 'bowls'], ['box', 'boxes'], ['cube', 'cubes'], ['knob', 'knobs'],
+    ['dash', 'dashes'], ['rasher', 'rashers'], ['thumb', 'thumbs'], ['scoop', 'scoops'],
+  ].map(([one, many, ...rest]) => ({ name: one, dim: 'count', en: [one, many], aliases: [many, ...rest] })),
 ];
 
 const UNIT_INDEX = new Map();
 for (const def of UNIT_DEFS) {
-  for (const key of [def.name, ...def.aliases]) {
+  // 简体寫法（汤匙、只、个、条）一樣認得。
+  const keys = [def.name, ...def.aliases];
+  for (const key of [...keys, ...keys.map(toSimplified)]) {
     if (!UNIT_INDEX.has(key.toLowerCase())) UNIT_INDEX.set(key.toLowerCase(), def);
   }
 }
@@ -60,9 +76,15 @@ const CN_DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 两: 2, 三: 3, 四:
 
 const ARABIC = `(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?[${FRAC_CLASS}]?|[${FRAC_CLASS}])`;
 const CHINESE = `(?:[零〇一二兩两三四五六七八九十百千]+|半)`;
-const RANGE_SEP = `\\s*(?:-|–|—|~|～|至|到)\\s*`;
-const APPROX = `(?:約|大約|大概|差不多|~|～)?`;
-const VAGUE = '少許|適量|足量|少量|些少|隨意|按口味|隨口味|一點點|一點|一些|酌量|小量|視乎口味|to taste';
+const RANGE_SEP = `(?:\\s*(?:-|–|—|~|～|至|到)\\s*|\\s+to\\s+)`;
+const APPROX_WORDS = '約|约|大約|大约|大概|差不多|approximately|approx\\.?|about(?![a-z])|around(?![a-z])|~|～';
+const APPROX = `(?:${APPROX_WORDS})?`;
+const VAGUE_ZH = ['少許', '適量', '足量', '少量', '些少', '隨意', '按口味', '隨口味', '一點點', '一點', '一些', '酌量', '小量', '視乎口味'];
+const VAGUE_EN = ['to taste', 'as needed', 'as required', 'for frying', 'for garnish', 'to serve', 'a pinch', 'a little', 'a dash', 'a splash', 'a handful', 'a few', 'some', 'optional'];
+const VAGUE = [...new Set([...VAGUE_ZH, ...VAGUE_ZH.map(toSimplified)])]
+  .concat(VAGUE_EN.map((w) => `${w}(?![a-z])`))
+  .sort((a, b) => b.length - a.length)
+  .join('|');
 
 /** 中文數字：一、兩、十二、二十五、一百、半。不認識回傳 NaN。 */
 export function parseChineseNumber(text) {
@@ -141,7 +163,7 @@ export function parseAmount(text) {
     if (uh) return { qty: 1.5, qtyMax: null, unit: unitInfo(uh[1]).name, approx: false, vague: '' };
     return null;
   }
-  const approx = /^(約|大約|大概|差不多|~|～)/u.test(s) ? 'y' : '';
+  const approx = new RegExp(`^(?:${APPROX_WORDS})`, 'iu').test(s) ? 'y' : '';
   const q = buildQty({ approx, a: m[1], b: m[2], unit: m[3], half: m[4] });
   return q ? { ...q, vague: '' } : null;
 }
@@ -180,7 +202,7 @@ export function parseIngredientLine(line) {
     item.vague = m[2];
   } else if ((m = text.match(VAGUE_START_RE))) {
     item.vague = m[1];
-    item.name = m[2].trim();
+    item.name = m[2].replace(/^of\s+/i, '').trim(); // a pinch of salt
   } else if ((m = text.match(TRAILING_RE)) && m[1].trim() && (m[5] || !isChineseNum(m[3]))) {
     const q = buildQty({ approx: m[2], a: m[3], b: m[4], unit: m[5], half: m[6] });
     if (q) {
@@ -210,8 +232,8 @@ export function parseIngredientLine(line) {
     } else item.name = text;
   }
 
-  item.name = item.name.replace(/\s+/g, ' ').trim();
-  item.note = notes.filter(Boolean).join('，');
+  item.name = item.name.replace(/^of\s+/i, '').replace(/\s+/g, ' ').trim(); // 2 cups of flour
+  item.note = notes.filter(Boolean).join(isLatinText(item.name) ? ', ' : '，');
   if (!item.name) item.name = raw;
   return item;
 }
@@ -340,18 +362,46 @@ export function formatNumber(n, unit) {
   return fractionText(n, COUNT_FRACTIONS, 0.04) ?? fractionText(Math.round(n * 4) / 4, COUNT_FRACTIONS, 0.001) ?? String(n);
 }
 
-/** 份量文字：「8 隻」「2–3 片」「約 200 克」「少許」。 */
-export function formatAmount(item) {
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/u;
+/** 冇中文字（英文材料名）。 */
+export const isLatinText = (s) => !CJK_RE.test(String(s || ''));
+
+/** 單位顯示：中文材料用中文單位；英文材料用英文單位，夠數就用眾數（2 cloves、½ cup）。 */
+export function unitLabel(unit, qty, latin = isEn()) {
+  const info = unitInfo(unit);
+  if (!info) return unit || '';
+  if (!latin || !info.en) return info.name;
+  const [one, many] = info.en;
+  return qty != null && qty > 1 && many ? many : one;
+}
+
+// 單位語言跟材料名：英文名用英文單位；冇名（買餸清單份量）就跟介面語言。
+const latinFor = (item, name) => {
+  const n = name ?? item.name;
+  return n ? isLatinText(n) : isEn();
+};
+
+/** 份量文字：「8 隻」「2–3 片」「約 200 克」「少許」；英文材料：「2 cloves」「about 200 g」。 */
+export function formatAmount(item, name) {
   if (!item || item.type !== 'item') return '';
   if (item.qty == null) return item.vague || '';
+  const latin = latinFor(item, name);
   const a = formatNumber(item.qty, item.unit);
   const b = item.qtyMax != null ? formatNumber(item.qtyMax, item.unit) : '';
   const num = b && b !== a ? `${a}–${b}` : a;
-  return `${item.approx ? '約 ' : ''}${num}${item.unit ? ` ${item.unit}` : ''}`;
+  const unit = item.unit ? ` ${unitLabel(item.unit, item.qtyMax ?? item.qty, latin)}` : '';
+  return `${item.approx ? (latin ? 'about ' : '約 ') : ''}${num}${unit}`;
 }
 
-/** 一行文字（分享、買餸清單用）：「雞翼 8 隻（洗淨）」。 */
+/** 一行文字（分享、買餸清單用）：「雞翼 8 隻（洗淨）」；英文：「3 cloves garlic (minced)」「Salt to taste」。 */
 export function formatItemLine(item) {
   const amount = formatAmount(item);
+  if (isLatinText(item.name)) {
+    let line = `${item.name}${amount ? ` ${amount}` : ''}`;
+    if (item.qty != null) line = `${amount} ${item.name}`;
+    else if (/^a (pinch|dash|splash|handful)$/i.test(item.vague)) line = `${item.vague} of ${item.name}`;
+    else if (/^(a little|a few|some)$/i.test(item.vague)) line = `${item.vague} ${item.name}`;
+    return `${line}${item.note ? ` (${item.note})` : ''}`;
+  }
   return `${item.name}${amount ? ` ${amount}` : ''}${item.note ? `（${item.note}）` : ''}`;
 }

@@ -1,5 +1,6 @@
 // 煮食模式：成個畫面得一步，大字；左右掃或者撳掣轉步；材料可以逐樣剔；螢幕唔會自己熄。
 import { html, cls } from '../dom.js';
+import { L } from '../i18n.js';
 import { icon } from '../icons.js';
 import { ui, rerender, go, back } from '../ctx.js';
 import { state, getRecipe, markCooked, updatePlan, updateSettings, planFor, today } from '../store.js';
@@ -98,8 +99,8 @@ function move(delta) {
 function goStep(r, step) {
   go(`/cook/${r.id}`, { step }, { replace: true });
   buzz(6);
-  if (step >= 1 && step <= r.steps.length) announce(`第 ${step} 步，共 ${r.steps.length} 步：${r.steps[step - 1]}`);
-  else if (step === 0) announce('準備材料');
+  if (step >= 1 && step <= r.steps.length) announce(L(`第 ${step} 步，共 ${r.steps.length} 步：${r.steps[step - 1]}`, `Step ${step} of ${r.steps.length}: ${r.steps[step - 1]}`));
+  else if (step === 0) announce(L('準備材料', 'Get your ingredients ready'));
 }
 
 async function finish(r) {
@@ -107,14 +108,14 @@ async function finish(r) {
   const entry = planFor(today()).find((e) => e.recipeId === r.id && !e.done);
   if (entry) await updatePlan(entry.id, { done: true });
   go(`/cook/${r.id}`, { step: r.steps.length + 1 }, { replace: true });
-  announce('煮好喇！已經記低今日煮咗。');
+  announce(L('煮好喇！已經記低今日煮咗。', 'All done! Marked as cooked today.'));
 }
 
 export default {
   layout: 'full',
   title: (route) => {
     const r = getRecipe(route.id);
-    return r ? `煮緊：${r.title}` : '煮食模式';
+    return r ? L(`煮緊：${r.title}`, `Cooking: ${r.title}`) : L('煮食模式', 'Cook mode');
   },
   enter() {
     wantWake = Boolean(state.settings.keepAwake);
@@ -146,8 +147,8 @@ export default {
     const r = getRecipe(route.id);
     if (!r) {
       return html`<div class="cook cook-missing">${emptyState({
-        title: '搵唔到呢個食譜',
-        action: html`<a class="btn btn-ghost" href="#/recipes">返去食譜</a>`,
+        title: L('搵唔到呢個食譜', 'Recipe not found'),
+        action: html`<a class="btn btn-ghost" href="#/recipes">${L('返去食譜', 'Back to recipes')}</a>`,
       })}</div>`;
     }
     const n = r.steps.length;
@@ -159,7 +160,7 @@ export default {
     const tickCount = plainItems.length ? items.filter((x, i) => x.type === 'item' && ticked.has(i)).length : 0;
     const done = step > n;
     const pct = done ? 100 : n ? Math.round((step / n) * 100) : 0;
-    const counter = done ? '煮好喇' : step === 0 ? '準備材料' : `第 ${step} 步／共 ${n} 步`;
+    const counter = done ? L('煮好喇', 'Done') : step === 0 ? L('準備材料', 'Prep') : L(`第 ${step} 步／共 ${n} 步`, `Step ${step} of ${n}`);
     const panelOpen = ui.cook.panel;
 
     let stage;
@@ -167,53 +168,55 @@ export default {
       stage = html`<div class="cook-done">
         <div class="cook-done-photo">${photo(r, { size: 'lg', alt: r.title })}</div>
         <p class="cook-done-badge">${icon('done')}</p>
-        <h1 class="cook-done-title" id="page-title" tabindex="-1">煮好喇！</h1>
-        <p class="cook-done-text">已經記低今日煮咗「${r.title}」。慢慢食！</p>
+        <h1 class="cook-done-title" id="page-title" tabindex="-1">${L('煮好喇！', 'All done!')}</h1>
+        <p class="cook-done-text">${L(`已經記低今日煮咗「${r.title}」。慢慢食！`, `Marked “${r.title}” as cooked today. Enjoy your meal!`)}</p>
         <div class="cook-done-actions">
-          <a class="btn btn-primary btn-lg" href=${`#/recipe/${r.id}`}>返去食譜</a>
-          <a class="btn btn-ghost btn-lg" href="#/">返今日</a>
+          <a class="btn btn-primary btn-lg" href=${`#/recipe/${r.id}`}>${L('返去食譜', 'Back to recipe')}</a>
+          <a class="btn btn-ghost btn-lg" href="#/">${L('返今日', 'Go to Today')}</a>
         </div>
       </div>`;
     } else if (step === 0) {
       stage = html`<div class="cook-prep">
-        <p class="cook-kicker">${servings} 人份・一樣樣攞出嚟，剔低</p>
-        <h1 class="cook-step-title" id="page-title" tabindex="-1">準備材料</h1>
-        ${plainItems.length ? checklist(r, items, { big: true }) : html`<p class="muted">呢個食譜冇寫材料，直接開始啦。</p>`}
+        <p class="cook-kicker">${L(`${servings} 人份・一樣樣攞出嚟，剔低`, `Serves ${servings} · set each one out and tick it off`)}</p>
+        <h1 class="cook-step-title" id="page-title" tabindex="-1">${L('準備材料', 'Get ready')}</h1>
+        ${plainItems.length ? checklist(r, items, { big: true }) : html`<p class="muted">${L('呢個食譜冇寫材料，直接開始啦。', 'No ingredients listed. Let’s just start.')}</p>`}
       </div>`;
     } else {
       const text = r.steps[step - 1];
       const nextText = r.steps[step];
       stage = html`<div class="cook-step">
-        <p class="cook-kicker" aria-hidden="true">第 ${step} 步</p>
-        <h1 class="sr-only" id="page-title" tabindex="-1">第 ${step} 步，共 ${n} 步</h1>
+        <p class="cook-kicker" aria-hidden="true">${L(`第 ${step} 步`, `Step ${step}`)}</p>
+        <h1 class="sr-only" id="page-title" tabindex="-1">${L(`第 ${step} 步，共 ${n} 步`, `Step ${step} of ${n}`)}</h1>
         <p class="cook-text">${stepContent(r, text, plainItems, { big: true })}</p>
-        ${nextText ? html`<p class="cook-next"><span>下一步</span>${clip(nextText, 46)}${[...nextText].length > 46 ? '…' : ''}</p>` : html`<p class="cook-next"><span>最後一步</span>完成之後撳「煮好喇」</p>`}
+        ${nextText
+          ? html`<p class="cook-next"><span>${L('下一步', 'Next')}</span>${clip(nextText, 46)}${[...nextText].length > 46 ? '…' : ''}</p>`
+          : html`<p class="cook-next"><span>${L('最後一步', 'Last step')}</span>${L('完成之後撳「煮好喇」', 'Tap “Done” when you finish')}</p>`}
       </div>`;
     }
 
     return html`<div class=${cls('cook', step === 0 && 'at-prep', done && 'at-done', panelOpen && 'panel-open')} data-key=${`cook-${r.id}`}>
       <header class="cook-head">
-        <button type="button" class="icon-btn" data-act="cook-exit" data-id=${r.id} aria-label="離開煮食模式">${icon('close')}</button>
+        <button type="button" class="icon-btn" data-act="cook-exit" data-id=${r.id} aria-label=${L('離開煮食模式', 'Leave cook mode')}>${icon('close')}</button>
         <div class="cook-head-text">
           <p class="cook-recipe">${r.title}</p>
           <p class="cook-count">${counter}</p>
         </div>
         ${'wakeLock' in navigator
-          ? html`<button type="button" class=${cls('icon-btn', 'wake-btn', state.settings.keepAwake && 'on')} data-act="cook-wake" aria-pressed=${state.settings.keepAwake ? 'true' : 'false'} aria-label="螢幕長開" title=${state.settings.keepAwake ? '螢幕長開：開咗' : '螢幕長開：熄咗'}>${icon('wake')}</button>`
+          ? html`<button type="button" class=${cls('icon-btn', 'wake-btn', state.settings.keepAwake && 'on')} data-act="cook-wake" aria-pressed=${state.settings.keepAwake ? 'true' : 'false'} aria-label=${L('螢幕長開', 'Keep screen on')} title=${state.settings.keepAwake ? L('螢幕長開：開咗', 'Keep screen on: on') : L('螢幕長開：熄咗', 'Keep screen on: off')}>${icon('wake')}</button>`
           : ''}
         ${!done && step > 0 && plainItems.length
-          ? html`<button type="button" class=${cls('btn', 'btn-soft', 'cook-panel-btn', panelOpen && 'on')} data-act="cook-panel" aria-expanded=${panelOpen ? 'true' : 'false'} aria-controls="cook-panel">${icon('checklist')}<span>材料</span>${tickCount ? html`<span class="badge">${tickCount}/${plainItems.length}</span>` : ''}</button>`
+          ? html`<button type="button" class=${cls('btn', 'btn-soft', 'cook-panel-btn', panelOpen && 'on')} data-act="cook-panel" aria-expanded=${panelOpen ? 'true' : 'false'} aria-controls="cook-panel">${icon('checklist')}<span>${L('材料', 'Ingredients')}</span>${tickCount ? html`<span class="badge">${tickCount}/${plainItems.length}</span>` : ''}</button>`
           : ''}
       </header>
-      <div class="cook-progress" role="progressbar" aria-label="進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pct}><span style=${`width:${pct}%`}></span></div>
+      <div class="cook-progress" role="progressbar" aria-label=${L('進度', 'Progress')} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pct}><span style=${`width:${pct}%`}></span></div>
 
       <div class="cook-body">
         <section class="cook-stage" aria-live="polite">${stage}</section>
         ${!done && plainItems.length
-          ? html`<aside class=${cls('cook-panel', panelOpen && 'open')} id="cook-panel" aria-label="材料">
+          ? html`<aside class=${cls('cook-panel', panelOpen && 'open')} id="cook-panel" aria-label=${L('材料', 'Ingredients')}>
               <div class="cook-panel-head">
-                <h2 class="cook-panel-title">材料<span class="muted">${servings} 人份</span></h2>
-                <button type="button" class="icon-btn cook-panel-close" data-act="cook-panel" aria-label="收起材料">${icon('close')}</button>
+                <h2 class="cook-panel-title">${L('材料', 'Ingredients')}<span class="muted">${L(`${servings} 人份`, `serves ${servings}`)}</span></h2>
+                <button type="button" class="icon-btn cook-panel-close" data-act="cook-panel" aria-label=${L('收起材料', 'Hide ingredients')}>${icon('close')}</button>
               </div>
               ${checklist(r, items)}
             </aside>`
@@ -222,11 +225,11 @@ export default {
 
       ${done
         ? ''
-        : html`<nav class="cook-nav" aria-label="轉步">
-            <button type="button" class="btn btn-ghost btn-lg" data-act="cook-step" data-id=${r.id} data-to=${step - 1} disabled=${step <= 0 ? '' : null}>${icon('back')}<span>上一步</span></button>
+        : html`<nav class="cook-nav" aria-label=${L('轉步', 'Steps')}>
+            <button type="button" class="btn btn-ghost btn-lg" data-act="cook-step" data-id=${r.id} data-to=${step - 1} disabled=${step <= 0 ? '' : null}>${icon('back')}<span>${L('上一步', 'Back')}</span></button>
             ${step >= n
-              ? html`<button type="button" class="btn btn-red btn-lg" data-act="cook-finish" data-id=${r.id}>${icon('check')}<span>煮好喇</span></button>`
-              : html`<button type="button" class="btn btn-primary btn-lg" data-act="cook-step" data-id=${r.id} data-to=${step + 1}><span>${step === 0 ? '開始第一步' : '下一步'}</span>${icon('next')}</button>`}
+              ? html`<button type="button" class="btn btn-red btn-lg" data-act="cook-finish" data-id=${r.id}>${icon('check')}<span>${L('煮好喇', 'Done')}</span></button>`
+              : html`<button type="button" class="btn btn-primary btn-lg" data-act="cook-step" data-id=${r.id} data-to=${step + 1}><span>${step === 0 ? L('開始第一步', 'Start step 1') : L('下一步', 'Next')}</span>${icon('next')}</button>`}
           </nav>`}
     </div>`;
   },
@@ -263,10 +266,10 @@ export default {
       if (on) {
         wantWake = true;
         requestWake();
-        toast('螢幕會保持開啟，煮完自動還原。');
+        toast(L('螢幕會保持開啟，煮完自動還原。', 'The screen will stay on while you cook.'));
       } else {
         releaseWake();
-        toast('已關閉螢幕長開。');
+        toast(L('已關閉螢幕長開。', 'Keep screen on is off.'));
       }
     },
     'cook-exit'({ id }) {

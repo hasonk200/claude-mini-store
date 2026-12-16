@@ -4,6 +4,7 @@ import { html, morph, cls } from './dom.js';
 import { icon } from './icons.js';
 import { formatClock, formatDuration } from './lib/steps.js';
 import { announce, buzz, toast } from './ui.js';
+import { L, toOut } from './i18n.js';
 
 const KEY = 'recipe-book:timers';
 const MAX = 8;
@@ -117,14 +118,14 @@ function flashTitle(on) {
   let flip = false;
   titleTimer = setInterval(() => {
     flip = !flip;
-    document.title = flip ? '⏰ 時間到！' : savedTitle;
+    document.title = flip ? toOut(L('⏰ 時間到！', '⏰ Time’s up!')) : savedTitle;
   }, 1000);
 }
 
 async function notify(t) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const title = `時間到：${t.label}`;
-  const body = t.recipeTitle ? `${t.recipeTitle}` : '計時完成';
+  const title = toOut(L(`時間到：${t.label}`, `Time’s up: ${t.label}`));
+  const body = toOut(t.recipeTitle ? `${t.recipeTitle}` : L('計時完成', 'Timer finished'));
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
@@ -160,7 +161,7 @@ function step() {
       t.state = 'done';
       t.doneAt = now;
       finished = true;
-      announce(`時間到：${t.label}`);
+      announce(L(`時間到：${t.label}`, `Time’s up: ${t.label}`));
       notify(t);
     }
   }
@@ -175,12 +176,12 @@ export function startTimer({ seconds, label, recipeId = null, recipeTitle = '' }
   ensureAudio(); // 要喺撳掣嗰下開聲音，iPhone 先肯出聲
   const existing = timerFor(recipeId, label);
   if (existing && existing.state !== 'done') {
-    toast(`「${label}」已經喺度計緊`);
+    toast(L(`「${label}」已經喺度計緊`, `“${label}” is already running`));
     return existing;
   }
   if (existing) timers = timers.filter((t) => t !== existing);
   if (timers.length >= MAX) {
-    toast('最多同時開 8 個計時器，請先停咗其中一個。');
+    toast(L('最多同時開 8 個計時器，請先停咗其中一個。', 'You can run up to 8 timers. Stop one first.'));
     return null;
   }
   const t = {
@@ -204,9 +205,9 @@ let askedNotify = false;
 function maybeAskNotifications() {
   if (askedNotify || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
   askedNotify = true;
-  toast(`已開始計時。想喺 App 喺背景時都收到提示？`, {
+  toast(L('已開始計時。想喺 App 喺背景時都收到提示？', 'Timer started. Want an alert even when the app is in the background?'), {
     action: {
-      label: '開通知',
+      label: L('開通知', 'Turn on'),
       run: () => Notification.requestPermission().catch(() => {}),
     },
     duration: 9000,
@@ -256,22 +257,25 @@ function draw() {
   morph(
     host,
     timers.length
-      ? html`<h2 class="sr-only">計時器</h2>
+      ? html`<h2 class="sr-only">${L('計時器', 'Timers')}</h2>
           ${timers.map((t) => {
             const left = leftMs(t, now);
             const done = t.state === 'done';
             const pct = t.total ? Math.min(100, Math.max(0, 100 - (left / (t.total * 1000)) * 100)) : 100;
             return html`<div class=${cls('timer', done && 'is-done', t.state === 'paused' && 'is-paused')} data-key=${`t-${t.id}`} style=${`--p:${pct.toFixed(1)}%`}>
-              <button type="button" class="timer-main" data-timer-act="open" data-id=${t.id} aria-label=${`${t.label}${t.recipeTitle ? `（${t.recipeTitle}）` : ''}：${done ? '時間到' : `仲有 ${formatDuration(Math.ceil(left / 1000))}`}`}>
-                <span class="timer-time">${done ? '時間到！' : formatClock(left)}</span>
+              <button type="button" class="timer-main" data-timer-act="open" data-id=${t.id} aria-label=${L(
+                `${t.label}${t.recipeTitle ? `（${t.recipeTitle}）` : ''}：${done ? '時間到' : `仲有 ${formatDuration(Math.ceil(left / 1000))}`}`,
+                `${t.label}${t.recipeTitle ? ` (${t.recipeTitle})` : ''}: ${done ? 'time’s up' : `${formatDuration(Math.ceil(left / 1000))} left`}`,
+              )}>
+                <span class="timer-time">${done ? L('時間到！', 'Done!') : formatClock(left)}</span>
                 <span class="timer-label">${t.label}${t.recipeTitle ? html`<span class="timer-recipe">・${t.recipeTitle}</span>` : ''}</span>
               </button>
               ${done
-                ? html`<button type="button" class="timer-btn timer-ok" data-timer-act="remove" data-id=${t.id}>知道</button>
-                    <button type="button" class="timer-btn" data-timer-act="add" data-id=${t.id} aria-label="再加 1 分鐘">＋1</button>`
-                : html`<button type="button" class="timer-btn" data-timer-act="toggle" data-id=${t.id} aria-label=${t.state === 'running' ? '暫停' : '繼續'}>${icon(t.state === 'running' ? 'pause' : 'play')}</button>
-                    <button type="button" class="timer-btn" data-timer-act="add" data-id=${t.id} aria-label="加 1 分鐘">＋1</button>
-                    <button type="button" class="timer-btn" data-timer-act="remove" data-id=${t.id} aria-label="取消計時">${icon('close')}</button>`}
+                ? html`<button type="button" class="timer-btn timer-ok" data-timer-act="remove" data-id=${t.id}>${L('知道', 'OK')}</button>
+                    <button type="button" class="timer-btn" data-timer-act="add" data-id=${t.id} aria-label=${L('再加 1 分鐘', 'Add 1 more minute')}>＋1</button>`
+                : html`<button type="button" class="timer-btn" data-timer-act="toggle" data-id=${t.id} aria-label=${t.state === 'running' ? L('暫停', 'Pause') : L('繼續', 'Resume')}>${icon(t.state === 'running' ? 'pause' : 'play')}</button>
+                    <button type="button" class="timer-btn" data-timer-act="add" data-id=${t.id} aria-label=${L('加 1 分鐘', 'Add 1 minute')}>＋1</button>
+                    <button type="button" class="timer-btn" data-timer-act="remove" data-id=${t.id} aria-label=${L('取消計時', 'Cancel timer')}>${icon('close')}</button>`}
             </div>`;
           })}`
       : '',

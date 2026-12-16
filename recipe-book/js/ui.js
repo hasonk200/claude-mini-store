@@ -1,5 +1,6 @@
 // 小工具：提示（可以復原）、確認對話框、複製、分享、震動。
 import { escapeHtml } from './lib/text.js';
+import { L, toOut } from './i18n.js';
 
 // ---------- 提示 ----------
 
@@ -15,9 +16,9 @@ export function toast(message, { action = null, duration = action ? 6000 : 3200,
   if (!host) return;
   clearTimeout(toastTimer);
   toastAction = action;
-  host.innerHTML = `<div class="toast${tone ? ` toast-${tone}` : ''}"><span class="toast-text">${escapeHtml(message)}</span>${
+  host.innerHTML = toOut(`<div class="toast${tone ? ` toast-${tone}` : ''}"><span class="toast-text">${escapeHtml(message)}</span>${
     action ? `<button type="button" class="toast-btn" data-toast-action>${escapeHtml(action.label)}</button>` : ''
-  }<button type="button" class="toast-close" data-toast-close aria-label="關閉提示">×</button></div>`;
+  }<button type="button" class="toast-close" data-toast-close aria-label="${L('關閉提示', 'Dismiss')}">×</button></div>`);
   host.classList.add('show');
   toastTimer = setTimeout(hideToast, duration);
 }
@@ -49,21 +50,21 @@ if (typeof document !== 'undefined') {
  * 確認對話框。回傳 Promise<boolean>。
  * confirmLabel 寫動作本身（例如「刪除」），danger 用紅色。
  */
-export function confirmDialog({ title, body = '', confirmLabel = '確定', cancelLabel = '取消', danger = false }) {
+export function confirmDialog({ title, body = '', confirmLabel = L('確定', 'OK'), cancelLabel = L('取消', 'Cancel'), danger = false }) {
   return new Promise((resolve) => {
     const dlg = document.getElementById('confirm');
     if (!dlg || typeof dlg.showModal !== 'function') {
-      resolve(window.confirm(`${title}\n${body}`));
+      resolve(window.confirm(toOut(`${title}\n${body}`)));
       return;
     }
-    dlg.innerHTML = `<form method="dialog" class="confirm-box">
+    dlg.innerHTML = toOut(`<form method="dialog" class="confirm-box">
       <h2 class="confirm-title" id="confirm-title">${escapeHtml(title)}</h2>
       ${body ? `<p class="confirm-body">${escapeHtml(body)}</p>` : ''}
       <div class="confirm-actions">
         <button type="submit" value="cancel" class="btn btn-ghost">${escapeHtml(cancelLabel)}</button>
         <button type="submit" value="ok" class="btn ${danger ? 'btn-danger' : 'btn-primary'}">${escapeHtml(confirmLabel)}</button>
       </div>
-    </form>`;
+    </form>`);
     const done = () => {
       dlg.removeEventListener('close', done);
       resolve(dlg.returnValue === 'ok');
@@ -93,7 +94,8 @@ export function closeSheetDialog() {
 
 // ---------- 複製、分享 ----------
 
-export async function copyText(text) {
+export async function copyText(input) {
+  const text = toOut(input);
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -119,7 +121,7 @@ export async function copyText(text) {
 export async function shareOrCopy({ title, text, url }) {
   if (navigator.share) {
     try {
-      await navigator.share({ title, text, url });
+      await navigator.share({ title: toOut(title), text: toOut(text), url });
       return 'shared';
     } catch (e) {
       if (e && e.name === 'AbortError') return 'cancelled';
@@ -144,7 +146,7 @@ export function announce(message) {
   if (!el) return;
   el.textContent = '';
   setTimeout(() => {
-    el.textContent = message;
+    el.textContent = toOut(message);
   }, 50);
 }
 

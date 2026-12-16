@@ -1,4 +1,5 @@
 // 日期工具：一律用本地日期字串 YYYY-MM-DD，避免時區令日子錯位。純函式。
+import { L } from '../i18n.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -37,20 +38,30 @@ export function weekDates(startIso) {
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 const WEEKDAYS_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
+const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export const weekdayLabel = (iso) => WEEKDAYS[fromISODate(iso).getDay()];
-export const weekdayShort = (iso) => WEEKDAYS_SHORT[fromISODate(iso).getDay()];
+export const weekdayLabel = (iso) => L(WEEKDAYS, WEEKDAYS_EN)[fromISODate(iso).getDay()];
+export const weekdayShort = (iso) => L(WEEKDAYS_SHORT, WEEKDAYS_EN.map((d) => d.slice(0, 3)))[fromISODate(iso).getDay()];
 export const weekdayIndex = (iso) => fromISODate(iso).getDay();
 
 export function monthDayLabel(iso) {
   const d = fromISODate(iso);
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
+  return L(`${d.getMonth() + 1}月${d.getDate()}日`, `${MONTHS_EN[d.getMonth()]} ${d.getDate()}`);
 }
+
+/** 「12月8日 星期二」「Tuesday, Dec 8」 */
+export const dayLabel = (iso) => L(`${monthDayLabel(iso)} ${weekdayLabel(iso)}`, `${weekdayLabel(iso)}, ${monthDayLabel(iso)}`);
 
 /** 「12月7日至13日」「12月28日至1月3日」 */
 export function weekRangeLabel(startIso) {
   const a = fromISODate(startIso);
   const b = fromISODate(addDays(startIso, 6));
+  if (L(false, true)) {
+    const endEn = a.getMonth() === b.getMonth() ? `${b.getDate()}` : `${MONTHS_EN[b.getMonth()]} ${b.getDate()}`;
+    const yearEn = a.getFullYear() !== b.getFullYear() ? `, ${b.getFullYear()}` : '';
+    return `${MONTHS_EN[a.getMonth()]} ${a.getDate()} – ${endEn}${yearEn}`;
+  }
   const tail = a.getMonth() === b.getMonth() ? `${b.getDate()}日` : `${b.getMonth() + 1}月${b.getDate()}日`;
   const year = a.getFullYear() !== b.getFullYear() ? `${a.getFullYear()}年` : '';
   return `${year}${a.getMonth() + 1}月${a.getDate()}日至${tail}`;
@@ -64,6 +75,16 @@ export function daysBetween(aIso, bIso) {
 /** 「今日」「尋日」「前日」「5 日前」「3 個星期前」「2 個月前」「去年」 */
 export function relativeDay(iso, todayIso) {
   const n = daysBetween(iso, todayIso);
+  if (L(false, true)) {
+    if (n === 0) return 'today';
+    if (n === 1) return 'yesterday';
+    if (n < 0) return n === -1 ? 'tomorrow' : `in ${-n} days`;
+    if (n < 14) return `${n} days ago`;
+    if (n < 60) return `${Math.floor(n / 7)} weeks ago`;
+    if (n < 365) return `${Math.floor(n / 30)} months ago`;
+    const y = Math.floor(n / 365);
+    return y === 1 ? 'a year ago' : `${y} years ago`;
+  }
   if (n === 0) return '今日';
   if (n === 1) return '尋日';
   if (n === 2) return '前日';
@@ -75,10 +96,10 @@ export function relativeDay(iso, todayIso) {
 }
 
 export const MEALS = [
-  { id: 'breakfast', label: '早餐', question: '今朝食乜？' },
-  { id: 'lunch', label: '午餐', question: '晏晝食乜？' },
-  { id: 'dinner', label: '晚餐', question: '今晚食乜？' },
-  { id: 'supper', label: '宵夜', question: '宵夜食乜？' },
+  { id: 'breakfast', get label() { return L('早餐', 'Breakfast'); }, get question() { return L('今朝食乜？', 'What’s for breakfast?'); } },
+  { id: 'lunch', get label() { return L('午餐', 'Lunch'); }, get question() { return L('晏晝食乜？', 'What’s for lunch?'); } },
+  { id: 'dinner', get label() { return L('晚餐', 'Dinner'); }, get question() { return L('今晚食乜？', 'What’s for dinner?'); } },
+  { id: 'supper', get label() { return L('宵夜', 'Late snack'); }, get question() { return L('宵夜食乜？', 'Late-night snack?'); } },
 ];
 export const MEAL_IDS = MEALS.map((m) => m.id);
 export const mealLabel = (id) => (MEALS.find((m) => m.id === id) || MEALS[2]).label;
