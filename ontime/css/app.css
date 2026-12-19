@@ -807,6 +807,141 @@ details.more .form { padding: 0 14px 14px; }
 .hero .zz .zz-3 { font-size: 11px; animation-delay: 1.2s; }
 @keyframes zz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -12px); } }
 
+/* 通勤插畫：所有顏色都留在展開的街景，其他頁及收起模式不受影響。 */
+.hero:not(.hero-strip) {
+  --far: #93afb8; --far-tier: #bed2d2; --win: #e7efe8; --land-shade: #304f5f;
+  --house: #f4e7ce; --roof: #d98050; --trim: #d5c2a3; --roof-edge: #a25b3e;
+  --glass: #87aab0; --station: #356f72; --steel: #57747a; --factory: #c6d0c9;
+  --plant-side: #a2afaa; --plant-roof: #657d7e; --road: #47575f; --curb: #c2c2ac;
+  --leaf: #78ac80; --leaf-2: #4e8670;
+}
+.hero[data-sky="dawn"]:not(.hero-strip) {
+  --far: #ae9fa3; --far-tier: #d5c0b7; --win: #efe0cc; --glass: #a0b0ac;
+  --road: #555660; --curb: #d2b9a7; --leaf: #87a781; --leaf-2: #688977;
+}
+.hero[data-sky="dusk"]:not(.hero-strip) {
+  --far: #a28d9c; --far-tier: #cab0ae; --win: #f8dcad; --glass: #a9a8a7;
+  --house: #efdbbd; --roof: #c17754; --factory: #c8beb1; --plant-side: #ab9e9e;
+  --road: #4a4a5b; --curb: #c0a69b; --leaf: #718e72; --leaf-2: #537464;
+}
+.hero[data-sky="night"]:not(.hero-strip) {
+  --far: #34495c; --far-tier: #405369; --win: #d5c597; --house: #a6aba5;
+  --trim: #798887; --roof: #705f6f; --roof-edge: #504758; --glass: #667f89;
+  --factory: #667984; --plant-side: #536772; --plant-roof: #43586b; --steel: #6c8189;
+  --station: #39686d; --road: #293447; --curb: #617071; --leaf: #496b61; --leaf-2: #34594f;
+}
+.hero .far-tier { fill: var(--far-tier); }
+.hero .facade-shade { fill: var(--land-shade); opacity: .12; }
+.hero .win { opacity: .46; }
+.hero[data-sky="night"] .win { opacity: .7; }
+.hero .ground-shade { fill: #293942; opacity: .18; }
+.hero .sun-ray { stroke: #ffe8a4; stroke-width: 1; stroke-dasharray: none; animation: none; }
+.hero .sun-glow { opacity: .24; }
+.hero .sun-core { fill: #ffdc82; }
+.hero .cloud { opacity: .68; }
+.hero .leaf-vein,.hero .tree-vein,.hero .roof-seam,.hero .jacket-hem,.hero .cap-seam,
+.hero .strap,.hero .steel-post,.hero .route-line,.hero .factory-top,.hero .glazing,
+.hero .door-panel,.hero .cup-handle,.hero .shoe-sole,.hero .bus-door-seam,.hero .bus-route,
+.hero .car-trim,.hero .paving-joints { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hero .leaf-vein { stroke: #e2ecbf; stroke-width: 1.8; opacity: .53; }
+.hero .tree-vein { stroke: #6d6651; stroke-width: 2; }
+.hero .win-frame { stroke: #f4e6cd; stroke-width: 2.5; opacity: .88; }
+.hero .house-side,.hero .eave { fill: var(--trim); }
+.hero .roof-edge { fill: var(--roof-edge); }
+.hero .chimney { fill: #ad7961; }
+.hero .roof-seam { stroke: #f7bc88; opacity: .64; stroke-width: 1.2; }
+.hero .home-sign { fill: #f3dfba; }
+.hero .home .sign-text { fill: #4d5248; font-size: 9.8px; letter-spacing: .16em; }
+.hero .home-trim,.hero .sill { fill: var(--trim); }
+.hero .sill { filter: brightness(.9); }
+.hero .house-win { fill: var(--glass); }
+.hero .house-win.is-lit { fill: #f4d592; }
+.hero .house-win.is-dim { fill: #667783; }
+.hero .curtain { fill: var(--house); opacity: .58; }
+.hero .door { fill: #496b66; }
+.hero .door-glass { fill: #96b2a5; }
+.hero .door-panel { stroke: #344f50; opacity: .6; stroke-width: 1; }
+.hero .porch-lamp,.hero .bollard { fill: #dca35e; }
+.hero .shelter-pane { fill: var(--glass); fill-opacity: .33; stroke: var(--steel); stroke-width: 1; }
+.hero .steel-post { stroke: var(--steel); stroke-width: 3; }
+.hero .station-top { fill: var(--station); }
+.hero .shelter-edge,.hero .clerestory,.hero .factory-side { fill: var(--plant-side); }
+.hero .glass-sheen { fill: #f2f7ee; opacity: .35; }
+.hero .bench { fill: #a37552; }
+.hero .route-map { fill: #fff0ca; }
+.hero .route-line { stroke: var(--station); stroke-width: 1; }
+.hero .factory { fill: var(--factory); }
+.hero .work-eave { fill: var(--plant-side); }
+.hero .factory-top { stroke: var(--plant-roof); stroke-width: 3; }
+.hero .clerestory { fill: var(--glass); }
+.hero .factory-win { fill: var(--glass); }
+.hero .glazing { stroke: var(--factory); stroke-width: 1.5; }
+.hero .factory-win.is-lit { fill: #f1d396; }
+.hero .utility,.hero .door-frame { fill: var(--plant-side); }
+.hero .roller { fill: var(--factory); filter: brightness(.9); }
+.hero .work-sign { fill: #496363; }
+.hero .work-sign.is-on { fill: #3f726e; }
+.hero .work-sign-text { font-size: 10px; }
+.hero .paving-joints { stroke: var(--road); opacity: .45; stroke-width: .9; }
+.hero .road-edge,.hero .curb-lip { fill: #23313b; opacity: .21; }
+.hero .lane { stroke: #eee4be; stroke-width: 1.8; }
+.hero .car-sill { fill: #244454; opacity: .36; }
+.hero .car-trim { stroke: #244454; opacity: .5; stroke-width: 1; }
+.hero .car-win { fill: #bed6d4; }
+.hero .tyre { fill: #2b3943; stroke: #46565b; stroke-width: 1.4; }
+.hero .wheel-rim { fill: #abbbba; }
+.hero .wheel-nut { fill: #536368; }
+.hero .spoke { stroke: #68797b; stroke-width: 1.3; }
+.hero .bus-body { transform-box: fill-box; transform-origin: 50% 88%; animation: ontime-suspension 1.7s ease-in-out infinite; }
+@keyframes ontime-suspension { 50% { transform: translateY(.6px); } }
+.hero .bus-shell { fill: #e9e4ce; }
+.hero .bus-stripe { fill: #447f79; }
+.hero .bus-skirt,.hero .bus-door { fill: #364e56; }
+.hero .bus-roof { fill: #869997; }
+.hero .window-band { fill: #456169; }
+.hero .bus-win { fill: #a5c7c6; }
+.hero[data-sky="night"] .bus-win { fill: #dfce9f; }
+.hero .bus-door-seam { stroke: #c6cbbb; stroke-width: 1.1; }
+.hero .bus-mark { fill: #e5d9b9; }
+.hero .bus-route { stroke: #e9ce8e; stroke-width: 1.7; }
+.hero .tail-light { fill: #ba6253; }
+.hero[data-state="ride2"] .car-oncoming { animation-name: drive-r; }
+.hero .pp { --coat: #408981; }
+.hero .skin { fill: #e5b28b; }
+.hero .skin-shade { fill: #cb926f; }
+.hero .shirt { fill: var(--coat, #408981); }
+.hero .sleeve { fill: #55988c; }
+.hero .sleeve-back { fill: #39736f; }
+.hero .pack { fill: #bb8856; }
+.hero .pack-pocket { fill: #956843; }
+.hero .strap { stroke: #a6744f; stroke-width: 2.4; }
+.hero .collar { fill: #bbd0b9; }
+.hero .jacket-hem { stroke: #2d645f; opacity: .65; stroke-width: 1.2; }
+.hero .pants { fill: #3d5667; }
+.hero .trousers-back { fill: #304758; }
+.hero .shoe { fill: #323e46; }
+.hero .shoe-sole { stroke: #c1b19a; stroke-width: 1.6; }
+.hero .hair,.hero .eye { fill: #473b32; }
+.hero .cap { fill: #4a777e; stroke: #385c64; stroke-width: .65; }
+.hero .cap-seam { stroke: #93adb0; stroke-width: .9; }
+.hero .smile { stroke: #98684e; stroke-width: .8; }
+.hero .cup { fill: #e1ae77; }
+.hero .cup-handle { stroke: #b87d56; stroke-width: 1.4; }
+.hero .is-walking .upper-body { animation: ontime-stride .47s linear infinite alternate; }
+@keyframes ontime-stride { from { transform: translateY(-.7px); } to { transform: translateY(.6px); } }
+.hero .arm,.hero .leg { transform-origin: 38% 4%; }
+.hero .is-walking .arm,.hero .is-walking .leg { animation-duration: .47s; }
+.hero .is-idle .arm-front { animation: ontime-settle 5s ease-in-out infinite; }
+@keyframes ontime-settle { 0%,55%,100% { transform: rotate(0); } 70%,85% { transform: rotate(-9deg); } }
+.hero .is-working .arm-front,.hero .is-working .arm-back { animation: ontime-reach 2.1s ease-in-out infinite; }
+.hero .is-working .arm-back { animation-delay: -.16s; }
+@keyframes ontime-reach { 45%,62% { transform: rotate(-22deg); } }
+.hero .is-break .arm-front { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hero .bus-body,.hero .upper-body,.hero .arm,.hero .leg { animation: none; }
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   /* 街景停低：會移動嘅嘢唔可以停喺動畫起點（車會浮喺天上、雲貼住左邊），改為停喺路上／天空中間。 */
