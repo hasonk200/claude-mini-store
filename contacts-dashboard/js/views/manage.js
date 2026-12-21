@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { findDuplicates, relDay } from '../logic.js';
 import { GROUP_LIMIT } from '../model.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 const seg = (act, value, cur, label, ic) => `<button type="button" role="radio" class="seg" data-act="${act}" data-value="${value}" aria-checked="${cur === value}">${ic ? icon(ic, 16) : ''}${label}</button>`;
 

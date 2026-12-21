@@ -297,8 +297,6 @@ function drawOrbit(svg, model, ctx, animate) {
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !H) return;
   const small = W < 520;
-  const topPad = small ? 26 : 34;
-  const lrPad = small ? 8 : 12;
   const cx = W / 2, cy = H / 2;
   // 每格嘅角度：人多嘅格闊啲；每格都加返啲底，得一兩個人嘅格都放得落個點
   const showTicks = !small || W > 360;
@@ -308,18 +306,13 @@ function drawOrbit(svg, model, ctx, animate) {
   let a = -Math.PI / 2 + GAP / 2;
   for (const s of model.sectors) { s.a1 = a; s.a2 = a + (span * (s.items.length + 3)) / weight; a = s.a2; }
 
-  // 群組名：細畫面左右兩邊嘅名分兩行（名／人數），慳返啲闊度
+  // 群組名沿住圈邊彎住寫：唔使喺左右留位，個圈可以大到貼近畫面邊
   const labels = model.sectors.map((s) => {
-    const mid = (s.a1 + s.a2) / 2, cos = Math.cos(mid), sin = Math.sin(mid);
-    const dot = s.color == null ? 0 : LABEL_FS * 1.25;
-    const two = small && Math.abs(cos) > 0.55;
-    const w = two ? Math.max(dot + textW(s.name), textW(String(s.items.length))) : dot + textW(`${s.name} ${s.items.length}`);
-    return { s, mid, cos, sin, w, two, anchor: Math.abs(cos) < 0.28 ? 'middle' : cos > 0 ? 'start' : 'end' };
+    const mid = (s.a1 + s.a2) / 2;
+    const w = (s.color == null ? 0 : LABEL_FS * 1.25) + textW(`${s.name} ${s.items.length}`);
+    return { s, mid, w, below: Math.sin(mid) > 0 };
   });
-  // 個圈幾大：上下留位俾刻度同名；左右就睇群組名要幾闊，唔夠位就縮細個圈（但唔會細過一個底線）
-  let R = Math.min(W / 2 - (small ? 22 : 40), H / 2 - topPad);
-  for (const L of labels) if (L.anchor !== 'middle') R = Math.min(R, (W / 2 - 6 - L.w) / Math.abs(L.cos) - lrPad);
-  R = Math.max(R, 70, Math.min(W, H) / 2 * 0.64);
+  const R = Math.max(Math.min(W, H) / 2 - (small ? 23 : 30), 70);
   const r0 = R * (small ? 0.17 : 0.15);
   // 每圈闊度：介乎「面積一樣」（入面幾圈厚啲，最近聯絡嘅人通常最多）同「闊度一樣」之間。
   // 試幾個比例，揀一個令啲點可以畫得最大、又放得晒所有人嘅。
@@ -347,7 +340,7 @@ function drawOrbit(svg, model, ctx, animate) {
   const capacity = (s, b, r, outward = true) => rows(b, r, outward).reduce((acc, rr) => acc + perRow(s, rr, r), 0);
   const need = model.sectors.map((s) => [0, 1, 2, 3, 4].map((b) => s.items.filter((i) => i.band === b).length));
   const fits = (r) => model.sectors.every((s, si) => need[si].every((n, b) => n === 0 || capacity(s, b, r) >= n));
-  const MAX_R = small ? 12 : 16, MIN_R = 4.5;
+  const MAX_R = small ? 13 : 17, MIN_R = 4.5;
   let dotR = 0, best = 0.5;
   for (const t of [0.5, 0.3, 0.7, 0.1, 0.9]) {
     edge = blend(t);
@@ -371,24 +364,20 @@ function drawOrbit(svg, model, ctx, animate) {
       parts.push(`<text class="tick" x="${cx}" y="${cy - edge(b) + 13}" text-anchor="middle">${t}</text>`);
     });
   }
-  // 群組名（有一層底色勾邊，萬一貼近個圈都睇得清）
-  for (const L of labels) {
-    const { s, anchor } = L;
-    const lr = R + lrPad;
-    let x = cx + L.cos * lr;
-    const y = cy + L.sin * lr;
-    x = anchor === 'end' ? Math.max(x, L.w + 4) : anchor === 'start' ? Math.min(x, W - L.w - 4) : Math.min(Math.max(x, L.w / 2 + 4), W - L.w / 2 - 4);
-    const dy = L.sin > 0.5 ? 14 : L.sin < -0.5 ? -4 : 5;
+  // 群組名：上半圈順時針寫，下半圈反方向寫，咁兩邊嘅字都係正嘅
+  labels.forEach(({ s, mid, w, below }, i) => {
+    const lr = R + (below ? 8 + LABEL_FS * 0.8 : 8);
+    const half = Math.max((s.a2 - s.a1) / 2, (w / 2 + 8) / lr);
+    const at = (t) => `${cx + Math.cos(t) * lr} ${cy + Math.sin(t) * lr}`;
+    const [from, to] = below ? [mid + half, mid - half] : [mid - half, mid + half];
     const dotT = s.color == null ? '' : `<tspan class="gl" style="fill:var(--g${s.color})">● </tspan>`;
-    const body = L.two
-      ? `<tspan x="${x}" y="${y + dy - 8}">${dotT}${esc(s.name)}</tspan><tspan x="${x}" y="${y + dy + 7}" class="gl-n">${s.items.length}</tspan>`
-      : `${dotT}${esc(`${s.name} ${s.items.length}`)}`;
-    parts.push(`<g class="sector-label"><text x="${x}" y="${y + dy}" text-anchor="${anchor}">${body}</text></g>`);
-  }
+    parts.push(`<path id="orb-l${i}" d="M ${at(from)} A ${lr} ${lr} 0 ${half > Math.PI / 2 ? 1 : 0} ${below ? 0 : 1} ${at(to)}" fill="none"/><g class="sector-label"><text text-anchor="middle"><textPath href="#orb-l${i}" startOffset="50%">${dotT}${esc(s.name)} <tspan class="gl-n">${s.items.length}</tspan></textPath></text></g>`);
+  });
   // 中間：我
   parts.push(`<circle class="me" cx="${cx}" cy="${cy}" r="${r0 - 3}"/><text class="me-t" x="${cx}" y="${cy + 6}" text-anchor="middle">我</text>`);
   // 人
-  const showText = dotR >= 10.5;
+  const showText = dotR >= 9.5;
+  const two = dotR >= 15;
   let order = 0;
   const focusable = model.items.length <= 60;
   for (const s of model.sectors) {
@@ -413,11 +402,11 @@ function drawOrbit(svg, model, ctx, animate) {
           const tip = `<b>${esc(it.c.name)}</b><span>上次：${esc(relDay(it.last.at, ctx.now))}（${m.label}）</span>${it.kind === 'overdue' || it.kind === 'soon' ? `<span class="${st.cls}">${esc(st.text)}</span>` : it.c.cadence ? `<span>${esc(cadenceLabel(it.c.cadence))}一次</span>` : ''}`;
           const photo = it.c.photo && ctx.photos.get(it.c.id);
           const nick = it.c.nick && [...it.c.nick].length <= 2 ? it.c.nick : '';
-          const txt = showText ? esc(nick || avatarShort(it.c.name)) : '';
+          const txt = showText ? esc(dotName(it.c.name, nick, two)) : '';
           parts.push(`<g class="dot k-${it.kind}${animate ? ' in' : ''}" data-id="${esc(it.c.id)}" data-tip="${esc(tip)}" ${focusable ? 'tabindex="0"' : ''} role="link" aria-label="${esc(`${it.c.name}，${relDay(it.last.at, ctx.now)}聯絡過${it.kind === 'overdue' ? `，${st.text}` : ''}`)}" style="--i:${order++};--ox:${(cx - x).toFixed(1)}px;--oy:${(cy - y).toFixed(1)}px">
             <circle class="hit" cx="${x}" cy="${y}" r="${Math.max(12, dotR + 2)}"/>
             <circle class="disc" cx="${x}" cy="${y}" r="${dotR}"/>
-            ${photo ? `<image href="${esc(photo)}" x="${x - dotR + 1.5}" y="${y - dotR + 1.5}" width="${2 * dotR - 3}" height="${2 * dotR - 3}" clip-path="url(#avclip)" preserveAspectRatio="xMidYMid slice"/>` : showText ? `<text x="${x}" y="${y + dotR * 0.34}" text-anchor="middle" style="font-size:${Math.round(dotR * (txt.length > 1 ? 0.72 : 0.9))}px">${txt}</text>` : ''}
+            ${photo ? `<image href="${esc(photo)}" x="${x - dotR + 1.5}" y="${y - dotR + 1.5}" width="${2 * dotR - 3}" height="${2 * dotR - 3}" clip-path="url(#avclip)" preserveAspectRatio="xMidYMid slice"/>` : showText ? `<text x="${x}" y="${y + 4.3}" text-anchor="middle">${txt}</text>` : ''}
           </g>`);
         }
       }
@@ -431,7 +420,14 @@ function drawOrbit(svg, model, ctx, animate) {
   svg.innerHTML = `<defs><clipPath id="avclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>${parts.join('')}`;
 }
 
-// 圈入面嘅字：中文名取最後一個字（細圈放唔落兩個），英文取首字母
+// 圈入面嘅字最細 12px：大圈寫兩個字，細圈只寫一個（花名取第一個字，「阿輝」呢類同中文名取最後一個，英文取首字母）
+function dotName(name, nick, two) {
+  const t = nick || avatarShort(name);
+  if (two) return t;
+  const chars = [...t];
+  return /[㐀-鿿]/.test(chars[0] || '') && (!nick || /^[阿小老]/.test(nick)) ? chars[chars.length - 1] : chars[0] || '';
+}
+
 function avatarShort(name) {
   const chars = [...String(name).trim()];
   if (/[㐀-鿿]/.test(chars[0] || '')) {
