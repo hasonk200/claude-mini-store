@@ -1194,3 +1194,65 @@ for (const [name, hour] of [
     }
   });
 }
+
+test('island walking tour changes the real camera without rebuilding the scene or writing records', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page, 'island', awakeState());
+  await expectStage3D(page, '#island-world');
+  const journal = (await saved(page)).journey;
+  const snapshot = await scene(page);
+  const point = { ...snapshot.places.home };
+  const projected = await page.evaluate((p) => window.JournalScene3D.pointOnPage(p), point);
+  await page.locator('#tour-view').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tour-view')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#tour-caption')).toContainText('1 / 5');
+  expect((await scene(page)).view).toBe('walk');
+  const moved = await page.evaluate((p) => window.JournalScene3D.pointOnPage(p), point);
+  expect(Math.hypot(moved.x - projected.x, moved.y - projected.y)).toBeGreaterThan(15);
+  await page.locator('#tour-prev').click();
+  await expect(page.locator('#tour-caption')).toContainText('花園小徑');
+  await page.locator('#tour-next').focus();
+  for (const id of ['home', 'library', 'lake', 'plaza', 'garden']) {
+    await page.keyboard.press('Enter');
+    expect((await scene(page)).destination).toBe(id);
+    await expect(page.locator('#island-world canvas')).toHaveCount(1);
+  }
+  await page.locator('[data-world-time="night"]').click();
+  expect((await scene(page)).view).toBe('walk');
+  expect((await saved(page)).journey).toEqual(journal);
+  await page.locator('#tour-view').click();
+  await expect(page.locator('#island-world .map-stop:visible')).toHaveCount(5);
+  expect((await scene(page)).view).toBe('map');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('moving off-screen pauses island rendering and changing system motion preference freezes it without navigation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 'island', awakeState());
+  await expectStage3D(page, '#island-world');
+  const frames = () => page.evaluate(() => window.JournalScene3D.info().frame);
+  await page.locator('#garden-water').scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => page.locator('#island-world').evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThan(0);
+  await expect.poll(() => page.evaluate(() => window.JournalScene3D.info().inView)).toBe(false);
+  const hiddenFrames = await frames();
+  await page.waitForTimeout(400);
+  expect(await frames()).toBe(hiddenFrames);
+  await page.locator('#island-world').scrollIntoViewIfNeeded();
+  await expect.poll(frames).toBeGreaterThan(hiddenFrames);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect
+    .poll(() => page.evaluate(() => window.JournalScene3D.info().reducedMotion))
+    .toBe(true);
+  await page.waitForTimeout(180);
+  const stillFrames = await frames();
+  await page.waitForTimeout(350);
+  expect(await frames()).toBe(stillFrames);
+});

@@ -27,3 +27,23 @@
 @media(max-width:600px){.adventure-banner{padding:23px;min-height:220px}.adventure-banner h2{font-size:25px}.adventure-banner p{font-size:11px;max-width:220px}.adventure-banner-art{position:absolute;width:100px;min-width:0;right:-16px;bottom:0;height:190px;opacity:.25}.adventure-banner-art b{display:none}.adventure-layout{gap:15px}.adventure-top{padding:18px 14px 14px}.adventure-top h2{font-size:18px}.adventure-top .section-kicker{font-size:8px}.adventure-stats{gap:4px;max-width:125px}.adventure-stats span{font-size:9px;padding:5px 6px}.adventure-land{padding:13px 8px 19px}.adventure-board{border-radius:9px}.trail-path{border-radius:3px;background-size:9px 13px}.adventure-controls{padding:10px 14px 17px;gap:8px}.adventure-actions{max-width:145px;gap:7px}.adventure-actions .btn{font-size:10px;padding:8px}.adventure-actions small{font-size:8px;line-height:1.6}.dpad{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,34px);gap:3px}.dpad button{font-size:19px}.adventure-message{font-size:10px;padding:13px 14px 0;min-height:52px}.adventure-sidebar{grid-template-columns:1fr}.adventure-win{inset:4%;padding:14px;border-radius:16px}.adventure-win .win-star{font-size:32px;margin:0}.adventure-win h2{font-size:18px;margin:8px 0}.adventure-win p{font-size:10px}.adventure-win .row{margin-top:10px;gap:7px}.adventure-win .btn{font-size:10px;padding:7px}.adventure-win .section-kicker{font-size:6px}}
 @media(prefers-reduced-motion:reduce){.trail-player{transition:none}.trail-star svg{animation:none}}
 @media(max-width:600px){#page-adventure .island-heading>.btn{white-space:nowrap;flex:none;font-size:11px;padding:8px 10px}.dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}.adventure-actions{max-width:calc(100% - 146px)}}
+
+/* A footpath under the 3D map. Flat mode keeps the original frame and controls. */
+.island-tour { display:none }
+.world-frame:has(.world.is-3d) .island-tour {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;border-bottom:1px solid var(--rule);background:var(--sheet)
+}
+.tour-intro {display:grid;min-width:0;gap:3px;color:var(--ink-2);font-size:12px}
+.tour-eyebrow {color:var(--red);font-size:10px;letter-spacing:.11em;font-weight:700}
+.tour-actions,#tour-steps:not([hidden]) {display:flex;align-items:center;gap:4px}
+.tour-actions button {min-height:44px;min-width:44px;cursor:pointer;border-radius:20px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
+#tour-view {padding:0 12px;white-space:nowrap}
+#tour-view[aria-pressed=true] {background:var(--red-soft);color:var(--red)}
+#tour-steps button {font-size:20px}
+.tour-actions button:focus-visible {outline:2px solid var(--red);outline-offset:1px}
+.world.is-3d[data-view=walk] .map-stop {display:none}
+@media (max-width:540px) {
+  .world-frame:has(.world.is-3d) .island-tour {flex-wrap:wrap;padding:10px}
+  .world-frame:has(.world[data-view=walk]) .tour-intro {flex:1 0 100%}
+}

@@ -165,3 +165,26 @@ test('the vendored three.js matches the pinned npm package', () => {
   );
   assert.match(output, /matches three@0\.170\.0/);
 });
+
+test('the walking loop is reversible and each real landmark gets an intentionally closer camera', async () => {
+  const { STATIONS, route, nextStop, islandViewCamera } =
+    await import('../js/scene3d/island-tour.mjs');
+  const { DESTINATIONS } = await import('../js/data/island.mjs');
+  const { ISLAND_CAMERA } = await import('../js/scene3d/layout.mjs');
+  assert.deepEqual([...route].sort(), Object.keys(DESTINATIONS).sort());
+  for (const id of route) {
+    assert.equal(nextStop(nextStop(id, 1), -1), id);
+    const p = { x: -3, z: 2 },
+      offset = { x: 0.8, z: -0.5 };
+    const close = islandViewCamera('walk', id, p, 0.2, offset);
+    assert.ok(
+      close.needHeight < ISLAND_CAMERA.needHeight && close.needWidth < ISLAND_CAMERA.needWidth,
+    );
+    assert.deepEqual(close.target, [
+      p.x + offset.x + (STATIONS[id].aim?.[0] || 0),
+      0.2 + STATIONS[id].lift,
+      p.z + offset.z + (STATIONS[id].aim?.[1] || 0),
+    ]);
+    assert.equal(islandViewCamera('map', id, p, 0.2, offset), ISLAND_CAMERA);
+  }
+});

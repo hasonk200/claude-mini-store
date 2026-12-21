@@ -198,6 +198,9 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:16px 0}
 @keyframes riffL{0%,100%{transform:translateX(0) rotate(0)}32%,52%{transform:translateX(-60%) translateY(-8px) rotate(-10deg)}}
 @keyframes riffR{0%,100%{transform:translateX(0) rotate(0)}32%,52%{transform:translateX(60%) translateY(-8px) rotate(10deg)}}
 @keyframes dropIn{0%,50%{opacity:0;transform:translateX(var(--from)) translateY(-8px) rotate(var(--rot))}58%{opacity:1}86%{opacity:1;transform:translateX(0) translateY(0) rotate(0)}100%{opacity:0}}
+/* Perspective is for the revealed, flipping card only. Applying it to the flat fan
+   makes Chromium hit the table instead of the visible, rotated cards. */
+.table:has(.fan){perspective:none}
 .fan{position:absolute;inset:0}
 .fc{all:unset;cursor:pointer;position:absolute;left:50%;top:118px;width:98px;margin-left:-49px;transform-origin:50% 270%;transform:rotate(0deg);--step:5deg;transition:transform .7s cubic-bezier(.2,.8,.2,1),opacity .45s ease}
 .fan.opening .fc{transition-delay:calc(var(--i)*45ms)}

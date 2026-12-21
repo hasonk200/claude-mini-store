@@ -13,7 +13,28 @@ import { petO } from './pet/model.mjs';
 import { mount3D, use3D } from './scene3d/mount.mjs';
 import { DESTINATIONS } from './data/island.mjs';
 
+import { STATIONS, route, nextStop } from './scene3d/island-tour.mjs';
+
 const JC = window.JournalCore;
+let islandView = 'map';
+
+function renderTour() {
+  const walking = islandView === 'walk';
+  $('#island-world').dataset.view = islandView;
+  $('#tour-steps').hidden = !walking;
+  $('#tour-view').textContent = walking ? '返全島' : '行近睇吓';
+  $('#tour-view').setAttribute('aria-pressed', String(walking));
+  $('#tour-caption').textContent = walking
+    ? route.indexOf(destination) +
+      1 +
+      ' / ' +
+      route.length +
+      ' · ' +
+      STATIONS[destination].title +
+      '　' +
+      STATIONS[destination].detail
+    : '揀個地點，行近慢慢睇。';
+}
 
 let destination = 'home';
 
@@ -25,17 +46,18 @@ function worldHour() {
 
 // Shows the island map in 3D when that is available. The scene is drawn from the same
 // things the 2D map shows: the hour, the chosen stop, the garden's growth and the companion.
-function world3D() {
+function world3D(progress) {
   if (!$('#page-island').classList.contains('on')) return false;
   return mount3D('island', $('#island-world'), () => {
     const hour = worldHour(),
       night = hour >= 19 || hour < 6,
-      p = JC.progress(state),
+      p = progress || JC.progress(state),
       j = state.journey;
     return {
       // The map calls 7pm onwards night; before that the 3D sky may still be at dusk.
       hour: night ? 22 : hour,
       destination,
+      view: islandView,
       destinations: DESTINATIONS,
       garden: { level: p.level, decor: j.decor || '', watered: !!j.watered[defaultDay()] },
       pet: state.pet
@@ -45,7 +67,7 @@ function world3D() {
   });
 }
 
-function renderWorldTime() {
+function renderWorldTime(sync = true) {
   const hour = worldHour();
   const night = hour >= 19 || hour < 6;
   $('#island-world').dataset.time = night ? 'night' : 'day';
@@ -57,7 +79,7 @@ function renderWorldTime() {
     const source = 'assets/island-' + (night ? 'night' : 'day') + '.webp';
     if (art.getAttribute('src') !== source) art.src = source;
   }
-  world3D();
+  if (sync) world3D();
   $$('[data-world-time]').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.worldTime === worldTime)),
   );
@@ -65,7 +87,7 @@ function renderWorldTime() {
     (hour >= 19 || hour < 6 ? '月光小島' : '日光小島') + ' · 隨時歡迎你';
 }
 
-function chooseDestination(k) {
+function chooseDestination(k, sync = true) {
   if (!DESTINATIONS[k]) return;
   destination = k;
   const d = DESTINATIONS[k];
@@ -84,7 +106,8 @@ function chooseDestination(k) {
     '</p></div><button class="btn" id="destination-enter">' +
     d.button +
     ' →</button>';
-  world3D();
+  renderTour();
+  if (sync) world3D();
 }
 
 function gardenSVG(level, decor, watered) {
@@ -164,9 +187,8 @@ function gardenSVG(level, decor, watered) {
   );
 }
 
-function renderGarden() {
-  const p = JC.progress(state),
-    j = state.journey,
+function renderGarden(p = JC.progress(state), sync = true) {
+  const j = state.journey,
     k = defaultDay(),
     watered = !!j.watered[k];
   $('#garden-stage').textContent = p.name;
@@ -186,23 +208,26 @@ function renderGarden() {
   $$('[data-decor]').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.decor === j.decor)),
   );
-  world3D();
+  if (sync) world3D(p);
 }
 
 function renderIsland() {
+  if (!$('#page-island').classList.contains('on')) return;
+  if (!use3D()) islandView = 'map';
   const p = JC.progress(state),
     k = defaultDay(),
     cnt = drawCounts(),
     owned = Object.keys(cnt).length;
   $('#quiet-toggle').setAttribute('aria-pressed', String(!!state.settings.quiet));
   $('#quiet-toggle').textContent = state.settings.quiet ? '減少動態：開' : '減少動態';
-  $('#world-companion').innerHTML = companionArt();
-  renderWorldTime();
-  chooseDestination(destination);
+  const companion = companionArt();
+  $('#world-companion').innerHTML = companion;
+  renderWorldTime(false);
+  chooseDestination(destination, false);
   $('#island-pet-link').textContent = state.pet ? '探吓' + state.pet.name : '領養小伙伴';
   $('#island-passport').innerHTML =
     '<span class="section-kicker">ISLAND PASSPORT</span><div class="passport-top"><div class="passport-avatar">' +
-    companionArt() +
+    companion +
     '</div><div><h2>' +
     esc(state.pet ? state.pet.name + '陪住你' : '你嘅小小世界') +
     '</h2><p>' +
@@ -232,7 +257,10 @@ function renderIsland() {
         '</small></span><span class="quest-arrow">↗</span></button>',
     )
     .join('');
-  const recent = Object.values(state.draws || {}).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const recent = Object.values(state.draws || {}).reduce(
+    (latest, draw) => (!latest || draw.date > latest.date ? draw : latest),
+    null,
+  );
   $('#island-souvenir').innerHTML =
     recent && card(recent.card)
       ? '<span class="section-kicker">A MEMORY TO KEEP</span><div class="souvenir-preview">' +
@@ -241,7 +269,8 @@ function renderIsland() {
         esc(card(recent.card).name) +
         '</h2><p>每一張牌，都收住一晚嘅故事。</p><button class="linkbtn" data-goto="draw">返書屋睇返 →</button>'
       : '<span class="section-kicker">A MEMORY TO KEEP</span><h2>第一個故事，等緊你。</h2><p>寫低一句今晚想講嘅說話，書屋就會多一張牌。</p><button class="linkbtn" data-goto="draw">去書屋 →</button>';
-  renderGarden();
+  renderGarden(p, false);
+  world3D(p);
   renderPostcards();
   const earned = MILES.filter((m) => state.miles[m.id]);
   $('#achievement-count').textContent = earned.length + ' / ' + MILES.length;
@@ -302,6 +331,17 @@ function renderPostcards() {
 }
 
 function initializeIsland() {
+  $('#tour-view').addEventListener('click', () => {
+    islandView = islandView === 'map' ? 'walk' : 'map';
+    renderTour();
+    world3D();
+  });
+  for (const [id, step] of [
+    ['#tour-prev', -1],
+    ['#tour-next', 1],
+  ])
+    $(id).addEventListener('click', () => chooseDestination(nextStop(destination, step)));
+
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-postcard]');
     if (!b) return;
