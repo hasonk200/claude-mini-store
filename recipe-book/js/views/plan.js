@@ -171,9 +171,8 @@ export default {
       </div>
 
       <div class="plan-tools">
+        ${toCook ? html`<button type="button" class="btn btn-primary" data-act="plan-shop" data-week=${weekStart}>${icon('basket')}<span>${L('材料加入買餸清單', 'Add ingredients to shopping')}</span></button>` : ''}
         <button type="button" class="btn btn-soft" data-act="plan-templates" data-week=${weekStart}>${icon('book')}<span>${L('套用一週菜單', 'Use a weekly menu')}</span></button>
-        <button type="button" class="btn btn-ghost" data-act="plan-shop" data-week=${weekStart} disabled=${toCook ? null : ''}>${icon('basket')}<span>${L('材料加入買餸清單', 'Add ingredients to shopping')}</span></button>
-        <button type="button" class="btn btn-ghost danger" data-act="plan-clear" data-week=${weekStart} disabled=${entries.length ? null : ''}>${icon('trash')}<span>${L('清空呢個星期', 'Clear this week')}</span></button>
       </div>
 
       <div class="plan-layout">
@@ -183,7 +182,10 @@ export default {
         </div>
         ${picker()}
       </div>
-      <p class="plan-hint muted">${icon('info')}${L('撳一餐可以改人數、搬日子或者標示煮好；用電腦可以直接拖嚟拖去。', 'Tap a meal to change servings, move it, or mark it cooked. On a computer you can drag meals around.')}</p>
+      <div class="plan-foot">
+        <p class="plan-hint muted">${icon('info')}${L('撳一餐可以改人數、搬日子或者標示煮好；用電腦可以直接拖嚟拖去。', 'Tap a meal to change servings, move it, or mark it cooked. On a computer you can drag meals around.')}</p>
+        ${entries.length ? html`<button type="button" class="btn btn-ghost btn-sm danger" data-act="plan-clear" data-week=${weekStart}>${icon('trash')}<span>${L('清空呢個星期', 'Clear this week')}</span></button>` : ''}
+      </div>
     </div>`;
   },
   inputs: {

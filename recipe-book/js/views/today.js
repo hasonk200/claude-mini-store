@@ -148,11 +148,11 @@ export default {
               ${r.summary ? html`<p class="pick-summary">${r.summary}</p>` : ''}
               ${metaRow(r, { difficulty: true })}
               <div class="pick-actions">
-                <button type="button" class="btn btn-soft" data-act="shuffle">${icon('shuffle')}<span>${L('換一個', 'Another')}</span></button>
-                <a class="btn btn-ghost" href=${`#/recipe/${r.id}`}>${L('睇做法', 'See recipe')}</a>
                 ${inPlan
                   ? html`<span class="btn btn-done" aria-live="polite">${icon('check')}<span>${L(`已加入${mealLabel(meal)}`, `Added to ${mealLabel(meal).toLowerCase()}`)}</span></span>`
                   : html`<button type="button" class="btn btn-primary" data-act="pick-plan" data-id=${r.id} data-meal=${meal}>${icon('calendar')}<span>${L(`加入今日${mealLabel(meal)}`, `Add to today’s ${mealLabel(meal).toLowerCase()}`)}</span></button>`}
+                <a class="btn btn-ghost" href=${`#/recipe/${r.id}`}>${L('睇做法', 'See recipe')}</a>
+                <button type="button" class="btn btn-soft" data-act="shuffle">${icon('shuffle')}<span>${L('換一個', 'Another')}</span></button>
                 ${favButton(r)}
               </div>
               <div class="pick-auto">
