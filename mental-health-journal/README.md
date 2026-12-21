@@ -39,6 +39,14 @@
 
 更新 three.js：修改 `package.json` 的版本及 `scripts/vendor-three.cjs` 的 `EXPECTED_VERSION`，執行 `npm run vendor:three`；`npm run vendor:check` 會核對 `vendor/three/` 與套件內容一致。更新檢視用截圖：`UPDATE_3D_SCREENSHOTS=1 npx playwright test --project=3d -g "review screenshots"`。
 
+## 畫面設計
+
+顏色由張手繪地圖抽出嚟：湖水綠係主要動作，楓葉橙、燈籠黃、黃昏紫分俾唔同地方。標題同金句用霞鶩文楷（手寫感），要撳要填嘅地方用思源黑體。
+
+- 全站文字最細 12px，深淺色對比都過 4.5:1。
+- 手機用底部五格選單（小島、打卡、抽卡、寵物、更多），其餘版面喺「更多」入面；電腦用左邊直列。圖示來自 [Lucide](https://lucide.dev)（ISC），集中放喺 `index.html` 開頭，用 `js/shared/icons.mjs` 取用。
+- 走勢圖三條線用綠、橙、藍，唔再係三隻相近嘅綠；手機會用窄啲嘅畫布，令座標字保持 12px。
+
 ## 本機開發
 
 純 HTML、CSS、JavaScript，執行網頁毋須編譯，沒有新增瀏覽器套件。開發時使用 Prettier 統一代碼格式。以靜態伺服器服務本資料夾，例如在本資料夾執行 `python3 -m http.server 8080`，再開啟 `http://localhost:8080`。直接部署時請保留 `index.html`、`css/`、`js/`、`assets/` 的相對位置。

@@ -12,6 +12,7 @@ import { go } from './navigation.mjs';
 import { petO } from './pet/model.mjs';
 import { mount3D, use3D } from './scene3d/mount.mjs';
 import { DESTINATIONS } from './data/island.mjs';
+import { icon } from './shared/icons.mjs';
 
 import { STATIONS, route, nextStop } from './scene3d/island-tour.mjs';
 
@@ -97,15 +98,17 @@ function chooseDestination(k, sync = true) {
   $('#world-companion').style.left = d.x + '%';
   $('#world-companion').style.top = d.y + '%';
   $('#island-destination').innerHTML =
-    '<div class="destination-icon" aria-hidden="true">' +
-    d.icon +
+    '<div class="destination-icon place-' +
+    k +
+    '">' +
+    icon(d.icon) +
     '</div><div><h2>' +
     d.name +
     '</h2><p>' +
     d.text +
     '</p></div><button class="btn" id="destination-enter">' +
     d.button +
-    ' →</button>';
+    '</button>';
   renderTour();
   if (sync) world3D();
 }
@@ -226,7 +229,7 @@ function renderIsland() {
   chooseDestination(destination, false);
   $('#island-pet-link').textContent = state.pet ? '探吓' + state.pet.name : '領養小伙伴';
   $('#island-passport').innerHTML =
-    '<span class="section-kicker">ISLAND PASSPORT</span><div class="passport-top"><div class="passport-avatar">' +
+    '<div class="passport-top"><div class="passport-avatar">' +
     companion +
     '</div><div><h2>' +
     esc(state.pet ? state.pet.name + '陪住你' : '你嘅小小世界') +
@@ -248,13 +251,15 @@ function renderIsland() {
         '" data-goto="' +
         t.page +
         '"><span class="quest-check" aria-hidden="true">' +
-        (t.done ? '✓' : '○') +
+        (t.done ? '✓' : '') +
         '</span><span><b>' +
         t.name +
         (t.done ? ' · 已留低' : '') +
         '</b><small>' +
         t.detail +
-        '</small></span><span class="quest-arrow">↗</span></button>',
+        '</small></span>' +
+        icon('chevron-right') +
+        '</button>',
     )
     .join('');
   const recent = Object.values(state.draws || {}).reduce(
@@ -263,12 +268,12 @@ function renderIsland() {
   );
   $('#island-souvenir').innerHTML =
     recent && card(recent.card)
-      ? '<span class="section-kicker">A MEMORY TO KEEP</span><div class="souvenir-preview">' +
+      ? '<div class="souvenir-preview">' +
         cardFace(card(recent.card), false, 1) +
         '</div><h2>最近遇見：' +
         esc(card(recent.card).name) +
-        '</h2><p>每一張牌，都收住一晚嘅故事。</p><button class="linkbtn" data-goto="draw">返書屋睇返 →</button>'
-      : '<span class="section-kicker">A MEMORY TO KEEP</span><h2>第一個故事，等緊你。</h2><p>寫低一句今晚想講嘅說話，書屋就會多一張牌。</p><button class="linkbtn" data-goto="draw">去書屋 →</button>';
+        '</h2><p>每一張牌，都收住一晚嘅故事。</p><button class="linkbtn" data-goto="draw">返書屋睇返</button>'
+      : '<h2>第一個故事，等緊你。</h2><p>寫低一句今晚想講嘅說話，書屋就會多一張牌。</p><button class="linkbtn" data-goto="draw">去書屋</button>';
   renderGarden(p, false);
   world3D(p);
   renderPostcards();
@@ -278,8 +283,8 @@ function renderIsland() {
     (m, i) =>
       '<div class="achievement ' +
       (state.miles[m.id] ? 'earned' : '') +
-      '"><span class="achievement-medal" aria-hidden="true">' +
-      (state.miles[m.id] ? '✹' : '◇') +
+      '"><span class="achievement-medal">' +
+      icon('star') +
       '</span><div><b>' +
       esc(m.t) +
       '</b><small>' +
@@ -320,7 +325,7 @@ function renderPostcards() {
         '"><span class="postcard-art postcard-' +
         k +
         '">' +
-        (!d[k] ? '<i>◇</i>' : '') +
+        (!d[k] ? '<i>' + icon(DESTINATIONS[k].icon) + '</i>' : '') +
         '</span><b>' +
         (d[k] ? v[0] : DESTINATIONS[k].name) +
         '</b><small>' +

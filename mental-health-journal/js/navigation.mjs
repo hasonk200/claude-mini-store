@@ -1,4 +1,4 @@
-import { $$ } from './shared/dom.mjs';
+import { $, $$ } from './shared/dom.mjs';
 
 const PAGES = [
   'island',
@@ -16,12 +16,21 @@ const PAGES = [
   'plan',
   'about',
 ];
+// Pages with their own button in the phone dock; every other page sits behind 「更多」.
+const DOCK = ['island', 'haven', 'today', 'draw', 'pet'];
 let routes, beforeNavigate, afterNavigate;
+
+function toggleMenu(open) {
+  $('.nav').classList.toggle('open', open);
+  $('#nav-more').setAttribute('aria-expanded', String(open));
+}
 function go(page) {
   if (!PAGES.includes(page)) return;
   beforeNavigate(page);
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + page));
-  $$('.tab').forEach((t) =>
+  toggleMenu(false);
+  $('#nav-more').classList.toggle('here', !DOCK.includes(page));
+  $$('.tab[data-page]').forEach((t) =>
     t.setAttribute(
       'aria-current',
       t.dataset.page === page ||
@@ -40,7 +49,15 @@ function go(page) {
 }
 function initializeNavigation(options) {
   ({ routes, beforeNavigate, afterNavigate } = options);
-  $$('.tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.page)));
+  $$('.tab[data-page]').forEach((t) => t.addEventListener('click', () => go(t.dataset.page)));
+  $('#nav-more').addEventListener('click', () => toggleMenu(!$('.nav').classList.contains('open')));
+  $('#nav-scrim').addEventListener('click', () => toggleMenu(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('.nav').classList.contains('open')) {
+      toggleMenu(false);
+      $('#nav-more').focus();
+    }
+  });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-goto]');
     if (a) {

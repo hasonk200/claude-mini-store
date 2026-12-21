@@ -3,7 +3,7 @@
 const DESTINATIONS = {
   home: {
     name: '暖暖屋',
-    icon: '⌂',
+    icon: 'house',
     text: '探吓你嘅伙伴、佈置屋企，或者一齊去散步。',
     button: '入屋坐吓',
     page: 'pet',
@@ -12,7 +12,7 @@ const DESTINATIONS = {
   },
   library: {
     name: '觀星書屋',
-    icon: '✦',
+    icon: 'telescope',
     text: '留低今晚嘅故事，遇見一張屬於今日嘅牌。',
     button: '推門入去',
     page: 'draw',
@@ -21,7 +21,7 @@ const DESTINATIONS = {
   },
   garden: {
     name: '成長花園',
-    icon: '❀',
+    icon: 'flower-2',
     text: '每一日嘅記錄都會留低，花園跟住你慢慢長大。',
     button: '去花園',
     page: null,
@@ -30,7 +30,7 @@ const DESTINATIONS = {
   },
   lake: {
     name: '靜靜湖畔',
-    icon: '≈',
+    icon: 'waves',
     text: '望吓湖水，陪自己停一停。乜都唔做都可以。',
     button: '去坐一陣',
     page: 'haven',
@@ -39,7 +39,7 @@ const DESTINATIONS = {
   },
   plaza: {
     name: '小遊戲廣場',
-    icon: '◇',
+    icon: 'gamepad-2',
     text: '帶伙伴去星光尋路、推箱解謎，或者慢慢玩配對。',
     button: '去玩遊戲',
     page: 'arcade',
