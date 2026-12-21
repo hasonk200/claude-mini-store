@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E8ECF5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B101A" media="(prefers-color-scheme: dark)">
 <title>額度追蹤</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -301,15 +303,170 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
   .log li{grid-template-columns:auto 1fr auto}
   .hist li{grid-template-columns:7.5em 1fr 3.5em}
 }
-@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+/* ---------- look, 2026-12 ----------
+   A quota is a battery: every bar is split into the days (or hours) it has to last, and the amber needle marks
+   how far you should be by now. One card shape, one scale of sizes, 44px controls, light and dark from the same tokens. */
+:root{
+  --bg:#E8ECF5; --surface:#fff; --fill:#F2F5FB; --ink:#131C2B; --muted:#55617A; --line:#D0D8E6; --line-soft:#E4E9F2;
+  --use:#2A4FD4; --use-soft:rgba(42,79,212,.12); --pace:#8F5C00; --needle:#E59B00; --ok:#1A7349; --warn:#A8410A; --danger:#B42318; --on-use:#fff;
+  --lift:0 1px 1px rgba(19,28,43,.04),0 16px 32px -24px rgba(19,28,43,.36); --ease:cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B101A; --surface:#141C2B; --fill:#1B2537; --ink:#EAF0FA; --muted:#9DAAC2; --line:#2B3852; --line-soft:#212C42;
+    --use:#83A0FF; --use-soft:rgba(131,160,255,.16); --pace:#F2BC50; --needle:#F2BC50; --ok:#5BCB96; --warn:#FFA069; --danger:#FF7D72; --on-use:#0B142E;
+    --lift:inset 0 1px 0 rgba(255,255,255,.04),0 16px 32px -24px #000;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B101A; --surface:#141C2B; --fill:#1B2537; --ink:#EAF0FA; --muted:#9DAAC2; --line:#2B3852; --line-soft:#212C42;
+  --use:#83A0FF; --use-soft:rgba(131,160,255,.16); --pace:#F2BC50; --needle:#F2BC50; --ok:#5BCB96; --warn:#FFA069; --danger:#FF7D72; --on-use:#0B142E;
+  --lift:inset 0 1px 0 rgba(255,255,255,.04),0 16px 32px -24px #000;
+}
+body{line-height:1.55}
+.wrap{max-width:920px;padding:28px 24px 48px}
+.top{align-items:center;margin-bottom:22px}
+.id{display:flex;align-items:center;gap:14px;min-width:0}
+.id img{flex:none;width:50px;height:50px;image-rendering:pixelated}
+.top h1{font-size:25px;letter-spacing:0}
+.sub{font-size:14px;margin:0}
+select,input[type=text],input[type=number],input[type=time],input[type=datetime-local]{min-height:46px;border-radius:12px;padding:8px 13px;border-color:var(--line)}
+.panel input,.panel select,.dlg input,.dlg select{background:var(--fill)}
+.btn{min-height:44px;border-radius:13px;padding:8px 17px;font-weight:600;transition:background .16s,transform .2s var(--ease)}
+.btn:hover{background:var(--fill);border-color:var(--line)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--surface)}
+.btn.primary{color:var(--on-use)}
+.btn.primary:hover{background:color-mix(in srgb,var(--use) 88%,var(--ink));filter:none}
+.btn.danger-ghost{background:transparent}
+.btn.danger-ghost[data-armed="1"],.del[data-armed="1"]{color:var(--surface)}
+.btn:disabled{opacity:1;color:var(--muted);background:var(--fill);border-color:var(--line-soft)}
+
+/* bars: --n cells, needle above them */
+.gbar,.bar2{height:14px;border:0;border-radius:5px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.gbar .gf,.bar2 .f{border-radius:5px}
+.gbar::after,.bar2::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n,7) - 3px),var(--surface) calc(100%/var(--n,7) - 3px) calc(100%/var(--n,7)));margin-right:-3px;clip-path:inset(0 3px 0 0)}
+.gbar .gk,.bar2 .pk{z-index:1;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:3px;background:var(--needle);box-shadow:0 0 0 2px var(--surface)}
+.bar2 .wm{z-index:1;top:-2px;bottom:-2px}
+
+/* at a glance */
+.glance{background:none;border:0;box-shadow:none;padding:0;margin:0 0 22px}
+.glance-head{margin-bottom:8px}
+.glance-title{font-size:17px;font-weight:700;color:var(--ink)}
+.glance-toggle{font-size:14px;min-height:40px;font-weight:600}
+.glance-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.glance-mini{background:var(--surface);border:1px solid var(--line-soft);border-radius:16px;padding:14px 18px;font-size:15px}
+.gcard,.ocard,.cmp,.ov-sum,.panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:20px;box-shadow:var(--lift)}
+.gcard{padding:16px 18px 20px}
+.gcard:hover,.ocard:hover{border-color:var(--line)}
+.gcard-name{font-size:17px}
+.gtag,.gcard-name small,.grow-top .gr{font-size:13px}
+.grow{margin-top:14px}.grow-top{font-size:14px;align-items:center}
+.grow-top .gp{font-size:19px}
+
+/* overview or detail */
+.vtabs{border:0;border-radius:15px;padding:4px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:visible;margin-bottom:18px;position:relative}
+.vtabs::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14);transition:transform .32s var(--ease)}
+.vtabs:has([data-view="detail"][aria-pressed="true"])::before{transform:translateX(100%)}
+.vtabs button{position:relative;min-width:104px;min-height:42px;border-radius:12px;font-weight:600}
+.vtabs button[aria-pressed="true"]{background:none;color:var(--ink)}
+.ov-sum{gap:0;padding:18px 0}
+.ov-sum>div{background:none;border:0;border-left:1px solid var(--line-soft);border-radius:0;padding:0 20px}
+.ov-sum>div:first-child{border-left:0}
+.ov-sum span,.ov-sum small{font-size:14px}.ov-sum b{font-size:24px}
+.ov-h{font-size:19px;margin:32px 0 4px}
+.cmp{padding:4px 20px}
+.cmp-row{padding:18px 0;grid-template-columns:minmax(110px,170px) 1fr 1fr;gap:24px}
+.cmp-name b{font-size:16px}.cmp-name small,.ov-mbt{font-size:13px}.ov-mbt b{font-size:18px}
+.ov-cards{gap:14px;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.ocard{padding:20px;gap:14px}
+.ocard-top h3{font-size:18px}
+.otag{border:0;font-size:13px;font-weight:600;line-height:26px;padding:0 12px;background:color-mix(in srgb,currentColor 13%,transparent)}
+.ocard-big{font-size:74px}
+.ov-sub,.ocard-foot{font-size:13px}.ocard-line{font-size:14px}
+.stats2{gap:10px 18px}
+.stats2>div{background:none;border:0;border-radius:0;padding:0}
+.stats2 span{font-size:13px}.stats2 b{font-size:20px}
+.is-stopped{opacity:.68}.is-stopped:hover{opacity:.9}
+
+/* one tracker in full */
+.kicker,.model-kicker,.hero-day span{font-size:14px}
+.status{font-size:17px}
+.track{height:52px;border-radius:14px;border-color:var(--line-soft);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.track.thin{height:38px;border-radius:12px}
+.track .cells{border-radius:inherit}
+.track .fill{border-radius:13px 4px 4px 13px;transition:width .5s var(--ease)}.track.thin .fill{border-radius:11px 4px 4px 11px}.track .fill.full{border-radius:inherit}
+.track .cells{z-index:1}.track .cell{border-right:3px solid var(--bg)}.warnmark,.needle{z-index:2}
+.needle{width:4px;margin-left:-2px;background:var(--needle);box-shadow:0 0 0 2px var(--bg)}
+.needle span{font-size:13px}
+.cell-labels{font-size:13px}
+.stats{gap:0;background:var(--surface);border-color:var(--line-soft);border-radius:20px;padding:16px 0;box-shadow:var(--lift)}
+.stats>div{background:none;padding:2px 18px;border-left:1px solid var(--line-soft)}.stats>div:first-child{border-left:0}
+.stats span,.stats small{font-size:13px}.stats b{font-size:27px}
+.proj,.setup{font-size:15px}
+.linkbtn{text-underline-offset:3px}
+.block{margin-top:38px;padding-top:28px;border-color:var(--line-soft)}
+.block h2{font-size:19px}
+.hint{font-size:14px}
+.panel{padding:20px}
+.numrow input[type=number]{width:112px;font-size:24px}.numrow input.sm{width:84px;font-size:20px}
+.field>label,.field>.lbl,.lblrow label{font-size:15px;font-weight:600}
+.modetag,.conv,.legend,.del{font-size:13px}
+input[type=range]{height:28px}
+.check{font-size:15px;gap:11px}.check input{width:22px;height:22px;margin-top:1px}
+.autobox{border:0;border-radius:16px;background:var(--fill);padding:16px;margin-bottom:16px}
+.autobox input{background:var(--surface)}
+.weeknav .btn{min-height:40px;min-width:44px;padding:4px 10px;font-size:19px}
+.days{gap:8px}
+.day .val{font-size:16px}.day .dl{font-size:13px}
+.day .col{border-radius:12px;border-color:var(--line-soft)}
+.day .budget{border-top-color:var(--needle)}
+.chip{border-color:var(--line-soft);line-height:26px;padding:0 12px}
+.chip em{font-size:13px}
+.del{min-height:40px;border-radius:10px;padding:4px 12px}
+.hist li{min-height:48px}
+.hist .hbar{height:14px;border:0;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,transparent)}.hist .hb{border-radius:5px}
+.alert{border:1px solid color-mix(in srgb,var(--danger) 32%,transparent);border-radius:16px;padding:13px 18px;background:color-mix(in srgb,var(--danger) 8%,var(--surface));color:color-mix(in srgb,var(--danger) 60%,var(--ink))}
+.foot{font-size:13px}
+
+dialog{background:var(--surface);border-color:var(--line-soft);border-radius:24px;box-shadow:0 30px 80px -20px rgba(8,14,28,.55)}
+dialog[open]{animation:rise .28s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.dlg{padding:24px}.dlg h2{font-size:21px}.dlg h3{font-size:17px}
+.icon-prev{border-style:solid;border-radius:12px;width:46px;height:46px}
+.toast{border-radius:14px;padding:12px 20px}
+
+@media (max-width:680px){
+  .wrap{padding:18px 16px 40px}
+  .top{gap:14px 10px}.top:not(:has(#trackerSel:not([hidden]))){flex-wrap:nowrap}
+  .top:has(#trackerSel:not([hidden])) .top-actions{flex:1 1 100%}
+  .id{gap:11px}.id img{width:44px;height:44px}.top h1{font-size:21px;white-space:nowrap}
+  .top-actions{flex-wrap:nowrap}.top-actions .btn{padding:8px 13px;white-space:nowrap}
+  #trackerSel{flex:1;min-width:0}
+  .vtabs{display:flex}.vtabs button{flex:1}
+  .ov-sum{grid-template-columns:1fr;padding:4px 20px}
+  .ov-sum>div{border-left:0;border-top:1px solid var(--line-soft);padding:14px 0;display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}.ov-sum>div:first-child{border-top:0}
+  .ov-sum b{grid-area:1/2/3/3;text-align:right;font-size:20px;max-width:11em}.ov-sum small{grid-column:1}
+  .cmp-row{grid-template-columns:1fr;gap:12px}
+  .stats{grid-template-columns:1fr 1fr;gap:18px 0}.stats>div:nth-child(odd){border-left:0}
+  .grid2{gap:12px}.numrow input[type=number]{width:96px}
+  .days{gap:5px}
+  .log li{grid-template-columns:1fr auto;gap:8px 12px}.log .chips{grid-column:1/-1;grid-row:2}.log .del{grid-area:1/2}.lnote{grid-column:1/-1}
+  dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;border-width:1px 0 0;max-height:92dvh}
+  .dlg{padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main class="wrap">
   <header class="top">
-    <div>
-      <h1>額度追蹤</h1>
-      <p class="sub" id="subLine"></p>
+    <div class="id">
+      <img src="icons/icon.svg" alt="" width="50" height="50">
+      <div>
+        <h1>額度追蹤</h1>
+        <p class="sub" id="subLine"></p>
+      </div>
     </div>
     <div class="top-actions">
       <select id="trackerSel" aria-label="揀邊個追蹤"></select>
@@ -1318,11 +1475,13 @@ function ovSession(s,now){
   if(s.sState==='noreset'&&s.sKnown)return {val:s.sCur,pace:null,rem:'唔知幾時重置'};
   return {val:null,pace:null,rem:'未有 5 小時記錄'};
 }
+/* A weekly bar has seven cells, one a day; a short window has one cell an hour. */
+const barCells=label=>label==='每週'?7:clamp(parseInt(label,10)||5,2,12);
 function ovBar(label,v,pace,warn){
   const hot=v!==null&&v>=warn;
   return '<div class="ov-mb">'+
     '<div class="ov-mbt"><span>'+esc(label)+'</span><b class="'+(hot?'c-danger':'')+'">'+(v===null?'—':f1(v)+'%')+'</b></div>'+
-    '<div class="bar2"'+(pace!==null?' title="應到 '+f1(pace)+'%"':'')+'>'+
+    '<div class="bar2" style="--n:'+barCells(label)+'"'+(pace!==null?' title="應到 '+f1(pace)+'%"':'')+'>'+
       '<div class="f'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
       '<div class="wm" style="left:'+warn+'%"></div>'+
       (pace!==null?'<div class="pk" style="left:'+clamp(pace,0,100)+'%"></div>':'')+
@@ -1428,7 +1587,7 @@ function gRow(label,v,pace,warn,resetTxt,title){
   return '<div class="grow"'+(title?' title="'+esc(title)+'"':'')+'>'+
     '<div class="grow-top"><span class="gl">'+esc(label)+'</span><span class="gr">'+esc(resetTxt)+'</span>'+
     '<span class="gp'+(hot?' c-danger':'')+'">'+(v===null?'—':f1(v)+'%')+'</span></div>'+
-    '<div class="gbar"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
+    '<div class="gbar" style="--n:'+barCells(label)+'"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
     (pace!==null?'<div class="gk" style="left:'+clamp(pace,0,100)+'%"></div>':'')+'</div></div>';
 }
 function glanceCollapsed(){try{return localStorage.getItem('quota-tracker-glance')==='0';}catch(e){return false;}}
