@@ -346,7 +346,8 @@ async function push(force = false) {
       if (size > CLOUD_LIMIT) throw Object.assign(new Error('full'), { code: 'full', size });
       lastPushed = json;
       if (snap.exists && (snap.data() || {}).json === json) return; // 雲端已經一樣，唔使寫
-      tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() });
+      // Keep the bridge's bounded recovery marker outside the user's JSON/export.
+      tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() }, { merge: true });
     });
     if (user!==owner) return;
     if (JSON.stringify(stripPhotos(merged)) !== JSON.stringify(stripPhotos(store.getRaw()))) applyRemote(merged);

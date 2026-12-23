@@ -1,3 +1,4 @@
+import { aiSettingsCard } from '../ai-settings.js';
 import { esc, icon, seg } from '../ui.js';
 import { fmtTime, dateKey, dayStart, DAY } from '../time.js';
 import { status, demoMode } from '../store.js';
@@ -148,6 +149,7 @@ export function settingsView(ctx) {
       <div class="stack">
         ${reminderCard(st.reminders)}
         ${cloudCard()}
+        ${aiSettingsCard(demoMode)}
         ${dataCard(data, ui, ctx.lastExport, ctx.now)}
         <details class="card card-fold" aria-label="安裝與示範"><summary><div><h2 class="card-title">安裝與示範</h2><span class="muted small">版本 ${esc(ver)} · PWA 安裝、示範與重置</span></div></summary>
           <div class="card-fold-body">
