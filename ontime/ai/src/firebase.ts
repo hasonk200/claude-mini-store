@@ -12,7 +12,7 @@ export const ONTIME_PROJECT = 'dicky-quota-tracker-2026';
 /** The AI's own journal, grants and backups live in this named database, never
  * in Orbit's (default) database, so the runtime identity's IAM can be limited
  * to it. A missing database fails closed; there is no fallback to (default). */
-export const JOURNAL_DATABASE = 'ontime-ai';
+export const JOURNAL_DATABASE = 'ontime-assistant';
 
 function appFor(projectId: string, name: string) {
   const found = getApps().find(a => a.name === name);
