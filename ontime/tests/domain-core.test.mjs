@@ -150,3 +150,37 @@ test('context uses PWA timelines, 7 civil days, carries sync freshness and never
   assert.deepEqual(r.timeline.at(-1).events,workdayEvents(base,r.workday,now));
   assert.ok(!JSON.stringify(r).includes('private-photo-bytes'));assert.equal(dateKey(now),r.localDate);
 });
+
+test('Muse honours overlapping sleep-plan refusal without creating a false success receipt',()=>{
+  const first=c.pureAddSleepPlan(fixture(),{start:now+HOUR,end:now+3*HOUR},now);
+  assert.ok(first.ok);assert.equal(first.result.id,first.raw.sleeps[0].id);
+  const again=c.pureAddSleepPlan(first.raw,{start:now+2*HOUR,end:now+4*HOUR},now);
+  assert.equal(again.ok,false);assert.equal(again.reason,'overlap');
+  assert.deepEqual(again.changed,{});assert.deepEqual(again.raw.sleeps,first.raw.sleeps);
+});
+test('Muse starts a second journey after a completed night shift; it cannot overwrite the old commute or double clock in',()=>{
+  const end=now-HOUR, first={id:'first',jobId:'j',start:end-9*HOUR,end,breaks:[]};
+  const journey={id:'go1',sessionId:'first',out:first.start-HOUR};
+  const go=c.pureRecordStep(fixture({sessions:[first],journeys:[journey]}),{step:'out',at:now},now);
+  assert.ok(go.ok);assert.equal(go.raw.journeys.length,2);assert.deepEqual(go.raw.journeys[0],journey);
+  const next=c.pureRecordStep(go.raw,{step:'clockIn',at:now+MIN},now+MIN);
+  assert.ok(next.ok);assert.equal(next.raw.sessions.length,2);assert.equal(next.raw.journeys[1].sessionId,next.raw.sessions[1].id);
+  const duplicate=c.pureRecordStep(next.raw,{step:'clockIn',at:now+2*MIN},now+2*MIN);
+  assert.equal(duplicate.ok,false);assert.deepEqual(duplicate.changed,{});
+});
+test('Muse moves an overnight break with the complete trip and keeps paid hours intact',()=>{
+  const first=at('2026-10-18','21:00'), last=at('2026-10-19','07:00');
+  const d=fixture({sessions:[{id:'n',jobId:'j',start:first,end:last,breaks:[{start:first+4*HOUR,end:first+4.5*HOUR}]}]});
+  const r=c.pureSaveTrip(d,{wd:'2026-10-18',sessionId:'n',times:{clockIn:at('2026-10-19','21:00'),clockOut:at('2026-10-20','07:00')}},now);
+  assert.ok(r.ok);const s=r.raw.sessions[0];
+  assert.deepEqual(s.breaks,[{start:at('2026-10-20','01:00'),end:at('2026-10-20','01:30')}]);
+  assert.equal((s.end-s.start)-(s.breaks[0].end-s.breaks[0].start),9.5*HOUR);
+});
+test('Muse reports how many template shifts were actually inserted and refuses to mark a working day off',()=>{
+  const tpl={id:'tpl',jobId:'j',start:'09:00',end:'17:00'};
+  const d=fixture({templates:[tpl],dayMarks:[{date:D,kind:'off'}]});
+  const r=c.pureManageSchedule(d,{action:'applyTemplate',templateId:'tpl',keys:[D,next,next]},now);
+  assert.ok(r.ok);assert.equal(r.result.count,1);assert.equal(r.raw.shifts.length,1);
+  const off=c.pureManageSchedule(r.raw,{action:'toggleDayOff',wd:next},now);
+  assert.equal(off.ok,false);assert.equal(off.reason,'scheduled-shift');assert.deepEqual(off.changed,{});
+});

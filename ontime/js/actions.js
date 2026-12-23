@@ -1,10 +1,11 @@
-import { decodeCSV } from './backup.js';
+import { checkBackup, decodeCSV } from './backup.js';
+export { checkBackup };
 // 使用者動作：每個函式只改它負責的那一筆資料。
-import { update, get, getRaw, uid, replaceAll, emptyData, normalize, RECORD_KEYS } from './store.js';
+import { update, get, getRaw, uid, replaceAll, emptyData } from './store.js';
 import { mergeData } from './sync.js';
 import { isLegacyBackup, convertLegacy } from './legacy.js';
 import { MIN, HOUR, dateKey, at, addDays, fmtTime, fromInputs } from './time.js';
-import { sessionWorkMs, splitWorkByDay, jobOf, journeyOfSession } from './logic.js';
+import { sessionEndAt, sessionWorkMs, splitWorkByDay, jobOf, journeyOfSession } from './logic.js';
 import { createRecordActions } from './record-actions.js';
 
 // Only the UI owns click debouncing and browser persistence. Server calls use a new action set per revision.
@@ -16,7 +17,7 @@ export const {
   resetSleepWorkdays, deleteSleep, addRest, deleteRest, saveMeal,
   quickMeal, moveMeal, quickWake, confirmMeal, deleteMeal,
   saveJob, deleteJob, saveTemplate, deleteTemplate, shiftFromTemplate,
-  applyTemplate, deleteShift, toggleDayOff, setSessionIncome, deleteSession,
+  applyTemplate, markDaysOff, deleteShift, toggleDayOff, setSessionIncome, deleteSession,
   deleteRef, saveTrip, writeTrip, saveSleepBatch, deleteTrip,
   saveSettings,
 } = createRecordActions({ get, update, uid, recentSteps: new Map() });
@@ -24,22 +25,6 @@ export const {
 // ---------- 匯入與匯出 ----------
 export function exportJSON() {
   return JSON.stringify({ app: 'ONTIME', exportedAt: new Date().toISOString(), data: getRaw() }, null, 2);
-}
-
-// 備份檔入面嘅紀錄編號同日期：編號唔可以有空白、引號、< > & 呢類字元，日期一定係 YYYY-MM-DD。
-// 唔啱嘅多數係被改過嘅檔案，成個唔匯入，免得畫面被塞入 HTML。
-const SAFE_ID = /^[^\s<>"'&`\\]{1,200}$/;
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
-export function checkBackup(d) {
-  const bad = () => new Error('這個 ONTIME 備份有格式不正確的紀錄，已停止匯入');
-  for (const k of RECORD_KEYS) {
-    for (const x of d[k]) {
-      if (!x || typeof x !== 'object') throw bad();
-      for (const f of ['id', 'jobId', 'sessionId', 'shiftId']) if (x[f] != null && !SAFE_ID.test(String(x[f]))) throw bad();
-      for (const f of ['date', 'workdayDate']) if (x[f] != null && !DATE_KEY.test(String(x[f]))) throw bad();
-    }
-  }
-  return d;
 }
 
 export function parseBackup(text) {
@@ -50,7 +35,7 @@ export function parseBackup(text) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sessions) || !Array.isArray(raw.sleeps)) {
     throw new Error('這不是 ONTIME 的備份檔');
   }
-  return checkBackup(normalize(raw));
+  return checkBackup(raw);
 }
 
 export function importJSON(text, mode = 'replace') {
@@ -68,25 +53,27 @@ export function importJSON(text, mode = 'replace') {
 }
 
 const csvCell = (v) => {
-  const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? '' : String(v);
+  // 試算表只應視工作名、備註等為文字；數值欄仍可直接計算。
+  if (typeof v === 'string' && /^\s*[=+@-]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function exportCSV(now = Date.now()) {
+export function exportCSV(now = Date.now(), sessions = get().sessions) {
   const d = get();
   const rows = [['上班日', '工作', '上班', '下班', '工時(小時)', '各日曆日工時', '休息(分鐘)', '去程(分鐘)', '回程(分鐘)', '計算方式', '時薪', '計薪', '實收', '訂單數', '備註', '去程交通', '去程上車處', '回程交通', '回程上車處']];
-  for (const s of [...d.sessions].sort((a, b) => a.start - b.start)) {
+  for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
     const job = jobOf(d, s.jobId);
     const j = journeyOfSession(d, s);
     const work = sessionWorkMs(s, now);
     const split = Object.entries(splitWorkByDay(s, now)).map(([k, v]) => `${k} ${(v / HOUR).toFixed(2)}`).join('; ');
-    const brk = (s.breaks || []).reduce((n, b) => n + ((b.end ?? now) - b.start), 0);
+    const brk = Math.max(0, sessionEndAt(s, now) - s.start - work);
     const go = j && j.out != null ? ((j.arrive ?? s.start) - j.out) / MIN : '';
     const back = j && j.home != null ? (j.home - (j.leave ?? s.end ?? j.home)) / MIN : '';
-    const pay = s.payMode === 'hourly' && s.rate != null ? ((work / HOUR) * s.rate).toFixed(2) : '';
+    const pay = !s.endPending && s.payMode === 'hourly' && s.rate != null ? ((work / HOUR) * s.rate).toFixed(2) : '';
     rows.push([
-      dateKey(s.start), job?.name ?? '', `${dateKey(s.start)} ${fmtTime(s.start)}`, s.end ? `${dateKey(s.end)} ${fmtTime(s.end)}` : '',
-      (work / HOUR).toFixed(2), split, Math.round(brk / MIN), go === '' ? '' : Math.round(go), back === '' ? '' : Math.round(back),
+      dateKey(s.start), job?.name ?? '', `${dateKey(s.start)} ${fmtTime(s.start)}`, s.end ? `${dateKey(s.end)} ${fmtTime(s.end)}` : s.endPending ? '待補收工' : '進行中',
+      s.endPending ? '' : (work / HOUR).toFixed(2), split, s.endPending ? '' : Math.round(brk / MIN), go === '' ? '' : Math.round(go), back === '' ? '' : Math.round(back),
       { hourly: '時薪', perOrder: '按單', none: '不計薪' }[s.payMode] ?? '', s.rate ?? '', pay,
       s.payMode === 'perOrder' ? (s.income ?? '未填') : '', s.payMode === 'perOrder' ? (s.orders ?? '未填') : '', s.note ?? '',
       j?.rideMode ?? '', j?.rideFrom ?? '', j?.ride2Mode ?? '', j?.ride2From ?? ''

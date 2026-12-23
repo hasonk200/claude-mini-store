@@ -74,7 +74,7 @@ export function installMealPhotoShare({ui,store,actions,render,toast,now,compres
       if(prior||plan.kind==='duplicate') {
         if(prior)await flush();
         const mid=prior?.id || plan.id;
-        const clean=await consume(p); pending=null;receipt=null;done(mid,fmt(find(mid)?.start || p.time),true);if(!clean)cleanupNotice();return;
+        const clean=await consume(p); check(p.owner); pending=null;receipt=null;done(mid,fmt(find(mid)?.start || p.time),true);if(!clean)cleanupNotice();return;
       }
       // Re-evaluate inside the same keyed lock. If another tab/cloud listener filled a meal, don't overwrite it.
       if(automatic && !['attach','new'].includes(plan.kind)) {choose(p);return;}
@@ -86,7 +86,7 @@ export function installMealPhotoShare({ui,store,actions,render,toast,now,compres
       const after=structuredClone(find(mid)); await flush(); check(p.owner);
       if(!exact(after,find(mid)))throw Error('changed');
       receipt={id:mid,before:before?structuredClone(before):null,after,owner:p.owner,time:p.time};
-      const clean=await consume(p);pending=null;done(mid,`${before?'已配對':'已新增'} ${fmt(after.start)} · ${after.name || '用餐'}`);if(!clean)cleanupNotice();
+      const clean=await consume(p);check(p.owner);pending=null;done(mid,`${before?'已配對':'已新增'} ${fmt(after.start)} · ${after.name || '用餐'}`);if(!clean)cleanupNotice();
     };
     if(navigator.locks?.request) await navigator.locks.request('ontime-meal-photo-write',write);
     else if(p.key) { // Installed-share browsers normally support Web Locks. Never race shared tabs without it.
@@ -119,6 +119,7 @@ export function installMealPhotoShare({ui,store,actions,render,toast,now,compres
       }
     });
     const after=newId?structuredClone(find(newId)):null; await flush();
+    check(r.owner);
     if(newId){receipt={...r,id:newId,before:null,after};done(newId,'已改為獨立一餐 · '+fmt(r.time));}
     else{receipt=null;show(null);toast('已復原這次飯相變更');}
   }
@@ -157,10 +158,10 @@ export function installMealPhotoShare({ui,store,actions,render,toast,now,compres
         return;
       }
       if(c==='muse'){
-        const mid=ui.photoShare?.id;if(!mid)return;
+        const view=ui.photoShare, mid=view?.id, owner=ownerKey();if(!mid)return;check(owner);
         const prompt='請只讀 OnTime 餐次 '+mid+' 的飯相，建議一道菜名。睇唔清就講唔肯定，唔好估餐廳或地點，等我確認先改。';
         try{await navigator.clipboard.writeText(prompt);toast('已複製文字；未有向 Muse 傳送相片');}
-        catch{show({...ui.photoShare,hint:prompt});}
+        catch{if(view===ui.photoShare && owner===ownerKey())show({...view,hint:prompt});}
         return;
       }
       if((c==='attach'||c==='new') && pending)await commit(pending,c==='attach'?id:null);
@@ -192,4 +193,7 @@ export function installMealPhotoShare({ui,store,actions,render,toast,now,compres
       await begin(await stored.blob(),{id,key});
     } catch(e){if(id)show({status:'error',reason:err(e)});}
   })();
+  // A confirmed account change invalidates the old inbox choice and undo receipt.
+  // Keep neither candidate names nor prior photo data in the new account's UI.
+  return () => { pending=null;receipt=null;ui.photoShare=null; };
 }
