@@ -1,0 +1,311 @@
+{
+  "fixture_only": true,
+  "network": "localhost only",
+  "manual": [
+    {
+      "width": 1280,
+      "trial": 1,
+      "input_ui_ms": 585.8,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 1280,
+      "trial": 2,
+      "input_ui_ms": 457.7,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 1280,
+      "trial": 3,
+      "input_ui_ms": 609.6,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 1,
+      "input_ui_ms": 552.4,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 2,
+      "input_ui_ms": 543.2,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 3,
+      "input_ui_ms": 461.4,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com"
+      ],
+      "uncaught_page_errors": []
+    }
+  ],
+  "chromium": "156.0.8078.79",
+  "manual_parity": {
+    "baseline": "4377f3ea0618e5408f05496320ee4b54eafa6baf",
+    "fixed_clock": "2026-12-23T17:00:00+00:00",
+    "cases": [
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "light",
+        "view": "overview",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "light",
+        "view": "detail",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "light",
+        "view": "settings",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "dark",
+        "view": "overview",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "dark",
+        "view": "detail",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "theme": "dark",
+        "view": "settings",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "light",
+        "view": "overview",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "light",
+        "view": "detail",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "light",
+        "view": "settings",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "dark",
+        "view": "overview",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "dark",
+        "view": "detail",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "theme": "dark",
+        "view": "settings",
+        "changed_pixels": 0,
+        "accessible_tree_identical": true
+      }
+    ],
+    "external_requests_sent": 0
+  },
+  "agent": {
+    "local": [
+      {
+        "width": 1280,
+        "height": 800,
+        "checks": [
+          "direct agent URL does not create a round; no edit/delete/reset or start control",
+          "five visible labelled rows, unique DOM IDs; Muse has no short input; no horizontal overflow",
+          "JSON dry run creates zero logs",
+          "partial success, invalid percentages/timestamp/unknown/missing/null and Muse short rejected; completed row locks",
+          "refresh preserves progress; getPending contains only unrecorded trackers",
+          "two tabs race yields one write + original receipt; changed same key conflicts",
+          "full workflow replay 5/5 only once; persistent receipts and STOP marker",
+          "manual JSON backup includes old history and exactly five normalized agent records",
+          "next owner-created run accepts the same observations; previous receipts remain queryable"
+        ],
+        "remote_requests_sent": 0,
+        "stubbed_hosts": [
+          "fonts.googleapis.com"
+        ],
+        "uncaught_page_errors": []
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "checks": [
+          "direct agent URL does not create a round; no edit/delete/reset or start control",
+          "five visible labelled rows, unique DOM IDs; Muse has no short input; no horizontal overflow",
+          "JSON dry run creates zero logs",
+          "partial success, invalid percentages/timestamp/unknown/missing/null and Muse short rejected; completed row locks",
+          "refresh preserves progress; getPending contains only unrecorded trackers",
+          "two tabs race yields one write + original receipt; changed same key conflicts",
+          "full workflow replay 5/5 only once; persistent receipts and STOP marker",
+          "manual JSON backup includes old history and exactly five normalized agent records",
+          "next owner-created run accepts the same observations; previous receipts remain queryable"
+        ],
+        "remote_requests_sent": 0,
+        "stubbed_hosts": [
+          "fonts.googleapis.com"
+        ],
+        "uncaught_page_errors": []
+      }
+    ],
+    "timings": [
+      {
+        "trial": 1,
+        "width": 1280,
+        "elapsed_ms": 233.5,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      },
+      {
+        "trial": 2,
+        "width": 1280,
+        "elapsed_ms": 216.1,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      },
+      {
+        "trial": 3,
+        "width": 1280,
+        "elapsed_ms": 260.5,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      },
+      {
+        "trial": 1,
+        "width": 390,
+        "elapsed_ms": 236.8,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      },
+      {
+        "trial": 2,
+        "width": 390,
+        "elapsed_ms": 326.6,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      },
+      {
+        "trial": 3,
+        "width": 390,
+        "elapsed_ms": 274.6,
+        "ui_json_pastes": 1,
+        "tracker_dropdown_changes": 0,
+        "added_records": 5
+      }
+    ],
+    "edge_checks": [
+      "single-row keyboard Enter does not write",
+      "100% / 0% / 0% / 100% correct",
+      "Toronto 23:58 → 00:10 next day",
+      "countdown relative to observation not late submit",
+      "JSON file selection & dry run have no side effects",
+      "read-only receipt lookup through UI"
+    ],
+    "environment_guard": {
+      "no_flag_and_prod_flag": "localhost no Firebase profile contact/SDK load",
+      "external_google_sdk_attempts": 0,
+      "production_reads_writes": 0
+    },
+    "cloud_simulation": {
+      "checks": [
+        "two fresh isolated browser profiles / same fixture uid share active run",
+        "offline submit preserves local receipt",
+        "server commits then loses acknowledgment; reload rejoins without second record",
+        "concurrent different-key writes retained",
+        "same-key device race leaves a single stored receipt",
+        "receipt + deterministic primary log committed in a single transaction",
+        "253 historical records verified unchanged in primary Firestore JSON and manual export",
+        "manual export includes remote observations and all original history"
+      ],
+      "server_receipts": 5,
+      "lost_ack_exercised": 1,
+      "real_firebase_accessed": false,
+      "production_rules_verified": false,
+      "remote_requests_sent": 0
+    },
+    "manual_agent_race": [
+      "disjoint concurrent manual and agent additions both preserved",
+      "snapshot during pending manual flush did not resurrect explicit synthetic deletion",
+      "no original manual history deleted beyond the one clicked in this test"
+    ]
+  }
+}

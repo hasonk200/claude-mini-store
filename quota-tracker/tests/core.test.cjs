@@ -1,0 +1,16 @@
+const test=require('node:test'),a=require('node:assert/strict'),C=require('../agent-core.js');
+const run={runId:'q-test-001',trackers:C.trackers(['gpt plus','Claude','Gemini','Antigravity','Muse'].map((name,i)=>({id:'existing'+i,name}))),receipts:{}};
+const obs='2026-12-23T23:55:00-05:00', now=Date.parse(obs)+120000;
+const rec={trackerId:'gpt-plus',observedAt:obs,weekly:{value:80,mode:'remaining'},short:{value:93,mode:'remaining'},resetClock:'01:10',timeZone:'America/Toronto'};
+const ev=(r,rr=run)=>C.evaluate(r,rr,now);
+test('bind actual tracker IDs rather than creating new models',()=>{a.equal(run.trackers[0].sourceId,'existing0');a.throws(()=>C.trackers([{id:'a',name:'gpt plus'},{id:'b',name:'ChatGPT Plus'}]));});
+test('normalize both windows once; deterministic id/clientKey',()=>{let v=ev(rec);a.equal(v.weeklyUsed,20);a.equal(v.shortUsed,7);a.equal(v.clientKey,'q-test-001:gpt-plus');a.equal(v.recordId,'qa2:q-test-001:gpt-plus');});
+test('cross-midnight clock resolves correct civil date and zone',()=>a.equal(ev(rec).resetAt,'2026-12-24T06:10:00.000Z'));
+test('relative durations anchored to observation not submission',()=>{const {resetClock,timeZone,...rest}=rec;a.equal(ev({...rest,resetInMinutes:20}).resetAt,'2026-12-24T05:15:00.000Z');});
+test('DST nonexistent / duplicated clock refuses guessing',()=>{for(const [observedAt,resetClock] of [['2026-10-31T23:00:00-04:00','01:30'],['2026-03-07T23:00:00-05:00','02:30']])a.throws(()=>C.record({...rec,observedAt,resetClock},run),/夏令時間/);});
+test('0/100 are numbers; null/missing do not create readings',()=>{a.equal(ev({...rec,weekly:{mode:'remaining',value:100}}).weeklyUsed,0);a.equal(ev({...rec,short:{mode:'used',value:0}}).shortUsed,0);for(const bad of [null,undefined,{},'0',{value:null,mode:'used'},{value:102,mode:'used'},{mode:'remaining',value:-1}])a.throws(()=>ev({...rec,weekly:bad}));});
+test('Muse has no short/reset observations',()=>{const base={trackerId:'muse',observedAt:obs,weekly:rec.weekly};a.equal(ev(base).shortUsed,null);a.equal(ev({...base,short:null,resetAt:null}).shortUsed,null);a.throws(()=>ev({...base,short:rec.short}));a.throws(()=>ev({...base,resetInMinutes:5}));});
+test('unknown tracker, malformed date, ambiguous clock, unsafe keys rejected',()=>{for(const bad of [{trackerId:'wrong'},{observedAt:'2026-02-30T00:00:00Z'},{resetClock:'30:10'},{observedAt:'2026-12-23T12:10:00'},{resetInMinutes:5},{reset:true}])a.throws(()=>ev({...rec,...bad}));});
+test('same canonical values replay original receipt after expiry; conflict retains original',()=>{const receipt=C.record(rec,run),completed={...run,receipts:{'gpt-plus':receipt}};a.equal(C.evaluate({...rec,weekly:{value:20,mode:'used'}},completed,now+86400000).disposition,'DUPLICATE_SKIPPED');const v=ev({...rec,weekly:{value:24,mode:'used'}},completed);a.equal(v.status,'conflict');a.equal(v.receipt.weeklyUsed,20);});
+test('unsubmitted future observation and expired reset rejected',()=>{a.throws(()=>C.evaluate(rec,run,now-3600000));a.throws(()=>C.evaluate(rec,run,now+86400000));});
+test('envelope date lists and unknown op rejection',()=>{C.envelope({version:1,runId:run.runId,records:[rec]});for(const bad of [{version:2},{runId:'../../x'},{records:[]},{operation:'reset'}])a.throws(()=>C.envelope({version:1,runId:run.runId,records:[rec],...bad}));});

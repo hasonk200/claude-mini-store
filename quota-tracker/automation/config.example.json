@@ -1,0 +1,41 @@
+{
+  "trackerUrl": "https://hasonk200.github.io/claude-mini-store/quota-tracker/?mode=agent",
+  "browserChannel": "chrome",
+  "providers": {
+    "gpt-plus": {
+      "codexPoolConfirmed": false,
+      "uia": {
+        "processName": "ChatGPT",
+        "panelName": "Usage limits|Usage Limits|用量限制|使用限額"
+      }
+    },
+    "claude": {
+      "claudeExportConfirmed": false,
+      "dom": {
+        "url": "https://claude.ai/settings/usage",
+        "panelName": "Your plan"
+      },
+      "uia": {
+        "processName": "Claude",
+        "panelName": "Your plan|您的方案|你的方案"
+      }
+    },
+    "gemini": {
+      "dom": {
+        "url": "https://gemini.google.com/usage",
+        "role": "main",
+        "panelName": "Usage limits"
+      }
+    },
+    "antigravity": {
+      "useAgy": true
+    },
+    "muse": {
+      "dom": null,
+      "uia": {
+        "processName": "Muse",
+        "panelName": "Free plan|免費方案|免费方案"
+      }
+    }
+  }
+}
