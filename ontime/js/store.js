@@ -5,6 +5,24 @@ export const demoMode = typeof location !== 'undefined' && new URLSearchParams(l
 const DB_NAME = demoMode ? 'ontime-demo' : 'ontime';
 const STORE = 'kv';
 const KEY = 'data-v1';
+// 只屬於此裝置，不外傳、不寫進備份。換帳戶後，舊分頁不能再合併到新資料集。
+const SCOPE = 'data-scope';
+let scope = null;
+let stale = false;
+export const datasetId = () => scope?.id || '';
+export const localOwner = () => scope?.owner || null;
+export const isStale = () => stale;
+function sameScope(saved) {
+  if (!stale && (saved?.id || '') === datasetId()) return true;
+  if (!stale) {
+    stale = true;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    saveError = '另一個分頁已切換帳戶，請重新開啟';
+    emit();
+  }
+  return false;
+}
 
 let data = emptyData();
 const listeners = new Set();
@@ -32,10 +50,32 @@ function idbGet(key) {
   });
 }
 
+// 紀錄同資料集識別碼要喺同一個交易讀，唔可以分兩次攞到唔同帳戶。
+function readDataset() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const os = tx.objectStore(STORE);
+    const marker = os.get(SCOPE);
+    const records = os.get(KEY);
+    tx.oncomplete = () => resolve({ scope: marker.result, saved: records.result });
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function currentDataset() {
+  return !stale && (!db || sameScope(await idbGet(SCOPE)));
+}
+
 function idbPut(key, value) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(value, key);
+    const os = tx.objectStore(STORE);
+    const marker = os.get(SCOPE);
+    marker.onsuccess = () => {
+      if (!sameScope(marker.result)) { tx.abort(); return; }
+      os.put(value, key);
+    };
+    tx.onabort = () => reject(tx.error);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -46,8 +86,9 @@ let persisted = null;
 export async function load() {
   try {
     db = await openDB();
-    const saved = await idbGet(KEY);
-    if (saved) setRaw(normalize(saved));
+    const saved = await readDataset();
+    scope = saved.scope || null;
+    if (saved.saved) setRaw(normalize(saved.saved));
     if (channel) channel.onmessage = (e) => { if (e.data?.type === 'saved') refreshFromDisk(); };
   } catch (e) {
     saveError = '這個瀏覽器不能使用本機儲存，關閉頁面後紀錄會消失';
@@ -92,8 +133,10 @@ function idbMergePut(mine) {
     const tx = db.transaction(STORE, 'readwrite');
     const os = tx.objectStore(STORE);
     let result = { out: mine, took: 0 };
+    const marker = os.get(SCOPE);
     const r = os.get(KEY);
     r.onsuccess = () => {
+      if (!sameScope(marker.result)) { tx.abort(); return; }
       if (r.result) result = mergeRecords(mine, normalize(r.result));
       os.put(result.out, KEY);
     };
@@ -116,14 +159,14 @@ export function absorb(disk) {
 export async function refreshFromDisk() {
   if (!db) return 0;
   try {
-    const saved = await idbGet(KEY);
-    return saved ? absorb(normalize(saved)) : 0;
+    const { scope: marker, saved } = await readDataset();
+    return sameScope(marker) && saved ? absorb(normalize(saved)) : 0;
   } catch { return 0; }
 }
 
 function persist() {
   const run = async () => {
-    if (!db) return;
+    if (!db || stale) return;
     const mine = data;
     try {
       const { out, took } = await idbMergePut(mine);
@@ -135,7 +178,7 @@ function persist() {
       }
       channel?.postMessage({ type: 'saved', at: lastSaved });
     } catch (e) {
-      saveError = '儲存失敗：裝置空間可能不足';
+      if (!stale) saveError = '儲存失敗：裝置空間可能不足';
     }
     emit();
   };
@@ -175,9 +218,11 @@ export function update(mutator) {
   const before = data;
   const draft = structuredClone(view);
   mutator(draft);
-  stampedAt = Date.now();
+  stampedAt = Math.max(Date.now(), stampedAt + 1);
   setRaw(stamp(before, draft, stampedAt));
-  lastChange = changeOf(before, data);
+  const change = changeOf(before, data);
+  if (!change) return;
+  lastChange = change;
   scheduleSave();
   emit();
 }
@@ -197,7 +242,8 @@ export function undo(now = Date.now()) {
     draft[k] = [...map.values()];
   }
   if (lastChange.settings) draft.settings = structuredClone(lastChange.settings);
-  setRaw(stamp(data, draft, Math.max(now, stampedAt + 1)));
+  stampedAt = Math.max(now, stampedAt + 1);
+  setRaw(stamp(data, draft, stampedAt));
   lastChange = null;
   scheduleSave();
   emit();
@@ -212,7 +258,7 @@ export const canUndo = () => !!lastChange;
 // undoable：用家自己做嘅匯入、清除，可以用「復原」一步還原；雲端合併就唔可以。
 export function replaceAll(next, { tombstone = true, undoable = false } = {}) {
   const before = data;
-  const now = Date.now();
+  const now = Math.max(Date.now(), stampedAt + 1);
   const clean = normalize(next);
   setRaw(tombstone ? stamp(data, clean, now) : clean);
   lastChange = undoable ? changeOf(before, data) : null;
@@ -221,11 +267,52 @@ export function replaceAll(next, { tombstone = true, undoable = false } = {}) {
   emit();
 }
 
+// 確認換帳戶後，安全備份、實際取代、資料集識別碼要一齊成功，否則全部保留原樣。
+// 不能用一般 replaceAll + persist：persist 會將磁碟上上一個帳戶的資料重新合併返嚟。
+export async function switchDataset(owner, replacement, stillCurrent, initial = false) {
+  if (!db) {
+    if (replacement) throw Error('無法儲存安全備份');
+    return; // 記憶體模式只允許明確要求合併。
+  }
+  await flush();
+  const mine = data;
+  // 第一次綁定帳戶保留同一份本機草稿；真正跨帳戶先換資料集。
+  const nextScope = { id: initial ? datasetId() : uid('scope'), owner };
+  const next = replacement && normalize(replacement);
+  let previous;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const os = tx.objectStore(STORE);
+    const marker = os.get(SCOPE);
+    const disk = os.get(KEY);
+    disk.onsuccess = () => {
+      if (!sameScope(marker.result) || mine !== data || !stillCurrent() ||
+          (initial && marker.result?.owner && marker.result.owner !== owner)) { tx.abort(); return; }
+      previous = disk.result ? mergeRecords(mine, normalize(disk.result)).out : mine;
+      if (next) os.put(previous, 'before-replace');
+      os.put(next || previous, KEY);
+      os.put(nextScope, SCOPE);
+    };
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error || Error('換帳戶已取消'));
+  });
+  scope = nextScope;
+  if (next) {
+    setRaw(next);
+    lastChange = null;
+  } else {
+    // 另一分頁在確認期間新增的本機紀錄也要加入本次合併。
+    setRaw(data === mine ? previous : mergeRecords(data, previous).out);
+  }
+  if (!initial) emit();
+  channel?.postMessage({ type: 'saved' });
+}
+
 export async function saveRecovery() {
   if (!db) throw Error('無法儲存安全備份');
   const raw = data;
   await idbPut('before-replace',raw);
-  if (data !== raw) throw Error('資料剛有更新，請再確認一次');
+  if (stale || data !== raw) throw Error('資料剛有更新，請再確認一次');
 }
 export const readRecovery = () => db ? idbGet('before-replace') : null;
 

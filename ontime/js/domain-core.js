@@ -117,7 +117,11 @@ function stepProblem(d, step, at, now) {
   const bad = clockError(at,now);
   if (bad) return bad;
   if (!steps.includes(step)) return 'bad-step';
-  const cycle=currentCycle(d,at), s=activeSession(d), j=cycle.journey;
+  let cycle=currentCycle(d,at);
+  const s=activeSession(d);
+  // A finished shift without a home tap is not the start of a second shift.
+  if (cycle.session?.end != null && at >= cycle.session.end && (step==='out'||step==='clockIn')) cycle={session:null,journey:null};
+  const j=cycle.journey;
   if (step==='clockIn') {
     if (s) return 'has-open';
     if (d.sessions.some(x=>x.start<=at && (x.end??now)>at)) return 'overlap';
@@ -172,7 +176,7 @@ export const pureSaveSleepBatch = command((d,a,{items},now)=>{
 export const pureAddSleepPlan = command((d,a,p)=>{
   const start=p.planStart??p.start,end=p.planEnd??p.end;
   if (!time(start)||!time(end)||end<=start||(p.wd!=null && !day(p.wd))) return failure('bad-time');
-  a.addSleepPlan(start,end,p.wd); return success({id:d.sleeps.at(-1).id});
+  return a.addSleepPlan(start,end,p.wd);
 });
 export const pureSaveSleepPlan = command((d,a,{id,planStart,planEnd})=>
   time(planStart)&&time(planEnd) ? a.saveSleepPlan(id,planStart,planEnd) : failure('bad-time'));
@@ -273,7 +277,7 @@ export const pureManageSchedule = command((d,a,p,now,uid)=>{
     case 'applyTemplate': {
       if (!findById(d,'templates',p.templateId)) return failure('missing-template');
       if (!Array.isArray(p.keys)||!p.keys.length||p.keys.length>62||!p.keys.every(day)) return failure('bad-date');
-      a.applyTemplate(p.templateId,p.keys); return success();
+      return success({count:a.applyTemplate(p.templateId,p.keys)});
     }
     case 'copyLastWeek': {
       if (!day(p.week)) return failure('bad-date');
@@ -295,7 +299,7 @@ export const pureManageSchedule = command((d,a,p,now,uid)=>{
     }
     case 'toggleDayOff': {
       if (!day(p.wd)) return failure('bad-date');
-      a.toggleDayOff(p.wd); return success({wd:p.wd});
+      return a.toggleDayOff(p.wd) ? success({wd:p.wd}) : failure('scheduled-shift');
     }
     default:return failure('unknown-action');
   }

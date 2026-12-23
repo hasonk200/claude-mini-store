@@ -1,10 +1,11 @@
 // One implementation of OnTime actions. Browsers supply a persistent store and debounce Map;
 // requests supply a private draft, id source and clock. Importing this file creates no store or timers.
-import { MIN, HOUR, dateKey, at, addDays } from './time.js';
+import { clockRange } from './planning.js';
+import { MIN, HOUR, dateKey } from './time.js';
 import {
   currentCycle, activeSession, OPEN_LIMIT, isOpenSession, sessionEndAt, otherShiftInfo, shiftForClockIn, sessionsOfWorkday, shiftsOfWorkday,
   journeyOfSession, sleepWorkday, latestOpenSleep, sleepEndTarget, standaloneJourneys, markFlag,
-  sleepWorkdayChanges, activeRest, mealAutoWorkday, restAutoWorkday, journeyAutoWorkday, checkTrip, TRIP_JOURNEY_STEPS
+  sleepWorkdayChanges, activeRest, mealAutoWorkday, restAutoWorkday, journeyAutoWorkday, checkTrip, tripDetails, breakOutside, TRIP_JOURNEY_STEPS
 } from './logic.js';
 
 export function createRecordActions({ get, update, uid, clock = () => Date.now(), recentSteps = null }) {
@@ -65,12 +66,20 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   function recordStep(step, t = clock()) {
     const now = clock();
     if (recentSteps && now - (recentSteps.get(step) || 0) < STEP_GAP_MS) return { ok: false, reason: 'too-fast' };
+    // PWA 捷徑會開新頁，單靠上面的防連點擋不到重複打卡。
+    const cycle = currentCycle(get(), t);
+    const working = cycle.session && isOpenSession(cycle.session);
+    if (working && (step === 'clockIn' || step === 'out')) return { ok: false, reason: 'already-working' };
+    if (step === 'out' && cycle.journey && !cycle.session) return { ok: false, reason: 'already-out' };
+    if (step === 'clockOut' && (!working || t <= cycle.session.start)) return { ok: false, reason: 'no-session' };
     recentSteps?.set(step, now);
     update((d) => {
       if (step === 'clockIn') closeOpenRest(d, t);
       const cyc = currentCycle(d, t);
       let j = cyc.journey ? d.journeys.find((x) => x.id === cyc.journey.id) : null;
       let s = cyc.session ? d.sessions.find((x) => x.id === cyc.session.id) : null;
+      // 連續兩班：上一次收工後未記到家，唔可以覆寫之前嘅去程。
+      if (s?.end != null && (step === 'out' || step === 'clockIn')) { s = null; j = null; }
       if (step === 'clockIn') {
         s = newSession(d, t);
         if (j && !j.sessionId) j.sessionId = s.id;
@@ -80,7 +89,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
       if (step === 'clockOut') {
         if (!s) return;
         s.end = t;
-        for (const b of s.breaks) if (b.end == null) b.end = t;
+        for (const b of s.breaks || []) if (b.end == null) b.end = t;
         return;
       }
       if (!j) {
@@ -150,6 +159,8 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   }
 
   function checkSessionOverlap(d, { id = null, start, end = null, now = clock() }) {
+    const session = id ? d.sessions.find(x => x.id === id) : null;
+    if (session && breakOutside(session, start, end)) return { reason: 'break-outside' };
     const b = end ?? (now - start > OPEN_LIMIT ? start : now);
     const others = d.sessions.filter((x) => x.id !== id);
     const hit = others.find((x) => x.start < b && sessionEndAt(x, now) > start);
@@ -237,6 +248,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
         const ov = checkSessionOverlap(d, { id: s.id, start: s.start, end: t, now });
         if (ov) { result = { ok: false, ...ov }; return; }
         s.end = t;
+        for (const b of s.breaks || []) if (b.end == null) b.end = t;
         delete s.endPending;
         mark(s, 'end');
         return;
@@ -409,7 +421,10 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
       } else if (ref.type === 'session') {
         const s = d.sessions.find((x) => x.id === ref.id);
         if (s && (ref.field === 'start' || ref.field === 'end')) s[ref.field] = t;
-        if (s && ref.field === 'end') delete s.endPending;
+        if (s && ref.field === 'end') {
+          delete s.endPending;
+          for (const b of s.breaks || []) if (b.end == null) b.end = t;
+        }
         if (s && ref.field === 'break' && extra.origT != null) {
           const b = (s.breaks || []).find((x) => x.start === extra.origT);
           if (b) { const len = b.end != null ? b.end - b.start : null; b.start = t; if (len != null) b.end = t + len; }
@@ -483,10 +498,21 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
     return { ok: true };
   }
 
+  function sleepPlanProblem(start, end, id = null) {
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return 'bad-time';
+    if (end <= start) return 'before-start';
+    const overlap = get().sleeps.some(s => s.id !== id && s.start == null && s.planStart != null && s.planStart < end && s.planEnd > start);
+    return overlap ? 'overlap' : null;
+  }
+
   function addSleepPlan(start, end, wd) {
+    const reason = sleepPlanProblem(start, end);
+    if (reason) return { ok: false, reason };
+    const id = uid('slp');
     update((d) => {
-      d.sleeps.push({ id: uid('slp'), start: null, end: null, planStart: start, planEnd: end, workdayDate: wd ?? undefined, note: '' });
+      d.sleeps.push({ id, start: null, end: null, planStart: start, planEnd: end, workdayDate: wd ?? undefined, note: '' });
     });
+    return { ok: true, id };
   }
 
   // ---------- 睡眠成對補記／修改：入睡和起床一次過寫入，不會留下「半筆」進行中的睡眠 ----------
@@ -533,8 +559,8 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
 
   // 修改睡眠計畫（未發生的入睡／起床）。
   function saveSleepPlan(id, planStart, planEnd) {
-    if (planStart == null || planEnd == null || Number.isNaN(planStart) || Number.isNaN(planEnd)) return { ok: false, reason: 'bad-time' };
-    if (planEnd <= planStart) return { ok: false, reason: 'before-start' };
+    const reason = sleepPlanProblem(planStart, planEnd, id);
+    if (reason) return { ok: false, reason };
     if (!get().sleeps.some((x) => x.id === id && x.start == null)) return { ok: false, reason: 'missing' };
     update((d) => {
       const s = d.sleeps.find((x) => x.id === id);
@@ -597,6 +623,8 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   // 想歸去嘅日子同自動推算一樣，就唔標手動（保持自動）。
   function saveMeal({ workday, ...meal }, now = clock()) {
     let id = meal.id;
+    if (id && !get().meals.some(m => m.id === id)) return null;
+    if (meal.start > now) { meal.confirmed = false; meal.verified = undefined; }
     update((d) => {
       const i = d.meals.findIndex((m) => m.id === meal.id);
       let m;
@@ -693,23 +721,32 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
 
   // 範本的結束時間早於開始時間時，代表在隔日結束。
   function shiftFromTemplate(tpl, key) {
-    const start = at(key, tpl.start);
-    let end = at(key, tpl.end);
-    if (end <= start) end = at(addDays(key, 1), tpl.end);
-    return { start, end };
+    return clockRange(key, tpl.start, tpl.end);
   }
 
   function applyTemplate(tplId, keys) {
-    update((d) => {
-      const tpl = d.templates.find((t) => t.id === tplId);
-      if (!tpl) return;
-      for (const key of keys) {
-        const { start, end } = shiftFromTemplate(tpl, key);
-        if (d.shifts.some((s) => s.jobId === tpl.jobId && s.start === start)) continue;
-        d.shifts.push({ id: uid('sh'), jobId: tpl.jobId, start, end });
-        d.dayMarks = d.dayMarks.filter((m) => m.date !== key);
-      }
-    });
+    const data = get();
+    const tpl = data.templates.find((t) => t.id === tplId);
+    if (!tpl || !data.jobs.some(j => j.id === tpl.jobId)) return 0;
+    const additions = [];
+    for (const key of new Set(keys)) {
+      if (!key) continue;
+      const range = shiftFromTemplate(tpl, key);
+      if (!range || data.dayMarks.some(m => m.date === key)) continue;
+      const overlaps = (s) => s.start < range.end && s.end > range.start;
+      if (data.shifts.some(overlaps) || additions.some(overlaps)) continue;
+      additions.push({ id: uid('sh'), jobId: tpl.jobId, ...range });
+    }
+    if (additions.length) update(d => { d.shifts.push(...additions); });
+    return additions.length;
+  }
+
+  function markDaysOff(keys) {
+    const data = get();
+    const taken = new Set([...data.dayMarks.map(m => m.date), ...data.shifts.map(s => dateKey(s.start))]);
+    const additions = [...new Set(keys)].filter(key => !taken.has(key));
+    if (additions.length) update(d => { d.dayMarks.push(...additions.map(date => ({ date, kind: 'off' }))); });
+    return additions.length;
   }
 
   function deleteShift(id) {
@@ -717,10 +754,9 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   }
 
   function toggleDayOff(key) {
-    update((d) => {
-      if (d.dayMarks.some((m) => m.date === key)) d.dayMarks = d.dayMarks.filter((m) => m.date !== key);
-      else d.dayMarks.push({ date: key, kind: 'off' });
-    });
+    if (!get().dayMarks.some(m => m.date === key)) return markDaysOff([key]) === 1;
+    update(d => { d.dayMarks = d.dayMarks.filter(m => m.date !== key); });
+    return true;
   }
 
   // ---------- 收入 ----------
@@ -796,7 +832,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   // times = { out, ride, arrive, clockIn, clockOut, ride2, home }（null = 留空／清除）。
   // 一次過寫入，要麼全部存到，要麼完全唔郁。verified：true／false = 全部已填嘅時間一齊打勾／取消；undefined = 唔改。
   function saveTrip({ sessionId = null, journeyId = null, wd, wdTo = null, times, verified, pay, jobId = null }, now = clock()) {
-    const bad = checkTrip(get(), { sessionId, times }, now);
+    const bad = checkTrip(get(), { sessionId, journeyId, times }, now);
     if (bad) return { ok: false, ...bad };
     let result;
     update(d => { result = writeTrip(d, { sessionId, journeyId, wd, wdTo, times, verified, pay, jobId }, now); });
@@ -827,6 +863,16 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
       }
     }
     if (s) {
+      const details = tripDetails(s, times);
+      if (details.days) {
+        s.breaks = details.breaks;
+        if (s.expectedEnd != null) s.expectedEnd = details.move(s.expectedEnd);
+        if (j?.leave != null) j.leave = details.move(j.leave);
+        if (s.shiftId) {
+          const shift = d.shifts.find(sh => sh.id === s.shiftId);
+          if (!shift || times.clockIn >= shift.end || times.clockOut != null && times.clockOut <= shift.start) s.shiftId = null;
+        }
+      }
       s.start = times.clockIn;
       if (times.clockOut != null) {
         s.end = times.clockOut;
@@ -915,7 +961,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
     resetSleepWorkdays, deleteSleep, addRest, deleteRest, saveMeal,
     quickMeal, moveMeal, quickWake, confirmMeal, deleteMeal,
     saveJob, deleteJob, saveTemplate, deleteTemplate, shiftFromTemplate,
-    applyTemplate, deleteShift, toggleDayOff, setSessionIncome, deleteSession,
+    applyTemplate, markDaysOff, deleteShift, toggleDayOff, setSessionIncome, deleteSession,
     deleteRef, saveTrip, writeTrip, saveSleepBatch, deleteTrip,
     saveSettings,
   };
