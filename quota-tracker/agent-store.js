@@ -335,6 +335,7 @@ function mountOwner(){
     round.update(data);
     summary.textContent=data.runId ? (data.complete?'本輪已完成，可以安全開下一輪。':'本輪未完成，請繼續本輪。') : '未有進行中嘅批次。';
     next.hidden=!data.complete;
+    open.textContent=data.complete?'查看本輪':'開啟／繼續本輪';
     open.classList.toggle('primary',!data.complete);
   }
   async function start(force){if(busy)return;busy=true;open.disabled=next.disabled=true;
