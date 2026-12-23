@@ -3,7 +3,7 @@
 // 改功能或畫面 → 升次版；只修錯字、註解或微調 → 升修訂版。
 // 這個字串也是快取名稱，改了才會讓舊快取失效、使用者拿到新檔。
 // 發版要同 js/app.js 嘅 APP_VERSION、package.json 嘅 version 一齊改（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
-const VERSION = '2.55.0';
+const VERSION = '2.56.0';
 const CACHE = `ontime-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
@@ -11,10 +11,12 @@ const SHELL = [
   './js/views/shared.js', './js/views/today.js', './js/views/hero.js', './js/views/commute-art.js', './js/views/timeline.js', './js/views/week.js',
   './js/views/sleep.js', './js/views/meals.js', './js/views/stats.js', './js/views/settings.js', './js/views/sheet.js',
   './js/ai-owner.js', './js/connect.js', './js/ai-settings.js', './connect.html', './css/ai-consent.css',
+  './share-inbox.js', './js/exif.js', './js/meal-photo-share.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './fonts/ibm-plex-sans-latin-400-normal.woff2', './fonts/ibm-plex-sans-latin-500-normal.woff2', './fonts/ibm-plex-sans-latin-600-normal.woff2', './fonts/ibm-plex-sans-latin-700-normal.woff2',
   './fonts/ibm-plex-sans-condensed-latin-500-normal.woff2', './fonts/ibm-plex-sans-condensed-latin-600-normal.woff2', './fonts/ibm-plex-sans-condensed-latin-700-normal.woff2'
 ];
+if (typeof importScripts === 'function') importScripts('share-inbox.js');
 const FONT_CACHE = 'ontime-fonts';
 
 self.addEventListener('install', (e) => {
@@ -23,7 +25,7 @@ self.addEventListener('install', (e) => {
 });
 
 // 只清 OnTime 自己的舊版快取；同一網域其他 App（例如 commute-log-temp）的快取不要動。
-const isOldOntimeCache = (k) => k.startsWith('ontime-') && k !== CACHE && k !== FONT_CACHE;
+const isOldOntimeCache = (k) => k.startsWith('ontime-') && k !== CACHE && k !== FONT_CACHE && k !== 'ontime-share-inbox';
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(isOldOntimeCache).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -36,6 +38,10 @@ self.addEventListener('message', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && self.OnTimeShareInbox
+      && req.mode === 'navigate' && req.url === new URL('share-photo', self.registration.scope).href) {
+    e.respondWith(self.OnTimeShareInbox.receive(req,self.registration.scope)); return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {

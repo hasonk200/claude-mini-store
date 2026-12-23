@@ -22,6 +22,10 @@ npx serve .          # 或 python3 -m http.server
 
 ## 最近更新
 
+### 2.56.0 · 分享飯相到 OnTime（PR 3）
+
+- Android 相簿分享給 OnTime；iOS、電腦可在「用餐」直接揀相。支援 EXIF 時間配餐、歧義時詢問、改時間、分開一餐及只復原這次加相。預設不送相去 AI。
+
 ### 2.55.0 · Muse / AI 連線（未部署前仍可照舊用）
 
 「我的 → AI 連線與改動紀錄」按需要授權、撤銷同復原。支援遠端 MCP 的 Muse 可使用 OAuth；支援 HTTPS 的捷徑可用受限 token。詳見 [AI 使用及驗收指引](ai/README.md)。服務另行啟用；瀏覽設定不會傳送資料。

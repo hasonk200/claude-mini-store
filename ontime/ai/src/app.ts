@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {createDispatcher,registry,isTool,READ,WRITE,AUTO,writeControl,ToolError,spoken,requestId,type Actor,type Controls,type ToolName} from './tools.js';
+import {mountPhotos} from './photo-route.js';
 import type {OnTimeStorage} from './storage.js';
 import {pureApplyAutoEvent} from '../../js/domain-core.js';
 
@@ -56,6 +57,7 @@ export function createApp(h:ServiceHooks){
   if(Object.keys(f.args).length)throw new ToolError(400,'invalid_arguments');
   r.json(await execute(a,'undo_change',{changeId:q.params.id},f.controls));
  });
+ mountPhotos(app,{gate,owner,storage:s});
  h.extension?.(app,{gate,owner,execute,storage:s,confirm,applyEvent});
  app.post('/api/v1/:op',async(q,r)=>{
   const a=await gate.authenticate(q,'rest');const op=q.params.op;
