@@ -3,6 +3,7 @@ import type {Express} from 'express';
 import {createApp} from './app.js';
 import {getFirebaseServices} from './firebase.js';
 import {mountAccess} from './access.js';
+import {makeQuickExtension} from './quick-extension.js';
 import {OnTimeStorage} from './storage.js';
 
 process.env.TZ='America/Toronto';
@@ -21,7 +22,7 @@ export const ontimeApi=onRequest({region:'northamerica-northeast2',timeoutSecond
    const u=new URL(issuer);if(u.protocol!=='https:'||u.origin!==issuer.replace(/\/$/,'')||u.username||u.password)throw Error('issuer');
    const {orbitDb,ontimeDb,ontimeAuth}=getFirebaseServices();
    const storage=new OnTimeStorage(ontimeDb,orbitDb);
-   service=createApp({storage,issuer,ownerOrigin:new URL(consentPage).origin,
+   service=createApp({storage,issuer,extension:makeQuickExtension(orbitDb),ownerOrigin:new URL(consentPage).origin,
     mountIdentity:app=>mountAccess(app,{db:orbitDb,verifyIdToken:token=>ontimeAuth.verifyIdToken(token,true),issuer,ownerUid,redirectUris,consentPage})});
   }
  }catch{res.status(503).set('Cache-Control','no-store').json({error:'not_configured'});return;}

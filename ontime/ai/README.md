@@ -21,3 +21,7 @@ cd ai && npm ci && npm run check && npm run build && npm test
 npm run test:emulated
 ```
 Firebase 測試只接受 loopback 及 demo project。PWA 瀏覽器煙霧測試見 `test/*_ui_smoke.py`（另需 Playwright Chromium）。npm tests 未啟 emulator 時會明確 skip 真 emulator 案例。Cloud Build 只載入預先編譯嘅 lib/index.js。測試唔能夠代表正式 IAM、真機語音速度或付費額度；無需亦唔好喺測試設定真實權杖。
+
+## 嘗試 Muse 或免開 App 打卡
+
+先睇 [Muse 快速設定](docs/MUSE-FIRST.md)。可配 [Android](docs/ANDROID-MACRODROID-RECIPES.md)／[iOS](docs/IOS-SHORTCUTS.md) 捷徑，先試唔啟用裝置事件，用一句話打卡，再按需要只開一個有情境保護嘅觸發器。[飯相](docs/PHOTOS.md)、[可選外部辨識](docs/OPTIONAL-MEDIA.md) 同 [Telegram](docs/OPTIONAL-TELEGRAM.md) 係分開嘅選項，預設都唔將私人資料交畀第三方。

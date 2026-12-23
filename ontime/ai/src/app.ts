@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {createDispatcher,registry,isTool,READ,WRITE,AUTO,writeControl,ToolError,spoken,requestId,type Actor,type Controls,type ToolName} from './tools.js';
+import {quickAwareJson} from './quick-body.js';
 import {mountPhotos} from './photo-route.js';
 import type {OnTimeStorage} from './storage.js';
 import {pureApplyAutoEvent} from '../../js/domain-core.js';
@@ -31,7 +32,7 @@ export function createApp(h:ServiceHooks){
  const app=express();app.disable('x-powered-by');app.disable('etag');
  app.use((_q,r,n)=>{r.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"});n()});
  // API inputs are typed and bounded. Images go through a distinct opt-in photo endpoint.
- app.use(express.json({limit:'96kb'}));
+ app.use(quickAwareJson());
  const gate=h.mountIdentity(app),s=h.storage;
  const owner=async(q:Request):Promise<Actor>=>{const v=await gate.authenticateOwner(q);return {uid:typeof v==='string'?v:v.uid,grantId:'ontime-owner',name:'OnTime',scopes:[READ,WRITE]}};
  const {execute}=createDispatcher(s,h.clock);
