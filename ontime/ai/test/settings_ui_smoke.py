@@ -97,7 +97,7 @@ def verify(browser, origin, width, height):
         summary.click();expect(panel.locator("[data-ai-links]")).to_be_hidden();assert not events
         panel.locator('[data-ai-act="load"]').click()
         expect(panel.locator("[data-ai-grants]")).to_contain_text("床頭 Muse（測試）")
-        expect(panel.locator("[data-ai-history]")).to_contain_text("起身")
+        expect(panel.locator("[data-ai-history]")).to_contain_text("瞓醒")
         expect(panel.locator("[data-ai-history]")).to_contain_text("已過 14 日復原期限")
         expect(panel.locator('[data-ai-act="undo"]')).to_have_count(1)
         assert panel.locator('[data-ai-act="undo"]').get_attribute("data-id")==CHANGE
