@@ -304,9 +304,12 @@
     const block=tag('div','qa-badge');
     const count=identify(tag('b','','—'),'agent-progress');
     block.append(tag('span','','今輪進度'),count);head.append(label,block);
+    const roundLink=identify(tag('a','btn ghost','開新一輪'),'agent-open-round-link');
+    const ownerUrl=new URL(location.href);ownerUrl.searchParams.set('mode','owner');roundLink.href=ownerUrl.href;
+    roundLink.setAttribute('aria-label','開新一輪，前往持有人開輪頁');
     const bar=identify(tag('progress','qa-progress'),'agent-progress-bar');bar.setAttribute('aria-label','今輪完成進度');bar.max=1;bar.value=0;
     const strip=tag('div','qa-strip');const code=identify(tag('code','','—'),'agent-run-id');
-    strip.append(tag('span','','RUN ID'),code);
+    strip.append(tag('span','','RUN ID'),code,roundLink);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz) strip.append(tag('small','qa-zone','重設鐘點：'+tz));
     const notice=region('agent-notice','qa-notice','讀取今輪…');notice.setAttribute('role','status');
