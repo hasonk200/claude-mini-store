@@ -303,6 +303,7 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="agent.css">
 </head>
 <body>
 <main class="wrap">
@@ -511,17 +512,8 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
-<script>
-(function(){
-"use strict";
-const D=864e5, H=36e5, M=6e4;
-const WD=['日','一','二','三','四','五','六'];
-const LS_KEY='quota-tracker-v1';
-const $=id=>document.getElementById(id);
-const FIREBASE_CONFIG={
+<script src="runtime-config.js"></script>
+<script>window.quotaFirebaseConfig={
   apiKey:"AIzaSyC5oYfE0rMpPkibjV4Rcmh6qQbO4cUfw10",
   authDomain:"dicky-quota-tracker-2026.firebaseapp.com",
   projectId:"dicky-quota-tracker-2026",
@@ -529,6 +521,23 @@ const FIREBASE_CONFIG={
   messagingSenderId:"842127145324",
   appId:"1:842127145324:web:9fa42fb22d04a9d9c59b49"
 };
+</script>
+<script src="agent-core.js"></script>
+<script src="agent-store.js"></script>
+<script src="agent-ui.js"></script>
+<script src="manual-sync.js"></script>
+<script>
+(function(){
+"use strict";
+if(['agent','owner'].includes(new URLSearchParams(location.search).get('mode'))){
+  document.querySelectorAll('body > :not(script)').forEach(el=>el.remove());
+  return;
+}
+const FIREBASE_CONFIG=window.quotaFirebaseConfig;
+const D=864e5, H=36e5, M=6e4;
+const WD=['日','一','二','三','四','五','六'];
+const LS_KEY=window.QuotaRuntime.key('quota-tracker-v1');
+const $=id=>document.getElementById(id);
 let state, viewOffset=0, db=null, meId=null, dl=null, saveTimer=null, saving=false, again=false, selDot=null, view='overview';
 let fbAuth=null,fbDb=null,fbUser=null,fbUnsub=null;
 
@@ -568,7 +577,7 @@ function normalize(s){
     out.stopped=!!out.stopped;
     out.sessionResetAt=typeof out.sessionResetAt==='number'?out.sessionResetAt:null;
     out.logs=(Array.isArray(t.logs)?t.logs:[]).filter(l=>l&&typeof l.t==='number'&&isFinite(l.t)).map(l=>({
-      id:l.id||uid(),t:l.t,s:num(l.s),w:num(l.w),r:typeof l.r==='number'?l.r:null,weeklyReset:!!l.weeklyReset,note:typeof l.note==='string'?l.note.slice(0,200):''
+      ...l,id:l.id||uid(),t:l.t,s:num(l.s),w:num(l.w),r:typeof l.r==='number'?l.r:null,weeklyReset:!!l.weeklyReset,note:typeof l.note==='string'?l.note.slice(0,200):''
     })).filter(l=>l.s!==null||l.w!==null).sort((a,b)=>a.t-b.t);
     return out;
   });
@@ -595,103 +604,195 @@ function setSync(mode){
   const el=$('syncPill');
   el.textContent={cloud:'☁ 已同步到 Firebase，換部機登入同一 Google 帳戶就睇到',signin:'登入 Google 就可以跨裝置同步',local:'記錄存喺呢個瀏覽器入面',error:'暫時同步唔到，先存喺呢個瀏覽器',loading:'連緊 Firebase…',full:'雲端位滿咗，請匯出備份再清走舊記錄'}[mode]||'';
 }
-function persist(){
+/* Manual writes are intent journals, not 600 ms whole-state snapshots. */
+const Manual=window.QuotaManualSync;
+const localLock=window.QuotaRuntime.key('quota-tracker-v2-local-v1');
+let hand=null, checkpoint=null,writerSeed=0;
+function uidWriter(){return 'w'+(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Array.from(crypto.getRandomValues(new Uint32Array(4))).join(''))+(++writerSeed);}
+function redrawManual(x){
+  const y=normalize(Manual.copy(x));if(!y)throw Error('無效嘅額度記錄，冇寫入');
+  if(Manual.same(checkpoint,y)&&Manual.same(state,y))return;
+  state=y;checkpoint=Manual.copy(y);viewOffset=0;render();prefill();
+}
+function initHand(kind,id,seed){
+  const scope=kind+':'+(id||'browser');
+  if(hand&&hand.scope===scope)return hand;
+  clearTimeout(saveTimer);
+  hand={kind,scope,seed:Manual.copy(seed),journal:new Manual.Journal(localStorage,window.QuotaRuntime.key(scope),uidWriter()),remote:null,busy:false,loaded:false};
+  checkpoint=Manual.copy(seed);return hand;
+}
+function rememberManualOwner(s){try{localStorage.setItem(window.QuotaRuntime.key('quota-manual-v2-last-owner'),s);}catch{}}
+function lastManualOwner(){try{return localStorage.getItem(window.QuotaRuntime.key('quota-manual-v2-last-owner'))||localStorage.getItem(window.QuotaRuntime.key('quota-agent-last-source'))&&'firebase:'+localStorage.getItem(window.QuotaRuntime.key('quota-agent-last-source'));}catch{return null;}}
+function scopedCache(key){try{return normalize(JSON.parse(localStorage.getItem(window.QuotaRuntime.key('quota-manual-cache:')+key)));}catch{return null;}}
+function cacheShown(h){
+  if(hand!==h)return;
+  if(h.kind!=='local')try{localStorage.setItem(window.QuotaRuntime.key('quota-manual-cache:')+h.scope,JSON.stringify(state));}catch{}
   saveLocal();
-  if((db&&meId)||(fbDb&&fbUser)){clearTimeout(saveTimer);saveTimer=setTimeout(flush,600);}
+}
+function applyRemote(h,base){
+  if(hand!==h)return;
+  h.remote=base;
+  let view;
+  try{h.journal.ack(base.acks);view=Manual.rebase(base,h.journal.entries());}
+  catch(e){setSync('error');throw e;}
+  redrawManual(view.state);
+  cacheShown(h);h.loaded=true;
+  return view.dirty;
+}
+function localBase(h){
+  const raw=localStorage.getItem(LS_KEY);
+  const acks=JSON.parse(localStorage.getItem(window.QuotaRuntime.key('quota-manual-acks:')+h.scope)||'{}');
+  return {state:raw?JSON.parse(raw):h.seed,acks};
+}
+async function localOperation(h,write){
+  const work=()=>{
+    if(hand!==h)return;
+    const base=localBase(h);
+    const ps=h.journal.entries();const out=Manual.rebase(base,ps);
+    if(write&&out.dirty){
+      localStorage.setItem(LS_KEY,JSON.stringify(out.state));
+      localStorage.setItem(window.QuotaRuntime.key('quota-manual-acks:')+h.scope,JSON.stringify(out.acks));
+      h.journal.ack(out.acks);
+    }
+    redrawManual(out.state);
+  };
+  // Both the manual and agent local mirrors use exactly this lock name.
+  if(navigator.locks?.request)await navigator.locks.request(localLock,work);else work();
+}
+function scheduleFlush(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,600);}
+function persist(){
+  if(!hand)initHand('local',null,checkpoint||state);
+  const h=hand;
+  try{
+    const delta=Manual.diff(checkpoint||h.seed,state);checkpoint=Manual.copy(state);
+    if(!delta)return;
+    const durable=h.journal.put(delta);
+    if(durable===false)setSync('error'); // memory is retained for this tab
+    if(h.kind==='local'){localOperation(h,true).catch(()=>setSync('error'));return;}
+    if(h.kind==='embedded'&&!h.db?.runTransaction){cacheShown(h);setSync('local');return;}
+    cacheShown(h);setSync('loading');scheduleFlush();
+  }catch(e){setSync('error');}
 }
 async function flush(){
-  if(!((db&&meId)||(fbDb&&fbUser)))return;
-  if(saving){again=true;return;}
-  saving=true;
+  const h=hand;if(!h)return;
+  if(h.kind==='local'){try{await localOperation(h,true);}catch{setSync('error');}return;}
+  if(!h.loaded||!h.ref||!h.db?.runTransaction||h.busy)return;
+  h.busy=true;let succeeded=false;
   try{
-    if(fbDb&&fbUser){
-      await fbDb.collection('users').doc(fbUser.uid).collection('apps').doc('quotaTracker')
-        .set({json:JSON.stringify(state),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    }else{
-      await db.doc('data/users/'+meId+'/tracker').set({json:JSON.stringify(state),updatedAt:Date.now()});
-    }
-    setSync('cloud');
-  }catch(e){
-    const c=e&&e.code;
-    if(c==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));
-      try{
-        if(fbDb&&fbUser)await fbDb.collection('users').doc(fbUser.uid).collection('apps').doc('quotaTracker')
-          .set({json:JSON.stringify(state),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-        else await db.doc('data/users/'+meId+'/tracker').set({json:JSON.stringify(state),updatedAt:Date.now()});
-        setSync('cloud');
-      }catch(e2){setSync('error');}}
-    else if(c==='resource-exhausted'||c==='quota_exceeded'||(c==='invalid_argument'&&JSON.stringify(state).length>240000))setSync('full');
-    else setSync('error');
+    const pending=h.journal.entries();
+    if(!pending.length){return;}
+    const out=await Manual.commit(h.db,h.ref,h.seed,pending,h.stamp,()=>hand===h,!h.everExisted);
+    if(hand!==h)return;
+    // If a newer server snapshot already includes these watermarks, it wins
+    // (there may also be unrelated concurrent agent records in that snapshot).
+    const observed=h.remote;
+    const already=observed&&pending.every(([,p])=>(observed.acks[p.w]||0)>=p.n);
+    const remains=applyRemote(h,already?observed:out);
+    setSync(remains?'loading':'cloud');succeeded=true;
+  }catch(e){if(hand===h)setSync(['resource-exhausted','quota_exceeded'].includes(e.code)?'full':'error');}
+  finally{
+    h.busy=false;
+    if(succeeded&&hand===h&&h.journal.entries().length)scheduleFlush();
   }
-  saving=false;
-  if(again){again=false;flush();}
+}
+function notifyIdentity(kind,id,ref){
+  if(typeof window.quotaAgentIdentity!=='function')return;
+  Promise.resolve(window.quotaAgentIdentity(kind,id,ref,kind==='unavailable'?[]:state.trackers)).catch(()=>setSync('error'));
+}
+async function attachManual(h,store,ref,stamp,live){
+  h.db=store;h.ref=ref;h.stamp=stamp;
+  const ingest=(snap)=>{
+    if(hand!==h||snap.metadata?.hasPendingWrites)return;
+    // Never replace an acknowledged view with an older offline cache.
+    if(h.serverSeen&&snap.metadata?.fromCache)return;
+    if(!snap.metadata?.fromCache)h.serverSeen=true;
+    const parsed=Manual.parseDoc(snap);
+    if(parsed)h.everExisted=true;
+    if(!parsed&&h.everExisted&&!snap.metadata?.fromCache)throw Error('雲端文件已移除；唔會還原舊快照');
+    if(!parsed&&snap.metadata?.fromCache)return; // cache miss is not an empty db
+    const base=parsed||{state:h.seed,acks:{}};
+    const remains=applyRemote(h,base);
+    setSync(remains?'loading':(h.db?.runTransaction?'cloud':'local'));
+    if(remains&&h.db?.runTransaction&&!h.busy)scheduleFlush();
+  };
+  // Subscribe even if an initial offline get fails; reconnect will deliver a
+  // fresh server snapshot. Never let an async initial get replace later data.
+  let observed=0;
+  if(live)fbUnsub=ref.onSnapshot(s=>{observed++;try{ingest(s);}catch{if(hand===h)setSync('error');}},()=>{if(hand===h)setSync('error');});
+  try{const snap=await ref.get();if(observed===0)ingest(snap);}
+  catch{if(hand===h)setSync('error');}
+}
+function selectOwner(kind,id){
+  const key=kind+':'+id,prev=lastManualOwner();
+  const prior=scopedCache(key);
+  // Keep the guest's independent local workspace for an eventual sign out.
+  if(hand?.kind==='local'&&(!prev||prev==='local:browser'))try{localStorage.setItem(window.QuotaRuntime.key('quota-manual-cache:local:browser'),JSON.stringify(state));}catch{}
+  // Unlabelled v1 data can bootstrap the first account but is never exported
+  // into a different, newly selected identity. Existing server data always wins.
+  const seed=prior||(prev&&prev!==key?defaultState():Manual.copy(state));
+  if(prev!==key&&prev&&!prior)redrawManual(seed);
+  const h=initHand(kind,id,seed);rememberManualOwner(key);
+  if(kind==='firebase')try{localStorage.setItem(window.QuotaRuntime.key('quota-agent-last-source'),id);}catch{}
+  return h;
 }
 async function connect(){
-  if(window.claude&&typeof window.claude.use==='function'){
+  const host=window.QuotaRuntime.claude();
+  if(host&&typeof host.use==='function'){
     setSync('loading');
     try{
-      const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
-      if(!d||!u){return connectFirebase();}
-      const id=await u.id();
-      if(!id){return connectFirebase();}
-      const snap=await d.doc('data/users/'+id+'/tracker').get();
-      db=d;meId=id;
-      $('cloudBtn').hidden=true;
-      if(snap.exists){
-        const body=snap.data()||{};
-        let parsed=null;try{parsed=normalize(JSON.parse(body.json));}catch(e){}
-        if(parsed){state=parsed;saveLocal();viewOffset=0;render();prefill();}
-        setSync('cloud');
-      }else{
-        if(state.trackers.some(t=>t.logs.length))await flush();else setSync('cloud');
-      }
-      return;
-    }catch(e){db=null;meId=null;}
+      const [d,u]=await Promise.all([host.use('db'),host.use('user')]);
+      if(!d||!u)return connectFirebase();
+      const id=await u.id();if(!id)return connectFirebase();
+      db=d;meId=id;const h=selectOwner('embedded',id);$('cloudBtn').hidden=true;
+      await attachManual(h,d,d.doc('data/users/'+id+'/tracker'),()=>Date.now(),false);
+      if(hand===h)notifyIdentity('embedded',id,null);
+      // Older embedded SDKs expose only get/set. Keep edits local instead of
+      // pretending an unconditional write can preserve concurrent records.
+      if(!d.runTransaction)setSync('local');return;
+    }catch{db=null;meId=null;}
   }
-  connectFirebase();
+  return connectFirebase();
 }
-function firebaseDoc(){
-  return fbDb.collection('users').doc(fbUser.uid).collection('apps').doc('quotaTracker');
-}
+function firebaseDoc(){return fbDb.collection('users').doc(fbUser.uid).collection('apps').doc(window.QuotaRuntime.docName);}
+let authGeneration=0;
 async function connectFirebase(){
-  if(!window.firebase){setSync('local');return;}
+  const firebase=window.QuotaRuntime.firebase();
+  if(!firebase){setSync('local');notifyIdentity('local',null,null);return;}
   try{
     if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
     fbAuth=firebase.auth();fbDb=firebase.firestore();
     await fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     fbAuth.onAuthStateChanged(async user=>{
-      fbUser=user||null;
+      const generation=++authGeneration;const prev=fbUser;fbUser=user||null;
       if(fbUnsub){fbUnsub();fbUnsub=null;}
-      if(!fbUser){
-        $('cloudBtn').hidden=false;$('cloudBtn').textContent='登入同步';
-        setSync('signin');return;
-      }
-      $('cloudBtn').hidden=false;$('cloudBtn').textContent='登出同步';
-      setSync('loading');
-      try{
-        const ref=firebaseDoc();
-        const snap=await ref.get();
-        if(snap.exists){
-          const body=snap.data()||{};
-          let parsed=null;try{parsed=normalize(JSON.parse(body.json));}catch(e){}
-          if(parsed){state=parsed;saveLocal();viewOffset=0;render();prefill();}
-        }else{
-          await ref.set({json:JSON.stringify(state),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      if(!user){
+        const previousOwner=lastManualOwner();
+        if(prev||(previousOwner&&previousOwner!=='local:browser')){
+          const guest=scopedCache('local:browser')||defaultState();
+          redrawManual(guest);initHand('local',null,guest);saveLocal();
+          rememberManualOwner('local:browser');
         }
-        setSync('cloud');
-        fbUnsub=ref.onSnapshot(s=>{
-          if(!s.exists)return;
-          const body=s.data()||{};
-          let parsed=null;try{parsed=normalize(JSON.parse(body.json));}catch(e){}
-          if(!parsed)return;
-          if(JSON.stringify(parsed)===JSON.stringify(state))return;
-          state=parsed;saveLocal();viewOffset=0;render();prefill();setSync('cloud');
-        },()=>setSync('error'));
-      }catch(e){setSync('error');}
+        $('cloudBtn').hidden=false;$('cloudBtn').textContent='登入同步';
+        setSync('signin');notifyIdentity('local',null,null);return;
+      }
+      const h=selectOwner('firebase',user.uid);
+      $('cloudBtn').hidden=false;$('cloudBtn').textContent='登出同步';setSync('loading');
+      try{
+        const apps=fbDb.collection('users').doc(user.uid).collection('apps');
+        // Switch agent scope synchronously before any asynchronous cloud read.
+        notifyIdentity('firebase',user.uid,apps);
+        await attachManual(h,fbDb,apps.doc(window.QuotaRuntime.docName),()=>firebase.firestore.FieldValue.serverTimestamp(),true);
+        if(generation===authGeneration&&hand===h)notifyIdentity('firebase',user.uid,apps);
+      }catch{if(generation===authGeneration){setSync('error');notifyIdentity('unavailable',null,null);}}
     });
-  }catch(e){fbAuth=null;fbDb=null;fbUser=null;setSync('error');}
+  }catch{fbAuth=fbDb=fbUser=null;setSync('error');notifyIdentity('unavailable',null,null);}
 }
+function localChanged(){const h=hand;if(h?.kind==='local')localOperation(h,false).catch(()=>setSync('error'));}
+window.addEventListener('quota:local-write',localChanged);
+window.addEventListener('storage',e=>{if(e.key===LS_KEY)localChanged();});
+window.addEventListener('online',()=>{if(hand?.journal.entries().length)flush();});
 async function cloudAction(){
+  const firebase=window.QuotaRuntime.firebase();if(!firebase){toast('本機模式，未連接雲端');return;}
   if(!fbAuth){await connectFirebase();}
   if(!fbAuth)return;
   if(fbAuth.currentUser){
@@ -710,7 +811,7 @@ async function cloudAction(){
 }
 $('cloudBtn').addEventListener('click',cloudAction);
 async function connectDownloads(){
-  try{if(window.claude&&typeof window.claude.use==='function')dl=await window.claude.use('downloads');}catch(e){dl=null;}
+  try{const host=window.QuotaRuntime.claude();if(host&&typeof host.use==='function')dl=await host.use('downloads');}catch(e){dl=null;}
 }
 async function saveFile(name,data){
   if(dl){
@@ -1291,10 +1392,10 @@ $('sImp').addEventListener('change',e=>{
 });
 
 /* ---------- overview (總覽) ---------- */
-function readView(){try{const v=localStorage.getItem('quota-tracker-view');if(v==='detail'||v==='overview')return v;}catch(e){}return 'overview';}
+function readView(){try{const v=localStorage.getItem(window.QuotaRuntime.key('quota-tracker-view'));if(v==='detail'||v==='overview')return v;}catch(e){}return 'overview';}
 function setView(v){
   view=v;
-  try{localStorage.setItem('quota-tracker-view',v);}catch(e){}
+  try{localStorage.setItem(window.QuotaRuntime.key('quota-tracker-view'),v);}catch(e){}
   $('overviewView').hidden=v!=='overview';
   $('detailView').hidden=v!=='detail';
   document.querySelectorAll('#vtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
@@ -1431,7 +1532,7 @@ function gRow(label,v,pace,warn,resetTxt,title){
     '<div class="gbar"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
     (pace!==null?'<div class="gk" style="left:'+clamp(pace,0,100)+'%"></div>':'')+'</div></div>';
 }
-function glanceCollapsed(){try{return localStorage.getItem('quota-tracker-glance')==='0';}catch(e){return false;}}
+function glanceCollapsed(){try{return localStorage.getItem(window.QuotaRuntime.key('quota-tracker-glance'))==='0';}catch(e){return false;}}
 function renderGlance(now){
   const collapsed=glanceCollapsed();
   $('glance').classList.toggle('collapsed',collapsed);
@@ -1463,7 +1564,7 @@ function renderGlance(now){
 }
 $('glanceToggle').addEventListener('click',()=>{
   const next=!glanceCollapsed();
-  try{localStorage.setItem('quota-tracker-glance',next?'0':'1');}catch(e){}
+  try{localStorage.setItem(window.QuotaRuntime.key('quota-tracker-glance'),next?'0':'1');}catch(e){}
   renderGlance(Date.now());
 });
 $('glance').addEventListener('click',e=>{const el=e.target.closest('[data-go]');if(el)goTo(el.dataset.go);});
@@ -1474,6 +1575,7 @@ $('glance').addEventListener('keydown',e=>{
 
 /* ---------- boot ---------- */
 state=normalize(loadLocal())||defaultState();
+initHand('local',null,state);
 view=readView();setView(view);prefill();setSync('local');
 connect();connectDownloads();
 setInterval(()=>{if(!document.hidden){render();}},30000);

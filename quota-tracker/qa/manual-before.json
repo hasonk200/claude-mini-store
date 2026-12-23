@@ -1,0 +1,85 @@
+{
+  "fixture_only": true,
+  "network": "localhost only",
+  "manual": [
+    {
+      "width": 1280,
+      "trial": 1,
+      "input_ui_ms": 755.5,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 1280,
+      "trial": 2,
+      "input_ui_ms": 443.0,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 1280,
+      "trial": 3,
+      "input_ui_ms": 526.9,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 1,
+      "input_ui_ms": 479.5,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 2,
+      "input_ui_ms": 507.7,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    },
+    {
+      "width": 390,
+      "trial": 3,
+      "input_ui_ms": 451.1,
+      "new_records": 5,
+      "retained_originals": 5,
+      "remote_requests_sent": 0,
+      "stubbed_hosts": [
+        "fonts.googleapis.com",
+        "www.gstatic.com"
+      ],
+      "uncaught_page_errors": []
+    }
+  ],
+  "chromium": "156.0.8078.79"
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "runId": "replace-with-the-owner-run-id",
+  "records": [
+    {"trackerId":"gpt-plus","weekly":{"value":80,"mode":"remaining"},"short":{"value":93,"mode":"remaining"},"observedAt":"2026-12-23T12:05:00-05:00","resetAt":"2026-12-23T13:50:00-05:00"},
+    {"trackerId":"muse","weekly":{"value":7,"mode":"used"},"short":null,"observedAt":"2026-12-23T12:05:00-05:00"}
+  ]
+}
