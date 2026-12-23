@@ -4,7 +4,7 @@
 
 ## 上線前的停步線
 
-1. 在 Firebase Console 確認選中 **dicky-quota-tracker-2026**，比對目前已發佈的 Firestore Rules；repo 內的 firebase-shared/firestore.rules 是樣板，不等於正式規則。OnTime 用戶文件只應准登入的本人讀寫。再到 **dicky-orbit-notes-2026** 核實客戶端**不可**讀寫 ontimeAiOAuth 及 ontimeAiUsers（包括所有子集合），也沒有較廣的通配規則授權。如果其中一項未核實，**不要部署或授權 AI**。本配置不會覆寫 Orbit 的現有規則。
+1. 在 Firebase Console 確認選中 **dicky-quota-tracker-2026**，比對目前已發佈的 Firestore Rules；repo 內的 firebase-shared/firestore.rules 是樣板，不等於正式規則。OnTime 用戶文件只應准登入的本人讀寫。再到 **dicky-orbit-notes-2026**，在 Firestore 資料庫選單選 **ontime-ai**（不是 (default)），核實規則全部拒絕客戶端讀寫；ontimeAiOAuth 及 ontimeAiUsers 只存在這個資料庫。Orbit 筆記所在的 (default) 不屬 AI 後端範圍。如果其中一項未核實，**不要部署或授權 AI**。本配置不會覆寫 Orbit 的現有規則。
 2. 檢查正式前端的程式來源。GitHub Pages 以 origin 而非路徑隔離，同一帳戶的其他 Pages 也屬同一 origin。不要在同源託管不受信任的程式；需要更嚴格隔離就先部署自己的獨立 HTTPS 網域、更新 consentPage、Firebase Authorized Domains、CSP 與實機驗證。CORS 並非用戶授權。
 3. 決定是否接受以下 **IAM 殘餘風險**，並對 runtime identity 的最小權限及帳單作獨立審核。Firestore Admin SDK 繞過客戶端 Rules；縮窄資源庫函式的路徑，不等於 Google IAM 真的只准寫兩個文件。接受不了資料庫層權限，就不要啟用此版本；日後可另作獨立資料庫或以已驗證的用戶身分中介。
 4. 先跑全部本地與 emulator 測試，才考慮正式操作。此 codebase 名為 **ontime-ai**，只匯出 **ontimeApi**。勿用泛用 deploy、--force 或順便部署 rules、hosting 或其他 Functions。單獨 codebase 可避免 Firebase 嘗試刪除同一專案其他函式。詳見 [Firebase 多 codebase 官方說明](https://firebase.google.com/docs/functions/organize-functions)。
@@ -17,6 +17,13 @@
 - 應用層只有驗證後的 UID 可用，拒絕客戶端自報 UID/文件路徑。OnTime repository 只會操作 users/{uid}/apps/ontime 或 ontime-photo-{mealId}；OAuth、grant、操作日誌及備份屬 Orbit。Firestore 不支援跨兩專案單一交易。
 - [Google：Firestore IAM 所需權限及限制](https://firebase.google.com/docs/firestore/security/iam) · [Firebase 驗證 ID token](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [檢查已撤回登入](https://firebase.google.com/docs/auth/admin/manage-sessions)。
 - Orbit 的短效 OAuth 文件有 expireAt；運作時**立即**拒絕過期資料。若開啟 [Firestore TTL](https://firebase.google.com/docs/firestore/ttl)，只針對獨立 collection group **ontimeAi_requests / ontimeAi_codes / ontimeAi_tokens**，勿套用到一般名稱或 Orbit 其他功能。TTL 實體刪除有延遲及費用；這不是即時撤銷機制。
+
+## 獨立資料庫（部署前先建立）
+
+- AI 的授權、操作日誌、回條及備份全部存於 dicky-orbit-notes-2026 內名為 **ontime-ai** 的 Firestore 資料庫（Native、Standard、northamerica-northeast2），與 Orbit 筆記的 (default) 分開。資料庫不存在時請求會失敗，不會退回 (default)。
+- 規則選全部拒絕客戶端（正式版模式），後端以 Admin SDK 存取。
+- runtime identity 在 Orbit 專案的自訂 role 必須加 IAM 條件：`resource.name == "projects/dicky-orbit-notes-2026/databases/ontime-ai"`。Google Cloud Console 介面不會按此條件攔截，授權後要用後端身份實測讀取 (default) 會被拒。
+- 具名資料庫沒有 Firestore 免費額度，讀寫與儲存按用量收費。
 
 ## 兩步手動部署
 
