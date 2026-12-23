@@ -257,7 +257,7 @@ async function status(id){
   const wanted=id||await read('meta',s);assertCurrent(n);
   const r=wanted?await read('runs',[s,wanted]):null;assertCurrent(n);
   if(id&&!r)fail('搵唔到本輪收據');
-  return {...C.status(r),syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
+  return {...C.status(r),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
 }
 async function process(d,write){
   C.envelope(d);await ready;const s=scope,n=identity;
@@ -308,27 +308,41 @@ if(isOwner||isAgent)window.addEventListener('DOMContentLoaded',()=>{
   startAgentOnly().catch(e=>{msg=cleanErr(e);doneReady();});
 });
 function mountOwner(){
-  // Separate opt-in control plane. The regular tracker has zero extra UI.
+  // Separate opt-in control plane; no run is opened until the owner clicks.
   document.title='Quota Tracker · 持有人開輪';
-  const main=document.createElement('main');main.id='quota-agent-root';main.className='qa-page';
+  const main=document.createElement('main');main.id='quota-agent-root';main.className='qa-page qa-owner-page';
+  const header=document.createElement('header');header.className='qa-head';
+  const label=document.createElement('div');
+  const kicker=document.createElement('p');kicker.className='qa-kicker';kicker.textContent='QUOTA TRACKER / OWNER';
   const title=document.createElement('h1');title.textContent='開始一輪額度更新';
-  const hint=document.createElement('p');hint.textContent='由你開輪，程式只可填入本輪未完成項目。首次使用請先喺原有主頁設定追蹤項目及登入。';
-  const summary=document.createElement('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');
-  const open=Object.assign(document.createElement('button'),{type:'button',textContent:'開啟／繼續本輪',className:'btn'});
-  const next=Object.assign(document.createElement('button'),{type:'button',textContent:'開始下一輪',className:'btn',hidden:true});
-  const home=document.createElement('a'),back=new URL(location.href);back.searchParams.delete('mode');home.href=back.href;home.textContent='返回原有主頁';
+  const hint=document.createElement('p');hint.className='qa-intro';hint.textContent='先核對本輪，然後揀繼續或者開下一輪。';
+  label.append(kicker,title,hint);
+  const home=document.createElement('a'),back=new URL(location.href);back.searchParams.delete('mode');home.href=back.href;home.textContent='返回主頁';home.className='btn ghost';
+  header.append(label,home);
+  const round=window.QuotaRoundDisplay.roundSummary('owner');
+  const summary=document.createElement('p');summary.className='qa-owner-notice';summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');
+  const actions=document.createElement('section');actions.className='qa-owner-actions';actions.setAttribute('aria-label','開輪操作');
+  const actionText=document.createElement('div');const actionTitle=document.createElement('h2');actionTitle.textContent='下一步';
+  const actionHelp=document.createElement('p');actionHelp.textContent='程式只會記錄本輪未完成項目。首次使用請先喺主頁設定追蹤項目及登入。';actionText.append(actionTitle,actionHelp);
+  const buttons=document.createElement('div');buttons.className='qa-actions';
+  const open=Object.assign(document.createElement('button'),{type:'button',textContent:'開啟／繼續本輪',className:'btn primary'});
+  const next=Object.assign(document.createElement('button'),{type:'button',textContent:'開始下一輪',className:'btn primary',hidden:true});
   open.dataset.testid='agent-open-round';next.dataset.testid='agent-new-round';
-  main.append(title,hint,summary,open,document.createTextNode(' '),next,document.createTextNode(' '),home);document.body.append(main);
+  buttons.append(open,next);actions.append(actionText,buttons);
+  main.append(header,round.panel,actions,summary);document.body.append(main);
   let busy=false;
   async function show(){if(busy)return;const data=await status();if(busy)return;
-    summary.textContent=data.runId?'本輪 '+data.runId+' · '+data.completed+'/'+data.total:'未有進行中嘅批次';
+    round.update(data);
+    summary.textContent=data.runId ? (data.complete?'本輪已完成，可以安全開下一輪。':'本輪未完成，請繼續本輪。') : '未有進行中嘅批次。';
     next.hidden=!data.complete;
+    open.classList.toggle('primary',!data.complete);
   }
   async function start(force){if(busy)return;busy=true;open.disabled=next.disabled=true;
     try{await ownerStart(force);const u=new URL(location.href);u.searchParams.set('mode','agent');location.assign(u);}
     catch(e){summary.textContent='未能開輪：'+cleanErr(e);busy=false;open.disabled=next.disabled=false;}
   }
   open.onclick=()=>start(false);next.onclick=()=>start(true);
-  window.addEventListener('quota:change',()=>show().catch(e=>{summary.textContent=cleanErr(e);}));show().catch(e=>{summary.textContent=cleanErr(e);});
+  const showError=e=>{round.update(null,true);summary.textContent=cleanErr(e);};
+  window.addEventListener('quota:change',()=>show().catch(showError));show().catch(showError);
 }
 })();
