@@ -54,6 +54,83 @@
       month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
     }) + ' ' + (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
   }
+  // Read-only presentation shared by both quota modes. No new storage or write API.
+  const TORONTO='America/Toronto';
+  function torontoTime(value) {
+    if (!value || !Number.isFinite(Date.parse(value))) return '未有紀錄';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone:TORONTO, year:'numeric', month:'2-digit', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
+      timeZoneName:'short'
+    }).formatToParts(new Date(value));
+    const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+    return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second+' '+p.timeZoneName;
+  }
+  function latestObservation(receipts) {
+    const stamps=(receipts||[]).map(r=>r?.observedAt).filter(v=>v&&Number.isFinite(Date.parse(v)));
+    return stamps.reduce((last,v)=>!last||Date.parse(v)>Date.parse(last)?v:last,null);
+  }
+  function roundSummary(prefix) {
+    const panel=tag('section','qa-round-card');
+    panel.setAttribute('aria-label','本輪狀態及時間');
+    const header=tag('div','qa-round-header');
+    const left=tag('div','qa-round-left');
+    const phase=identify(tag('span','qa-round-phase','讀取中'),'qa-'+prefix+'-phase');
+    const short=identify(tag('h2','qa-round-short','未開輪'),'qa-'+prefix+'-short');
+    left.append(phase,short,tag('p','qa-round-caption','本輪識別碼（完整 ID 見下方）'));
+    const progressBox=tag('div','qa-round-progress-box');
+    const count=identify(tag('b','qa-round-count','—'),prefix==='agent'?'agent-progress':'owner-progress');
+    const progress=identify(tag('progress','qa-progress'),prefix==='agent'?'agent-progress-bar':'owner-progress-bar');
+    progress.setAttribute('aria-label','今輪完成進度');progress.max=1;progress.value=0;
+    progressBox.append(tag('span','qa-round-caption','今輪進度'),count,progress);
+    header.append(left,progressBox);
+    const times=tag('div','qa-round-times');
+    const field=(label,id)=>{
+      const box=tag('div','qa-round-time');
+      const value=identify(tag('time','','—'),id);
+      box.append(tag('span','qa-round-caption',label),value);
+      return {box,value};
+    };
+    const opened=field('本輪開啟時間','qa-'+prefix+'-opened');
+    const latest=field('最新已記錄讀數','qa-'+prefix+'-latest');
+    times.append(opened.box,latest.box);
+    const idLine=tag('div','qa-round-id-line');
+    const id=identify(tag('code','qa-round-id','未有進行中嘅輪次'),prefix==='agent'?'agent-run-id':'owner-run-id');
+    const copy=button(prefix+'-copy-run-id','複製 ID');
+    copy.classList.add('qa-copy');copy.disabled=true;
+    const copyStatus=tag('span','qa-copy-status','');copyStatus.setAttribute('role','status');
+    idLine.append(tag('span','qa-round-caption','RUN ID'),id,copy,copyStatus);
+    const note=tag('p','qa-round-note','時間以多倫多（America/Toronto）顯示；最新讀數指來源採集時間，唔係雲端同步時間。');
+    panel.append(header,times,idLine,note);
+    let current=null;
+    copy.addEventListener('click',async()=>{
+      if(!current)return;
+      const value=current;
+      try{await navigator.clipboard.writeText(value);copyStatus.textContent='已複製';}
+      catch{
+        const sel=window.getSelection();
+        if(sel){const range=document.createRange();range.selectNodeContents(id);sel.removeAllRanges();sel.addRange(range);}
+        copyStatus.textContent='請手動複製選取嘅 ID';
+      }
+    });
+    function update(data,unavailable=false){
+      const run=data?.runId||null,done=data?.completed??0,total=data?.total??0;
+      const ended=Boolean(run&&(data?.complete||(total>0&&done===total)));
+      const previous=current;current=run;
+      if(previous!==current)copyStatus.textContent='';
+      panel.dataset.phase=unavailable?'unknown':!run?'empty':ended?'complete':'pending';
+      phase.textContent=unavailable?'未核實':!run?'未開輪':ended?'全部完成':'更新進行中';
+      short.textContent=unavailable?'未核實':run?'#'+run.slice(-8).toUpperCase():'未有輪次';
+      count.textContent=run?done+'/'+total:'—';
+      progress.max=Math.max(1,total);progress.value=run?done:0;
+      const showTime=(el,v)=>{el.textContent=run?torontoTime(v):'—';if(run&&v&&Number.isFinite(Date.parse(v)))el.dateTime=v;else el.removeAttribute('datetime');};
+      showTime(opened.value,data?.createdAt);showTime(latest.value,latestObservation(data?.receipts));
+      id.textContent=run|| (unavailable?'未核實':'未有進行中嘅輪次');
+      copy.disabled=!run;return ended;
+    }
+    return {panel,update};
+  }
+  globalThis.QuotaRoundDisplay=Object.freeze({roundSummary,torontoTime,latestObservation});
   function describeReceipt(r, name) {
     return [
       'STATUS: SUCCESS','TRACKER: ' + name,
@@ -146,8 +223,20 @@
     controls.append(put);
     const tip = region(ref('row-result',id),'qa-fine','');
     tip.setAttribute('aria-live','polite');
+    const receiptWrap=tag('div','qa-receipt-wrap');receiptWrap.hidden=true;
+    const glance=tag('div','qa-receipt-glance');
+    const metric=(label,kind)=>{
+      const box=tag('div','qa-receipt-metric');
+      const value=identify(tag('b','','—'),ref(kind,id));
+      box.append(tag('span','qa-round-caption',label),value);return {box,value};
+    };
+    const weekMetric=metric('每週已用','summary-weekly');
+    const shortMetric=metric('短期已用','summary-short');
+    const observedMetric=metric('讀數時間（多倫多）','summary-observed');
+    glance.append(weekMetric.box,shortMetric.box,observedMetric.box);
     const rec = identify(tag('pre','qa-receipt'),ref('receipt',id)); rec.hidden = true;
-    row.append(info,controls,tip,rec);
+    receiptWrap.append(glance,tag('p','qa-machine-label','完整機器收據'),rec);
+    row.append(info,controls,tip,receiptWrap);
     let stamp = null, serial = 0, timer, busy = false, done = false;
     const record = () => {
       const obj = {trackerId:id,observedAt:stamp || new Date().toISOString()};
@@ -203,12 +292,16 @@
       if (r) {
         row.dataset.state = 'done'; status.textContent = conflict ? '已鎖定 · 有衝突' : '已記錄 · 已鎖定';
         if (!rec.textContent) {tip.textContent=''; clearTimeout(timer); serial++;}
-        rec.hidden=false; rec.textContent=describeReceipt(r,t.name) + (conflict ? '\nCONFLICT: ' + conflict : '');
+        receiptWrap.hidden=false;rec.hidden=false;
+        weekMetric.value.textContent=percentage(r.weeklyUsed);
+        shortMetric.value.textContent=percentage(r.shortUsed);
+        observedMetric.value.textContent=torontoTime(r.observedAt);
+        rec.textContent=describeReceipt(r,t.name) + (conflict ? '\nCONFLICT: ' + conflict : '');
         // Leave the receipt and tracker identity visible; completed rows no longer need input focus.
         controls.hidden=true;
       } else {
         row.dataset.state = done ? 'locked' : 'pending';
-        controls.hidden=false; rec.hidden=true; rec.textContent='';
+        controls.hidden=false;receiptWrap.hidden=true;rec.hidden=true;rec.textContent='';
         status.textContent=done?'已鎖定':'待記錄';
       }
     }
@@ -301,17 +394,11 @@
     const head=tag('header','qa-head');
     const label=tag('div');
     label.append(tag('p','qa-kicker','QUOTA TRACKER  /  AGENT'),tag('h1','','AI 協作模式'),tag('p','qa-intro','只填待辦，睇到收據就停。'));
-    const block=tag('div','qa-badge');
-    const count=identify(tag('b','','—'),'agent-progress');
-    block.append(tag('span','','今輪進度'),count);head.append(label,block);
     const roundLink=identify(tag('a','btn ghost','開新一輪'),'agent-open-round-link');
     const ownerUrl=new URL(location.href);ownerUrl.searchParams.set('mode','owner');roundLink.href=ownerUrl.href;
     roundLink.setAttribute('aria-label','開新一輪，前往持有人開輪頁');
-    const bar=identify(tag('progress','qa-progress'),'agent-progress-bar');bar.setAttribute('aria-label','今輪完成進度');bar.max=1;bar.value=0;
-    const strip=tag('div','qa-strip');const code=identify(tag('code','','—'),'agent-run-id');
-    strip.append(tag('span','','RUN ID'),code,roundLink);
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) strip.append(tag('small','qa-zone','重設鐘點：'+tz));
+    head.append(label,roundLink);
+    const round=roundSummary('agent');
     const notice=region('agent-notice','qa-notice','讀取今輪…');notice.setAttribute('role','status');
     const complete=identify(tag('pre','qa-finish'),'agent-completion');complete.hidden=true;complete.setAttribute('role','status');
     const rows=identify(tag('div','qa-rows'),'agent-rows');rows.setAttribute('aria-label','追蹤項目');
@@ -319,7 +406,7 @@
     let activeRun=null, revision=0, trackersKey='', cards=new Map();
     const batch=makeBatch(hooks); const history=makeHistory(quota);
     const foot=tag('p','qa-foot','只提供新增同查詢。唔會刪除、重設額度或者改設定。');
-    root.replaceChildren(head,bar,strip,notice,complete,rows,batch.section,history,foot);
+    root.replaceChildren(head,round.panel,notice,complete,rows,batch.section,history,foot);
     async function refresh(){
       const seq=++revision;
       try {
@@ -340,8 +427,7 @@
         }
         const map=new Map(rlist.map(r=>[r.trackerId,r]));
         for(const [id,c] of cards)c.update(map.get(id),ended,data?.conflicts?.[id]);
-        count.textContent=run?done+'/'+total:'—';bar.max=Math.max(1,total);bar.value=done;
-        code.textContent=run||'未有進行中嘅輪次';
+        round.update(data);
         complete.hidden=!ended;
         if(ended){
           complete.textContent='TASK_COMPLETE\nSUCCESS: '+done+'/'+total+'\nDUPLICATES: 0\nSTOP_ALL_ACTIONS';
@@ -357,7 +443,7 @@
       }catch(e){
         if(seq!==revision)return;
         activeRun=null; cards.clear();trackersKey='';rows.replaceChildren();
-        count.textContent='—'; code.textContent='未核實';bar.value=0;complete.hidden=true;batch.update(null,false);
+        round.update(null,true);complete.hidden=true;batch.update(null,false);
         output(notice,'暫時讀唔到收據：'+getMessage(e)+'。唔好重交。','error');
       }
     }

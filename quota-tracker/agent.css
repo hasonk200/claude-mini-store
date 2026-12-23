@@ -102,3 +102,54 @@
   .qa-intro{font-size:14px}
 }
 @media (max-width:300px){.qa-controls{grid-template-columns:1fr}.qa-na{grid-column:auto;grid-row:auto}}
+
+/* Owner/agent-only round identity, actual recorded observation time, readable receipts. */
+.qa-page .qa-head{align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.qa-page .qa-head>a{flex:none;white-space:nowrap}
+.qa-round-card{background:var(--qa-paper);border:1px solid var(--qa-rule);border-radius:14px;padding:clamp(14px,2.5vw,24px);margin:0 0 16px}
+.qa-round-card[data-phase="complete"]{border-inline-start:4px solid var(--qa-good)}
+.qa-round-card[data-phase="pending"]{border-inline-start:4px solid var(--qa-blue)}
+.qa-round-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.qa-round-left,.qa-round-progress-box{min-width:0}
+.qa-round-phase{font-size:12px;font-weight:700;display:inline-block;padding:3px 8px;border-radius:999px;color:var(--qa-blue);background:var(--qa-soft)}
+.qa-round-card[data-phase="complete"] .qa-round-phase{color:var(--qa-good);background:transparent;border:1px solid var(--qa-good)}
+.qa-round-short{font:750 clamp(24px,4vw,36px)/1.2 var(--num,system-ui),sans-serif;margin:6px 0;color:var(--qa-ink);letter-spacing:.03em}
+.qa-round-caption{display:block;font-size:12px;color:var(--qa-dim);font-weight:500;margin:0}
+.qa-round-progress-box{min-width:112px;text-align:right}
+.qa-round-count{display:block;font:760 clamp(26px,5vw,48px)/1.05 var(--num,system-ui),sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.qa-round-progress-box .qa-progress{margin:8px 0 0;height:6px}
+.qa-round-card[data-phase="complete"] .qa-progress{color:var(--qa-good)}
+.qa-round-card[data-phase="complete"] .qa-progress::-webkit-progress-value{background:var(--qa-good)}
+.qa-round-card[data-phase="complete"] .qa-progress::-moz-progress-bar{background:var(--qa-good)}
+.qa-round-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 12px}
+.qa-round-time{border:1px solid var(--qa-rule);border-radius:9px;padding:10px 12px;min-width:0}
+.qa-round-time time{display:block;font:650 clamp(16px,2.1vw,24px)/1.4 var(--num,system-ui),sans-serif;font-variant-numeric:tabular-nums;margin-top:5px;overflow-wrap:anywhere}
+.qa-round-id-line{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;border-top:1px solid var(--qa-rule);padding-top:12px}
+.qa-round-id{font:12px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:var(--qa-ink);flex:1 1 260px;min-width:0}
+.qa-copy{font-size:12px;min-height:34px;padding:6px 10px}
+.qa-copy-status,.qa-round-note,.qa-owner-notice{font-size:12px;color:var(--qa-dim)}
+.qa-round-note{margin:10px 0 0}
+.qa-owner-page{max-width:850px!important}
+.qa-owner-actions{background:var(--qa-paper);border:1px solid var(--qa-rule);border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.qa-owner-actions h2{font-size:18px;margin:0 0 4px}
+.qa-owner-actions p{font-size:13px;color:var(--qa-dim);margin:0;max-width:430px}
+.qa-owner-actions .qa-actions{margin-top:4px}
+.qa-owner-notice{margin:12px 0}
+.qa-receipt-wrap{grid-column:2;grid-row:1/span 2;min-width:0}
+.qa-receipt-glance{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.65fr);gap:8px;margin-bottom:10px}
+.qa-receipt-metric{border:1px solid var(--qa-rule);border-radius:8px;padding:9px 10px;min-width:0}
+.qa-receipt-metric b{display:block;color:var(--qa-ink);font:700 19px/1.4 var(--num,system-ui),sans-serif;overflow-wrap:anywhere;margin-top:3px}
+.qa-receipt-metric:last-child b{font-size:15px;font-weight:650}
+.qa-machine-label{font-size:11px;color:var(--qa-dim);margin:4px 0;font-weight:650}
+.qa-receipt-wrap .qa-receipt{background:var(--bg);border:1px solid var(--qa-rule);border-radius:7px;padding:8px 10px;font-size:11px;line-height:1.55}
+@media (max-width:990px){.qa-receipt-wrap{grid-column:1;grid-row:auto}}
+@media (max-width:620px){
+  .qa-round-card{padding:14px}
+  .qa-round-header{gap:8px}
+  .qa-round-times{grid-template-columns:1fr;gap:7px;margin:12px 0}
+  .qa-copy{min-height:40px}
+  .qa-receipt-glance{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qa-receipt-metric:last-child{grid-column:1/-1}
+  .qa-owner-actions .qa-actions{width:100%}
+  .qa-owner-actions .qa-actions .btn{flex:1 1 130px}
+}
