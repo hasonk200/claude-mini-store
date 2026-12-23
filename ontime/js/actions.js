@@ -5,7 +5,7 @@ import { update, get, getRaw, uid, replaceAll, emptyData } from './store.js';
 import { mergeData } from './sync.js';
 import { isLegacyBackup, convertLegacy } from './legacy.js';
 import { MIN, HOUR, dateKey, at, addDays, fmtTime, fromInputs } from './time.js';
-import { sessionEndAt, sessionWorkMs, splitWorkByDay, jobOf, journeyOfSession } from './logic.js';
+import { sessionEndAt, sessionWorkMs, splitWorkByDay, jobOf, journeyOfSession, paySplit, PAY_PLATFORMS } from './logic.js';
 import { createRecordActions } from './record-actions.js';
 
 // Only the UI owns click debouncing and browser persistence. Server calls use a new action set per revision.
@@ -13,7 +13,7 @@ export const {
   tripJobId, tripPayMode, recordStep, toggleBreak, toggleRest,
   findWorkdayTargets, createShift, setStepTime, setVerified, refTimeProblem,
   checkRefTime, setRefTime, setExpectedEnd, startSleep, wakeUp,
-  addSleepPlan, checkSleepPair, saveSleepPair, saveSleepPlan, setSleepWorkday,
+  addSleepPlan, checkSleepPair, saveSleepPair, saveSleepPlan, sleepPlanClashes, setSleepWorkday,
   resetSleepWorkdays, deleteSleep, addRest, deleteRest, saveMeal,
   quickMeal, moveMeal, quickWake, confirmMeal, deleteMeal,
   saveJob, deleteJob, saveTemplate, deleteTemplate, shiftFromTemplate,
@@ -61,7 +61,7 @@ const csvCell = (v) => {
 
 export function exportCSV(now = Date.now(), sessions = get().sessions) {
   const d = get();
-  const rows = [['上班日', '工作', '上班', '下班', '工時(小時)', '各日曆日工時', '休息(分鐘)', '去程(分鐘)', '回程(分鐘)', '計算方式', '時薪', '計薪', '實收', '訂單數', '備註', '去程交通', '去程上車處', '回程交通', '回程上車處']];
+  const rows = [['上班日', '工作', '上班', '下班', '工時(小時)', '各日曆日工時', '休息(分鐘)', '去程(分鐘)', '回程(分鐘)', '計算方式', '時薪', '計薪', '實收', '訂單數', '備註', '去程交通', '去程上車處', '回程交通', '回程上車處', ...PAY_PLATFORMS.flatMap(([, name]) => [`${name} 實收`, `${name} 訂單數`])]];
   for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
     const job = jobOf(d, s.jobId);
     const j = journeyOfSession(d, s);
@@ -70,13 +70,15 @@ export function exportCSV(now = Date.now(), sessions = get().sessions) {
     const brk = Math.max(0, sessionEndAt(s, now) - s.start - work);
     const go = j && j.out != null ? ((j.arrive ?? s.start) - j.out) / MIN : '';
     const back = j && j.home != null ? (j.home - (j.leave ?? s.end ?? j.home)) / MIN : '';
+    const bySite = s.payMode === 'perOrder' ? paySplit(s) : null;
     const pay = !s.endPending && s.payMode === 'hourly' && s.rate != null ? ((work / HOUR) * s.rate).toFixed(2) : '';
     rows.push([
       dateKey(s.start), job?.name ?? '', `${dateKey(s.start)} ${fmtTime(s.start)}`, s.end ? `${dateKey(s.end)} ${fmtTime(s.end)}` : s.endPending ? '待補收工' : '進行中',
       s.endPending ? '' : (work / HOUR).toFixed(2), split, s.endPending ? '' : Math.round(brk / MIN), go === '' ? '' : Math.round(go), back === '' ? '' : Math.round(back),
       { hourly: '時薪', perOrder: '按單', none: '不計薪' }[s.payMode] ?? '', s.rate ?? '', pay,
       s.payMode === 'perOrder' ? (s.income ?? '未填') : '', s.payMode === 'perOrder' ? (s.orders ?? '未填') : '', s.note ?? '',
-      j?.rideMode ?? '', j?.rideFrom ?? '', j?.ride2Mode ?? '', j?.ride2From ?? ''
+      j?.rideMode ?? '', j?.rideFrom ?? '', j?.ride2Mode ?? '', j?.ride2From ?? '',
+      ...PAY_PLATFORMS.flatMap(([k]) => [bySite?.[k].income ?? '', bySite?.[k].orders ?? ''])
     ]);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n');

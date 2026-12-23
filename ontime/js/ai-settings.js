@@ -7,9 +7,9 @@ export function aiSettingsCard(demo = false) {
     <div class="card-fold-body">
       <p class="fine">平時照舊離線記。用 Muse 記低嘅改動會有回條；未同步嘅本機資料，AI 睇唔到。</p>
       <button type="button" class="btn btn-line" data-ai-act="load">查看連線同最近改動</button>
-      <p role="status" aria-live="polite" data-ai-status></p>
-      <section data-ai-links hidden><label class="field"><span>MCP 網址（支援 remote MCP 嘅客戶端用 OAuth 登入）</span><input data-ai-url readonly></label>
-      <h3>已授權連線</h3><div data-ai-grants></div><h3>最近 AI 改動</h3><div data-ai-history></div>
+      <p class="fine" role="status" aria-live="polite" data-ai-status></p>
+      <section class="ai-links" data-ai-links hidden><label class="field"><span>MCP 網址（支援 remote MCP 嘅客戶端用 OAuth 登入）</span><input data-ai-url readonly></label>
+      <h3 class="set-group">已授權連線</h3><div class="ai-list" data-ai-grants></div><h3 class="set-group">最近 AI 改動</h3><div class="ai-list" data-ai-history></div>
       <details class="more"><summary>建立捷徑專用憑證</summary>
         <p class="fine">只限自己信任嘅裝置。Token 只顯示一次，唔好貼入聊天或網址；可隨時撤銷。</p>
         <label class="field"><span>名稱</span><input data-ai-name maxlength="80" value="我的捷徑" autocomplete="off"></label>

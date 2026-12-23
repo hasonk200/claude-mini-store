@@ -110,7 +110,7 @@ function setRaw(next) {
 
 export const get = () => view;
 export const getRaw = () => data;
-export const status = () => ({ lastSaved, saveError, persistent: !!db, persisted });
+export const status = () => ({ lastSaved, saveError, persistent: !!db, persisted, demo: demoMode });
 
 export function subscribe(fn) {
   listeners.add(fn);

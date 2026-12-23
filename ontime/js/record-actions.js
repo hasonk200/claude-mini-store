@@ -5,7 +5,7 @@ import { MIN, HOUR, dateKey } from './time.js';
 import {
   currentCycle, activeSession, OPEN_LIMIT, isOpenSession, sessionEndAt, otherShiftInfo, shiftForClockIn, sessionsOfWorkday, shiftsOfWorkday,
   journeyOfSession, sleepWorkday, latestOpenSleep, sleepEndTarget, standaloneJourneys, markFlag,
-  sleepWorkdayChanges, activeRest, mealAutoWorkday, restAutoWorkday, journeyAutoWorkday, checkTrip, tripDetails, breakOutside, TRIP_JOURNEY_STEPS
+  sleepWorkdayChanges, activeRest, mealAutoWorkday, restAutoWorkday, journeyAutoWorkday, checkTrip, tripDetails, breakOutside, TRIP_JOURNEY_STEPS, paySplit
 } from './logic.js';
 
 export function createRecordActions({ get, update, uid, clock = () => Date.now(), recentSteps = null }) {
@@ -498,18 +498,25 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
     return { ok: true };
   }
 
+  // 同呢段時間相撞嘅睡眠計畫（只計未發生嘅計畫，實際睡眠唔算）。
+  function sleepPlanClashes(start, end, id = null) {
+    return get().sleeps.filter(s => s.id !== id && s.start == null && s.planStart != null && s.planStart < end && s.planEnd > start);
+  }
+
   function sleepPlanProblem(start, end, id = null) {
     if (!Number.isFinite(start) || !Number.isFinite(end)) return 'bad-time';
     if (end <= start) return 'before-start';
-    const overlap = get().sleeps.some(s => s.id !== id && s.start == null && s.planStart != null && s.planStart < end && s.planEnd > start);
-    return overlap ? 'overlap' : null;
+    return sleepPlanClashes(start, end, id).length ? 'overlap' : null;
   }
 
-  function addSleepPlan(start, end, wd) {
+  // replace：你確認咗用新計畫取代相撞嘅舊計畫；刪舊同加新喺同一次修改，復原一撳返轉頭。
+  function addSleepPlan(start, end, wd, { replace = false } = {}) {
     const reason = sleepPlanProblem(start, end);
-    if (reason) return { ok: false, reason };
+    if (reason && !(replace && reason === 'overlap')) return { ok: false, reason };
+    const old = new Set(replace ? sleepPlanClashes(start, end).map((s) => s.id) : []);
     const id = uid('slp');
     update((d) => {
+      if (old.size) d.sleeps = d.sleeps.filter((s) => !old.has(s.id));
       d.sleeps.push({ id, start: null, end: null, planStart: start, planEnd: end, workdayDate: wd ?? undefined, note: '' });
     });
     return { ok: true, id };
@@ -558,11 +565,13 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   }
 
   // 修改睡眠計畫（未發生的入睡／起床）。
-  function saveSleepPlan(id, planStart, planEnd) {
+  function saveSleepPlan(id, planStart, planEnd, { replace = false } = {}) {
     const reason = sleepPlanProblem(planStart, planEnd, id);
-    if (reason) return { ok: false, reason };
+    if (reason && !(replace && reason === 'overlap')) return { ok: false, reason };
     if (!get().sleeps.some((x) => x.id === id && x.start == null)) return { ok: false, reason: 'missing' };
+    const old = new Set(replace ? sleepPlanClashes(planStart, planEnd, id).map((s) => s.id) : []);
     update((d) => {
+      if (old.size) d.sleeps = d.sleeps.filter((s) => !old.has(s.id));
       const s = d.sleeps.find((x) => x.id === id);
       if (s) { s.planStart = planStart; s.planEnd = planEnd; }
     });
@@ -760,10 +769,16 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
   }
 
   // ---------- 收入 ----------
+  // 冇分平台就唔留空欄；只改總數、同舊嘅分平台加埋唔啱，就清走過時嘅分平台。
+  function applyPay(s, pay) {
+    Object.assign(s, pay);
+    if (!paySplit(s)) delete s.split;
+  }
+
   function setSessionIncome(id, patch) {
     update((d) => {
       const s = d.sessions.find((x) => x.id === id);
-      if (s) Object.assign(s, patch);
+      if (s) applyPay(s, patch);
     });
   }
 
@@ -914,7 +929,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
         if (j.leave != null) markFlag(j, 'verified', 'leave', verified);
       }
     }
-    if (s?.payMode === 'perOrder' && pay) Object.assign(s, pay);
+    if (s?.payMode === 'perOrder' && pay) applyPay(s, pay);
     return out;
   }
 
@@ -957,7 +972,7 @@ export function createRecordActions({ get, update, uid, clock = () => Date.now()
     tripJobId, tripPayMode, recordStep, toggleBreak, toggleRest,
     findWorkdayTargets, createShift, setStepTime, setVerified, refTimeProblem,
     checkRefTime, setRefTime, setExpectedEnd, startSleep, wakeUp,
-    addSleepPlan, checkSleepPair, saveSleepPair, saveSleepPlan, setSleepWorkday,
+    addSleepPlan, checkSleepPair, saveSleepPair, saveSleepPlan, sleepPlanClashes, setSleepWorkday,
     resetSleepWorkdays, deleteSleep, addRest, deleteRest, saveMeal,
     quickMeal, moveMeal, quickWake, confirmMeal, deleteMeal,
     saveJob, deleteJob, saveTemplate, deleteTemplate, shiftFromTemplate,

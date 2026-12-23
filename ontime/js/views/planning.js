@@ -1,16 +1,22 @@
 import { esc } from '../ui.js';
 import { fmtDayMD, dateKey, fmtTime, fmtDur, HOUR, addDays } from '../time.js';
 import { copyWeek, clockRange } from '../planning.js';
-import { jobOf, STEPS, STEP_LABEL, typicalSleepSlot } from '../logic.js';
+import { jobOf, STEPS, STEP_LABEL, typicalSleepSlot, paySplit, splitTotal, PAY_PLATFORMS } from '../logic.js';
 
 export const momentText = t => t == null ? '—' : fmtDayMD(dateKey(t))+' '+fmtTime(t);
 export const rangeText = r => r ? momentText(r.start)+' 至 '+momentText(r.end)+' · '+fmtDur(r.end-r.start) : '請確認日期及時間，轉鐘日可能沒有這個時刻';
 const button = (action,label,extra='') => `<button type="button" class="btn btn-line" data-action="${action}" ${extra}>${label}</button>`;
 const dangerButton = (action,label,extra='') => `<button type="button" class="btn btn-text-danger btn-block" data-action="${action}" ${extra}>${label}</button>`;
 const input = (label,name,type,value) => `<label class="field"><span>${label}</span><input type="${type}" name="${name}" value="${esc(value)}" required></label>`;
+// 分平台填咗嘅話，總數由佢哋加埋（鎖住唔俾打），唔會出現兩個唔同嘅數。
 export function incomeFields(s={}) {
-  return `<div class="field-pair"><label class="field"><span>整趟收入（元）</span><input type="number" min="0" step=".01" name="income" inputmode="decimal" value="${esc(s.income ?? '')}"></label>
-    <label class="field"><span>單數</span><input type="number" min="0" step="1" name="orders" inputmode="numeric" value="${esc(s.orders ?? '')}"></label></div>`;
+  const split = paySplit(s);
+  const lock = (f) => (split && splitTotal(split, f) != null ? ' readonly' : '');
+  const sites = PAY_PLATFORMS.map(([k, name]) => `<div class="field-pair"><label class="field"><span>${name} 收入（元）</span><input type="number" min="0" step=".01" name="${k}_income" data-pay-split="income" inputmode="decimal" value="${esc(split?.[k].income ?? '')}"></label>
+      <label class="field"><span>${name} 單數</span><input type="number" min="0" step="1" name="${k}_orders" data-pay-split="orders" inputmode="numeric" value="${esc(split?.[k].orders ?? '')}"></label></div>`).join('');
+  return `<div class="field-pair"><label class="field"><span>整趟收入（元）</span><input type="number" min="0" step=".01" name="income" inputmode="decimal" value="${esc(s.income ?? '')}"${lock('income')}></label>
+    <label class="field"><span>單數</span><input type="number" min="0" step="1" name="orders" inputmode="numeric" value="${esc(s.orders ?? '')}"${lock('orders')}></label></div>
+    <details class="more pay-split"${split ? ' open' : ''}><summary>分 ${PAY_PLATFORMS.map(([, name]) => name).join('／')} 填（可選）</summary>${sites}<p class="fine">填咗會自動加埋做上面嘅總數；唔分開填就照舊直接打總數。</p></details>`;
 }
 export function inlineIncome(s) {
   return `<form class="form inline-income" data-form="income"><input type="hidden" name="id" value="${esc(s.id)}">${incomeFields(s)}<button class="btn btn-soft" type="submit">儲存收入</button></form>`;
@@ -38,9 +44,10 @@ export function planningSheet(ctx,wrap) {
     // 唔再抄「最近一覺」（可能只係 36 分鐘午睡）；完全冇紀錄先用「一個鐘後瞓、瞓 8 個鐘」。
     const own = s?.planStart!=null;
     const slot = own ? null : typicalSleepSlot(data);
-    const st = own ? fmtTime(s.planStart) : slot ? slot.start : fmtTime(now+HOUR);
-    const en = own && s.planEnd!=null ? fmtTime(s.planEnd) : slot ? slot.end : fmtTime(now+9*HOUR);
-    const date = own ? dateKey(s.planStart) : addDays(dateKey(now),st<=fmtTime(now)?1:0);
+    // vals：撞到舊計畫、撳「返回修改」返嚟，保留你啱啱填嘅時間。
+    const st = sh.vals?.start ?? (own ? fmtTime(s.planStart) : slot ? slot.start : fmtTime(now+HOUR));
+    const en = sh.vals?.end ?? (own && s.planEnd!=null ? fmtTime(s.planEnd) : slot ? slot.end : fmtTime(now+9*HOUR));
+    const date = sh.vals?.date ?? (own ? dateKey(s.planStart) : addDays(dateKey(now),st<=fmtTime(now)?1:0));
     const why = slot ? `<p class="fine">預設用你最近 ${slot.of} 次主睡眠最常見嘅時段（午睡唔計），可以隨便改。</p>` : '';
     return wrap(s?'修改睡眠計畫':'設定睡眠計畫',`<form class="form" data-form="plan-clock">${input('入睡日期','date','date',date)}<div class="field-pair">${input('預計入睡','start','time',st)}${input('預計瞓醒','end','time',en)}</div>${why}<div class="cross-note" data-range-preview aria-live="polite">${rangeText(clockRange(date,st,en))}</div><button class="btn btn-ink">儲存計畫</button>${s?dangerButton('sleep-delete','刪除這個計畫',`data-id="${esc(s.id)}"`):''}</form>`);
   }
