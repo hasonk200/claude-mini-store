@@ -15,9 +15,11 @@ export function checkTrackerUrl(s){const u=new URL(s);const local=['127.0.0.1','
 export async function openBrowser(cfg,setup=false){
  let chromium;try{({chromium}=await import('playwright'))}catch{fail('install_local_playwright')}
  // No CDP socket, profile attach, cookies(), storageState(), or regular browser profile.
- const local=checkTrackerUrl(cfg.trackerUrl).hostname!=='hasonk200.github.io';
+ const target=checkTrackerUrl(cfg.trackerUrl),local=target.hostname!=='hasonk200.github.io';
  const browser=local&&process.env.QUOTA_TEST_CHROMIUM?{executablePath:process.env.QUOTA_TEST_CHROMIUM}:{channel:cfg.browserChannel||'chrome'};
- return chromium.launchPersistentContext(path.join(stateDir(),local?'isolated-test-browser':'isolated-browser'),{...browser,headless:!setup,timeout:15000});
+ const ctx=await chromium.launchPersistentContext(path.join(stateDir(),local?'isolated-test-browser':'isolated-browser'),{...browser,headless:!setup,timeout:15000});
+ if(local&&target.searchParams.get('quotaEnv')==='test')await ctx.route('**/*',r=>new URL(r.request().url()).origin===target.origin?r.continue():r.abort());
+ return ctx;
 }
 export async function trackerPage(ctx,cfg,setup=false){
  const u=checkTrackerUrl(cfg.trackerUrl),p=await ctx.newPage();if(setup)u.searchParams.set('mode','owner');await p.goto(u.href,{waitUntil:'domcontentloaded',timeout:18000});

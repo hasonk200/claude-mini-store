@@ -2,7 +2,7 @@
 
 程式先收集、一次批量提交，只把仍未辨認的項目交給 Computer Use。**有讀到**跟**已寫入**分開：收齊四個、只落到三筆就報三筆。終點係同一個 runId 的網站收據，不是讀數數目。完全不用 MCP、贊助點數、付費 API 或常駐 HTTP 服務。
 
-**已有 Windows 五供應商原型？** [直接接上 last-collect.json、排程與實機限制](WINDOWS-BRIDGE.md)。原有人工頁不用改。
+**已有 Windows 五供應商原型？** [直接接上 last-collect.json、排程與實機限制](WINDOWS-BRIDGE.md)。原有人工頁不用改。另見 [一次點擊自動開輪／採集／提交](ONE-CLICK.md)。
 
 ## 第一次設定
 

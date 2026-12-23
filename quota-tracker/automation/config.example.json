@@ -1,6 +1,7 @@
 {
   "trackerUrl": "https://hasonk200.github.io/claude-mini-store/quota-tracker/?mode=agent",
   "browserChannel": "chrome",
+  "prototype": null,
   "providers": {
     "gpt-plus": {
       "codexPoolConfirmed": false,

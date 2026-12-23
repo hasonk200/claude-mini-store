@@ -1,6 +1,6 @@
-﻿[CmdletBinding()]param([switch]$DryRun,[switch]$Setup,[string]$Config,[string]$Snapshot)
+﻿[CmdletBinding()]param([switch]$DryRun,[switch]$Setup,[switch]$OneClick,[string]$Config,[string]$Snapshot)
 $ErrorActionPreference='Stop'
-$action=if($Setup){'setup'}else{'update'}
+$action=if($Setup){'setup'}elseif($OneClick){'one-click'}else{'update'}
 $a=@((Join-Path $PSScriptRoot 'cli.mjs'),$action)
 if($Config){$a+=@('--config',$Config)}
 if($DryRun){$a+='--dry-run'}
