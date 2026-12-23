@@ -2642,3 +2642,17 @@ details.trip-pre-fold[open] > summary { margin-bottom: 6px; }
 .lane-track .seg-bar.k-meal { top: 50%; bottom: auto; height: 10px; min-width: 10px; transform: translateY(-50%); border-radius: 999px; }
 .dayhero .lane-track .seg-bar.k-meal.is-plan,
 .lane-track .seg-bar.k-meal.is-plan { background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }
+
+/* 2.59：我的 › AI 連線與改動紀錄。小標題、內文同間距跟返其他設定卡（之前用咗瀏覽器預設嘅大標題，又冇間距）。 */
+.ai-links:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+[data-ai-status]:empty { display: none; }
+.ai-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.ai-list > .btn-wrap { align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; border-radius: var(--r-ctl); background: var(--surface-2); }
+.ai-list > .btn-wrap > span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.ai-list small { color: var(--muted); font-size: 12px; }
+.ai-links details.more { margin-top: 6px; }
+.ai-links input[data-ai-url] { background: var(--surface-2); text-overflow: ellipsis; }
+@media (pointer: fine) { .ai-links input[data-ai-url] { font-size: 14px; } }
+.ai-links [data-ai-secret] { font-size: 13px; overflow-wrap: anywhere; }
+/* 分平台填咗，總數自動加埋、唔俾另外打。 */
+.field input[name="income"][readonly], .field input[name="orders"][readonly] { background: var(--surface-2); }

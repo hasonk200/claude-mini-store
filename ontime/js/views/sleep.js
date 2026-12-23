@@ -171,7 +171,10 @@ function backfill(data, now, ui, wd) {
   // 預設收起：啱啱瞓醒用上面「我瞓醒喇」；呢度係補之前嗰啲。啱啱存完，或者有未存完嘅內容，就保持打開。
   const open = ui.sleepFill || !!saved || Object.keys(ui.drafts?.['sleep:new'] || {}).length > 0;
   return `<details class="card card-fold" aria-label="補記睡眠" id="sleep-backfill" data-pref="sleepFill"${open ? ' open' : ''}><summary><div><h2 class="card-title">補記之前的睡眠</h2><span class="muted small">一個日期、兩個時間；不會變成「睡眠中」</span></div></summary>
-    <div class="card-fold-body">${note}${sleepPairForm({ data, now, ui, key: 'sleep:new', wd })}</div></details>`;
+    <div class="card-fold-body">${note}${saved
+      // 啱啱存完就收起表格：唔好即刻換成另一晚嘅預設時間，免得再撳一次多咗一筆。
+      ? '<button type="button" class="btn btn-soft-night btn-block" data-action="sleep-fill-more">再補另一晚</button>'
+      : sleepPairForm({ data, now, ui, key: 'sleep:new', wd })}</div></details>`;
 }
 
 function plans(data, now, ui) {

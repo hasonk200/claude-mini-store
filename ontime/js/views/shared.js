@@ -138,6 +138,8 @@ export function syncSummary(sy = {}, st = {}) {
   if (st.saveError) {
     return { tone: 'warn', short: '未能儲存', line: '未能儲存', detail: `${st.saveError}。請盡快到「我的」匯出備份。`, actions: ['settings'] };
   }
+  // 示範模式：唔好同「真紀錄、未登入」寫到一樣。
+  if (st.demo) return { tone: 'off', short: '示範資料', line: '示範資料，唔係真紀錄', detail: '入面改咩都唔會影響你自己嘅紀錄，亦唔會同步。要記真嘢，先撳頂部「返回我的紀錄」。', actions: [], local: true };
   if(sy.status==='cloud' && sy.pending>0) return {tone:'off',short:'待同步',line:`有 ${sy.pending} 筆修改待同步`,detail:'紀錄已存在裝置，連線後會上傳。',actions:['retry']};
   switch (sy.status) {
     case 'cloud': return { tone: 'ok', short: '已同步', line: '已同步到雲端', detail: `${sy.user?.email ? `${sy.user.email} · ` : ''}${sy.lastSync ? `最後同步 ${time(sy.lastSync)}` : ''}`, actions: ['settings'] };

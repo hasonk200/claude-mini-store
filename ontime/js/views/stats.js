@@ -1,6 +1,6 @@
 import { esc, icon, seg, money } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtMD, wdShort, fmtDur, addDays, weekStartKey, monthStartKey, monthEndKey, fromKey, HOUR, daysBetween, wdOfKey } from '../time.js';
-import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession, jobKind, jobShort } from '../logic.js';
+import { periodStats, sessionWorkMs, splitWorkByDay, jobOf, sessionPay, sleepAverage, STEPS, tripTimes, tripSummary, journeyOfSession, workdayOfSession, jobKind, jobShort, paySplit, PAY_PLATFORMS } from '../logic.js';
 import { pageHead } from './shared.js';
 
 export function periodRange(ui, now) {
@@ -24,11 +24,14 @@ export function statsSelection(data, ui, now) {
   return { from, to, st, jobs, jobFilter, filtered };
 }
 
+// 分平台填咗先有：「Uber $50 · DoorDash $30」。
+const splitText = (split) => PAY_PLATFORMS.filter(([k]) => split?.[k].income != null).map(([k, name]) => `${name} ${money(split[k].income)}`).join(' · ');
+
 // 收入：時薪顯示金額；按單已填就顯示金額同單數，未填就一粒「未填收入」掣開收入面板；不計薪唔顯示。
 function payOf(s, now) {
   if (s.endPending && s.payMode === 'hourly') return { label: '待補收工', missing: true };
   if (s.payMode === 'hourly') return s.rate == null ? { label: '未設時薪', missing: true } : { amount: money(sessionPay(s, now)) };
-  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${esc(s.orders)} 單` : '' };
+  if (s.payMode === 'perOrder') return s.income == null ? { missing: true } : { amount: money(s.income), sub: s.orders != null ? `${esc(s.orders)} 單` : '', split: splitText(paySplit(s)) };
   return null;
 }
 function payButton(s) { return `<button type="button" class="att-missing" data-action="income-open" data-id="${esc(s.id)}">未填收入</button>`; }
@@ -36,7 +39,7 @@ function incomeCell(s, now) {
   const p = payOf(s, now);
   if (!p) return '<span class="muted">—</span>';
   if (p.missing) return p.label ? `<span class="chip chip-plan">${p.label}</span>` : payButton(s);
-  return `<b>${p.amount}</b>${p.sub ? `<br><span class="muted small">${p.sub}</span>` : ''}`;
+  return `<b>${p.amount}</b>${p.sub ? `<br><span class="muted small">${p.sub}</span>` : ''}${p.split ? `<br><span class="muted small">${p.split}</span>` : ''}`;
 }
 
 // 按比例嘅細色條：去程（通勤青）、上班（工作色）、回程（通勤青）；每段最少 6px，冇紀錄嘅段唔畫。
@@ -67,7 +70,7 @@ export function tripCard(data, s, now, open = false) {
   const right = pay?.missing
     ? (pay.label ? `<span class="chip chip-plan">${pay.label}</span>` : payButton(s))
     : pay ? `<span class="att-sub">${fmtDur(workMs)}${pay.sub ? ` · ${pay.sub}` : ''}</span>` : '';
-  const facts = [sum.go != null ? `去程 ${fmtDur(sum.go)}` : '', sum.back != null ? `回程 ${fmtDur(sum.back)}` : ''].filter(Boolean).join(' · ');
+  const facts = [sum.go != null ? `去程 ${fmtDur(sum.go)}` : '', sum.back != null ? `回程 ${fmtDur(sum.back)}` : '', pay?.split || ''].filter(Boolean).join(' · ');
   const otherWd = wd !== startKey ? `<span class="att-wd">計入 ${wdOfKey(wd)} ${fmtMD(wd)} 工作日</span>` : '';
   const cells = STEPS.map((k) => `<div class="trip-cell${k === 'clockIn' || k === 'clockOut' ? ` is-work k-${kind}` : ''}${times[k] == null ? ' is-empty' : ''}"><span>${CELL_LABEL[k]}</span><b>${times[k] != null ? fmtTime(times[k]) : '—'}</b><small>${dayLabel(times[k])}</small></div>`).join('');
   return `<li><details class="att-card" data-sid="${esc(s.id)}"${open ? ' open' : ''}>
@@ -75,7 +78,7 @@ export function tripCard(data, s, now, open = false) {
       <div class="att-top"><span class="att-date">${wdOf(s.start)} ${fmtMD(startKey)}</span><span class="dot-label" title="${esc(job?.name ?? '工作')}"><i class="sw k-${kind}"></i>${esc(job ? jobShort(job) : '工作')}</span><span class="att-chev" aria-hidden="true">${icon('right', 16, 2)}</span></div>
       <div class="att-mid"><div class="att-lead">${big}<span class="att-range">${range}</span></div>${right}</div>
       ${attBar(sum, workMs, kind)}
-      <div class="att-foot"><span>${facts || '冇記通勤'}</span>${otherWd}</div>
+      <div class="att-foot"><span>${sum.go != null || sum.back != null ? facts : ['冇記通勤', facts].filter(Boolean).join(' · ')}</span>${otherWd}</div>
     </summary>
     <div class="att-more"><div class="trip-cells">${cells}</div>
       <div class="att-actions"><span class="muted small">${s.endPending ? '補收工後計算工時' : `上班 ${fmtDur(workMs)}${s.end == null ? '（進行中）' : ''}`}</span><button type="button" class="btn btn-soft btn-sm" data-action="open-trip" data-wd="${wd}" data-sid="${esc(s.id)}"${s.endPending ? ' data-step="clockOut"' : ''}>${s.endPending ? '補收工' : '整趟修改'}</button></div></div>
@@ -131,6 +134,12 @@ export function statsView(ctx) {
   const hasHourly = st.sessions.some((s) => s.payMode === 'hourly');
   const totalPay = (hasHourly ? st.hourlyPay : 0) + (st.perOrderCount ? st.income : 0);
   const missingOrders = st.perOrderCount - st.incomeKnown;
+  // 成段期間每個平台加埋；未分平台嘅班唔會估。
+  const splits = st.sessions.filter((s) => s.payMode === 'perOrder').map(paySplit).filter(Boolean);
+  const siteSum = splitText(Object.fromEntries(PAY_PLATFORMS.map(([k]) => {
+    const known = splits.map((x) => x[k].income).filter((v) => v != null);
+    return [k, { income: known.length ? known.reduce((a, v) => a + v, 0) : null }];
+  })));
   const counted = st.sessions.filter((s) => !s.endPending).length;
   const pending = st.sessions.length - counted;
   const totalLine = st.sessions.some(hasPay)
@@ -143,7 +152,7 @@ export function statsView(ctx) {
       ${hasHourly
         ? `<div class="card kpi k-work-soft"><span>計薪 · 時薪</span><strong>${st.sessions.some(s => s.payMode === 'hourly' && hasPay(s)) ? money(st.hourlyPay) : '—'}</strong><small>${st.hourlyKnown ? '用每班的計薪快照' : '部分班次待補收工或未設時薪'}</small></div>`
         : `<div class="card kpi"><span>平均每班工時</span><strong>${counted ? fmtDur(st.workMs / counted) : '—'}</strong><small>${counted} 班</small></div>`}
-      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.incomeKnown ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單${missingOrders ? ` · ${missingOrders} 班未填` : ''}` : '沒有按單班次'}</small></div>
+      <div class="card kpi k-deliv-soft"><span>按單實收</span><strong>${st.incomeKnown ? money(st.income) : '—'}</strong><small>${st.perOrderCount ? `${esc(st.orders)} 單${missingOrders ? ` · ${missingOrders} 班未填` : ''}${siteSum ? `<br>${siteSum}${splits.length < st.incomeKnown ? `（${splits.length} 班有分平台）` : ''}` : ''}` : '沒有按單班次'}</small></div>
       <div class="card kpi k-commute-soft"><span>通勤</span><strong>${fmtDur(st.commuteMs)}</strong><small>只計完整路程</small></div>
       <div class="card kpi k-sleep-soft"><span>平均睡眠</span><strong>${sleep.avg == null ? '—' : fmtDur(sleep.avg)}</strong><small>${sleep.count} 天有完整紀錄</small></div>
     </section>

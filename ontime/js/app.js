@@ -4,11 +4,11 @@ import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, t
 import { rangeText } from './views/planning.js';
 import { backupCSV } from './backup.js';
 import { readTemp, tempPreview, importTemp } from './temp-import.js';
-import { workdayOfSession } from './logic.js';
+import { workdayOfSession, PAY_PLATFORMS, splitTotal } from './logic.js';
 import * as store from './store.js';
 import * as act from './actions.js';
 import { icon, esc } from './ui.js';
-import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, endOnOrAfter, fmtDur } from './time.js';
+import { dateKey, addDays, fromInputs, monthStartKey, monthEndKey, MIN, HOUR, fmtTime, wdOfKey, wdOf, fmtMD, fmtDayMD, normTime, compactDate, endOnOrAfter, fmtDur } from './time.js';
 import { quickWakeState, QUICK_WAKE_ERROR, lastClockBefore, latestOpenSleep, sleepToReuse, JOB_SHORT_MIN, JOB_SHORT_MAX, STEPS, tripState, tripErrorText, tripAllVerified, tripMoveDays } from './logic.js';
 import { activeSession, earlyClockOut, shiftDateMismatch, mealWorkday, mealAutoWorkday, restWorkday, restAutoWorkday, journeyAutoWorkday, needsWorkdayConfirm, currentWorkday, currentCycle, sleepWorkdayChanges, dayOf, inferSleepWorkday, sleepWorkday, resolveStepTime, shiftDistance, SHIFT_FAR_MS, STEP_LABEL, overlapText } from './logic.js';
 import { todayView, heroFor } from './views/today.js';
@@ -42,7 +42,7 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 
 // 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
 // 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
-const APP_VERSION = '2.58.0';
+const APP_VERSION = '2.59.0';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -150,7 +150,7 @@ function shell() {
     : `<a href="#/${r}" class="tab" data-route="${r}">${icon(ic, 23, 1.9)}<span>${label}</span></a>`).join('');
   document.body.innerHTML = `
   <a class="skip" href="#view">跳到主要內容</a>
-  ${store.demoMode ? '<div class="demo-banner">示範模式 <button class="btn btn-line" data-action="exit-demo">返回我的紀錄</button></div>' : ''}
+  ${store.demoMode ? '<div class="demo-banner">示範模式 · 唔係真紀錄 <button class="btn btn-line" data-action="exit-demo">返回我的紀錄</button></div>' : ''}
   <div class="app">
     <aside class="sidebar" aria-label="側邊導覽">
       <a class="brand" href="#/today"><span class="brand-mark">${icon('clock', 20, 2.2)}</span><span>ONTIME</span></a>
@@ -370,7 +370,7 @@ function render() {
     clearPhotoDataset();
     dirty = false;
     lastView = '';
-    for (const key of ['selRef', 'pendingRecord', 'pendingDelete', 'pendingTrip', 'pendingShift', 'pendingSave', 'flash', 'sleepSaved']) ui[key] = null;
+    for (const key of ['selRef', 'pendingRecord', 'pendingDelete', 'pendingTrip', 'pendingShift', 'pendingSave', 'pendingPlan', 'flash', 'sleepSaved']) ui[key] = null;
     ui.drafts = loadDrafts();
     ui.sheet = null;
     ui.jobEdit = null;
@@ -423,7 +423,7 @@ function render() {
   const sum = syncSummary(sy, st);
   const line = sum.line;
   const dot = sum.tone === 'warn' ? 'is-warn' : sum.tone === 'ok' ? 'k-ok' : 'is-off';
-  const sub = sy.status === 'cloud' && sy.user ? `${esc(sy.user.email)}${sy.lastSync ? ' · ' + fmtTime(sy.lastSync) : ''}` : cloudOn ? esc(sy.message || '離線也能記錄') : `${st.lastSaved ? `最後儲存 ${fmtTime(st.lastSaved)} · ` : ''}<a href="#/settings">登入 Google 同步</a>`;
+  const sub = store.demoMode ? '改咩都唔會影響你自己嘅紀錄' : sy.status === 'cloud' && sy.user ? `${esc(sy.user.email)}${sy.lastSync ? ' · ' + fmtTime(sy.lastSync) : ''}` : cloudOn ? esc(sy.message || '離線也能記錄') : `${st.lastSaved ? `最後儲存 ${fmtTime(st.lastSaved)} · ` : ''}<a href="#/settings">登入 Google 同步</a>`;
   $('#sync-card').innerHTML = `<span class="sync-line"><i class="dot ${dot}"></i>${line}</span><span class="fine">${sub}</span>`;
 }
 
@@ -613,8 +613,20 @@ function removePlanned(ids) {
   });
 }
 function payFrom(f) {
-  return { income:f.income.value === '' ? null : Number(f.income.value),
-    orders:f.orders.value === '' ? null : Number(f.orders.value) };
+  const num = (el) => (!el || el.value === '' ? null : Number(el.value));
+  const split = Object.fromEntries(PAY_PLATFORMS.map(([k]) => [k, { income: num(f[`${k}_income`]), orders: num(f[`${k}_orders`]) }]));
+  const income = splitTotal(split, 'income'), orders = splitTotal(split, 'orders');
+  return { income: income ?? num(f.income), orders: orders ?? num(f.orders), split: income == null && orders == null ? null : split };
+}
+// 分平台打字時，總數即時跟住加，並鎖住唔俾另外打；全部清走就放返手。
+function paySplitTyped(f) {
+  const pay = payFrom(f);
+  for (const k of ['income', 'orders']) {
+    const total = splitTotal(pay.split, k);
+    if (total != null) f[k].value = total;
+    else if (f[k].readOnly) f[k].value = '';
+    f[k].readOnly = total != null;
+  }
 }
 const stepError = reason => ({
   'already-working': '已經上班，這一班還未收工',
@@ -723,7 +735,7 @@ const handlers = {
     const working = !!activeSession(store.get());
     if (working) { act.toggleBreak(nowFn()); toastUndo('已更新休息'); return; }
     const r = act.toggleRest(nowFn());
-    toastUndo(r.opened ? '開始休息' : r.canceled ? '已取消剛剛的休息' : '結束休息');
+    toastUndo(r.opened ? '開始休息，滿 1 分鐘先會記低' : r.canceled ? '未夠 1 分鐘，當撳錯，冇記低呢段休息' : '結束休息');
   },
   'sleep-start': () => {
     const r = act.startSleep(nowFn());
@@ -902,8 +914,23 @@ const handlers = {
   },
   // ---------- 一撳就記 ----------
   // 食咗飯：一撳記低現在；提示裡可以復原或者改時間。
+  // 「新增」選單嘅用餐：其他幾項都係打開面板，只有佢一撳就記，好易誤觸，所以先問一句。
+  // 首頁「食咗飯」同用餐頁「記低現在」寫明係記現在，照舊一撳就記。
+  'meal-ask': () => {
+    const now = nowFn();
+    ui.sheet = {
+      type: 'choose', title: '記低一餐', body: `而家係 ${wdOf(now)} ${fmtMD(dateKey(now))} ${fmtTime(now)}。`,
+      options: [
+        { action: 'quick-meal', label: '啱啱食完，記低現在', tone: 'ink' },
+        { action: 'meal-other', label: '揀其他時間' },
+        { action: 'close-sheet', label: '取消' }
+      ]
+    };
+    render();
+  },
+  'meal-other': () => openRecord(null, 'meal'),
   'quick-meal': () => {
-    if (ui.sheet?.type === 'add-menu') ui.sheet = null;
+    if (['add-menu', 'choose'].includes(ui.sheet?.type)) ui.sheet = null;
     const now = nowFn();
     const r = act.quickMeal(now);
     if (!r.ok) {
@@ -1130,12 +1157,22 @@ const handlers = {
     let start = fromInputs(dateKey(now), fmtTime(last.start));
     if (start <= now) start = fromInputs(addDays(dateKey(now), 1), fmtTime(last.start));
     const end = start + (last.end - last.start);
-    if ((d.sleeps || []).some((s) => s.start == null && s.planStart != null && s.planEnd != null && s.planStart < end && s.planEnd > start)) {
-      toast('這個時段已經有睡眠計畫');
-      return;
-    }
-    act.addSleepPlan(start, end);
-    toastUndo(`已建立計畫 ${fmtTime(start)} 開始`);
+    savePlan({ start, end, done: `已建立計畫 ${fmtTime(start)} 開始` });
+  },
+  // 撞到舊計畫，揀咗「取代」：刪舊、存新一次過做，復原一撳返轉頭。
+  'plan-replace': () => {
+    const p = ui.pendingPlan;
+    ui.pendingPlan = null;
+    if (!p) { ui.sheet = null; render(); return; }
+    savePlan({ ...p, replace: true });
+  },
+  'plan-replace-back': () => { ui.sheet = ui.pendingPlan?.back || null; ui.pendingPlan = null; render(); },
+  'sleep-fill-more': () => {
+    ui.sleepSaved = null;
+    ui.sleepFill = true;
+    lastView = '';
+    render();
+    document.querySelector('#sleep-backfill input[name="sd"]')?.focus();
   },
   // 計畫餐確認食咗。「提早確認」（未到時間，喺 ⋯ 入面）就記低現在嘅時間，一次過改，復原一撳返轉頭。
   'meal-confirm': (el) => {
@@ -1669,6 +1706,30 @@ function saveTripNow(sh, st, on, pay) {
   return true;
 }
 
+// 儲存睡眠計畫（新增、修改、沿用共用）。撞到舊計畫：講明撞邊個，問你取代定返回修改。
+function savePlan({ id = null, start, end, done, back = null, draft = null, replace = false }) {
+  const r = id ? act.saveSleepPlan(id, start, end, { replace }) : act.addSleepPlan(start, end, undefined, { replace });
+  if (!r.ok) {
+    if (r.reason !== 'overlap') { toast(SLEEP_PAIR_ERROR[r.reason] || '計畫未能儲存'); return; }
+    const old = act.sleepPlanClashes(start, end, id);
+    if (old.some((s) => s.planStart === start && s.planEnd === end)) { toast('已經有一個一樣嘅睡眠計畫'); return; }
+    const span = (a, b) => `${wdOf(a)} ${fmtMD(dateKey(a))} ${fmtTime(a)} → ${fmtTime(b)}`;
+    ui.pendingPlan = { id, start, end, done, back, draft };
+    ui.sheet = {
+      type: 'confirm', title: '呢段時間已經有睡眠計畫',
+      body: `舊計畫：${old.map((s) => span(s.planStart, s.planEnd)).join('、')}。新計畫：${span(start, end)}。取代會刪除舊計畫，已記低嘅實際睡眠唔會改。`,
+      confirm: '取代舊計畫', action: 'plan-replace', tone: 'ink', cancel: 'plan-replace-back', cancelLabel: back ? '返回修改' : '保留舊計畫'
+    };
+    render();
+    return;
+  }
+  if (draft) clearDraft(draft);
+  ui.sheet = null;
+  flash(`sleep:${r.id}`);
+  render();
+  toastUndo(done);
+}
+
 const forms = {
   'shift-editor': f => {
     const range=clockRange(f.date.value,f.start.value,f.end.value),id=f.id.value;
@@ -1690,9 +1751,8 @@ const forms = {
   'plan-clock': f => {
     const r=clockRange(f.date.value,f.start.value,f.end.value);
     if(!r || r.end<=nowFn()){toast('請確認計畫起止時間，瞓醒應在將來');return}
-    const saved = ui.sheet.id ? act.saveSleepPlan(ui.sheet.id, r.start, r.end) : act.addSleepPlan(r.start, r.end);
-    if (!saved.ok) { toast(saved.reason === 'overlap' ? '這個時段已經有睡眠計畫' : '計畫未能儲存'); return; }
-    ui.sheet=null;render();toastUndo('已儲存睡眠計畫');
+    savePlan({ id: ui.sheet.id || null, start: r.start, end: r.end, done: '已儲存睡眠計畫',
+      back: { ...ui.sheet, vals: { date: f.date.value, start: f.start.value, end: f.end.value } } });
   },
   'record': (f, e) => {
     const stay = e?.submitter?.value === 'stay';
@@ -1913,13 +1973,7 @@ const forms = {
     render();
   },
   'sleep-plan-edit': (f) => {
-    const r = act.saveSleepPlan(f.id.value, fromInputs(f.sd.value, f.st.value), fromInputs(f.ed.value, f.et.value));
-    if (!r.ok) { toast(SLEEP_PAIR_ERROR[r.reason] || '這個計畫存不到'); return; }
-    clearDraft(f.dataset.draft);
-    ui.sheet = null;
-    flash(`sleep:${r.id}`);
-    toast('已更新睡眠計畫');
-    render();
+    savePlan({ id: f.id.value, start: fromInputs(f.sd.value, f.st.value), end: fromInputs(f.ed.value, f.et.value), done: '已更新睡眠計畫', back: ui.sheet, draft: f.dataset.draft });
   },
   'expected-end': (f) => {
     const t = fromInputs(f.date.value, f.time.value);
@@ -1942,9 +1996,7 @@ const forms = {
     toastUndo('已新增範本');
   },
   'income': (f) => {
-    const inc = f.income.value === '' ? null : Number(f.income.value);
-    const ord = f.orders.value === '' ? null : Number(f.orders.value);
-    act.setSessionIncome(f.id.value, { income: inc, orders: ord });
+    act.setSessionIncome(f.id.value, payFrom(f));
     if(ui.sheet?.type==='income-entry') ui.sheet=null;
     render();toastUndo('已儲存收入');
   },
@@ -1974,6 +2026,8 @@ function fixTimeText(inp) {
 // 畫面上每一個 <input type="time"> 換成「文字框＋時鐘按鈕」。
 // 時鐘按鈕裡面疊了一個透明的原生時間輸入，所以點它會開 iOS 的滾輪、Android 的時鐘。
 function enhanceTimeInputs(root) {
+  // 冇上限嘅日期格，年份可以打到 6 位數，鍵盤一口氣打 20261222 會食咗個月份；定咗上限就 4 位自動跳去月。
+  root.querySelectorAll('input[type="date"]:not([max])').forEach((inp) => { inp.max = '9999-12-31'; });
   root.querySelectorAll('input[type="time"]:not(.time-native)').forEach((inp) => {
     const wrap = document.createElement('span');
     wrap.className = 'time-input';
@@ -1995,6 +2049,26 @@ function enhanceTimeInputs(root) {
     pick.appendChild(nat);
     wrap.append(inp, pick);
   });
+}
+
+// 日期格直接打 8 位數（年月日，例如 20261222）：瀏覽器嘅日期格次序跟語言（可能係 月/日/年），
+// 照打會變咗第二日。連續打齊 8 個數字、而且係真日期先會填；照瀏覽器次序打（例如 12222026）唔受影響。
+let dateDigits = { el: null, text: '' };
+function bindDateTyping() {
+  document.addEventListener('pointerdown', () => { dateDigits = { el: null, text: '' }; }, true);
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (el?.type !== 'date' || el.readOnly || !/^\d$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) { dateDigits = { el: null, text: '' }; return; }
+    const text = (dateDigits.el === el ? dateDigits.text : '') + e.key;
+    dateDigits = { el, text };
+    const key = text.length === 8 ? compactDate(text) : null;
+    if (text.length >= 8) dateDigits = { el: null, text: '' };
+    if (!key) return;
+    e.preventDefault();
+    el.value = key;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, true);
 }
 
 function bindTimeInputs() {
@@ -2044,6 +2118,7 @@ function bindTimeInputs() {
 
 function bind() {
   bindTimeInputs();
+  bindDateTyping();
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
     if (!el || el.tagName === 'INPUT') return;
@@ -2065,7 +2140,8 @@ function bind() {
   document.addEventListener('input', (e) => {
     const tf = e.target.closest?.('form[data-form="trip"]');
     if (tf && e.target.name?.startsWith('t_')) tripTyped(tf, e.target.name.slice(2));
-    if (tf?.income && ['income','orders'].includes(e.target.name)) ui.sheet.pay=payFrom(tf);
+    if (e.target.dataset?.paySplit) paySplitTyped(e.target.form);
+    if (tf?.income && (e.target.dataset?.paySplit || ['income','orders'].includes(e.target.name))) ui.sheet.pay=payFrom(tf);
     const qw = e.target.closest?.('form[data-form="quick-wake"]');
     if (qw && (e.target.name === 'wakeTime' || e.target.name === 'startTime')) quickWakeTyped(qw, e.target.name);
     const mm = e.target.closest?.('form[data-form="meal-move"]');

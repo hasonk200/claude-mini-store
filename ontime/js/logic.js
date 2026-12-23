@@ -920,6 +920,24 @@ export function sleepAverage(data, keys, now) {
 }
 
 // ---------- 收入 ----------
+// 分平台係可選嘅補充（session.split），總數仍然以 income／orders 為準。
+// 加埋唔等於總數（例如之後由 Muse 或者舊版改過總數）就當冇分平台，唔會顯示過時嘅數。
+export const PAY_PLATFORMS = [['uber', 'Uber'], ['doordash', 'DoorDash']];
+const roundCents = (n) => Math.round(n * 100) / 100;
+export function splitTotal(split, field) {
+  const vals = PAY_PLATFORMS.map(([k]) => split?.[k]?.[field]).filter((v) => Number.isFinite(v) && v >= 0);
+  return vals.length ? roundCents(vals.reduce((a, v) => a + v, 0)) : null;
+}
+export function paySplit(s) {
+  if (!s?.split || typeof s.split !== 'object') return null;
+  const totals = ['income', 'orders'].map((f) => [f, splitTotal(s.split, f)]);
+  if (totals.every(([, t]) => t == null) || totals.some(([f, t]) => t != null && t !== s[f])) return null;
+  return Object.fromEntries(PAY_PLATFORMS.map(([k]) => [k, Object.fromEntries(['income', 'orders'].map((f) => {
+    const v = s.split[k]?.[f];
+    return [f, Number.isFinite(v) && v >= 0 ? v : null];
+  }))]));
+}
+
 export function sessionPay(s, now) {
   if (s.payMode === 'hourly') {
     if (s.endPending || s.rate == null) return null;
