@@ -18,6 +18,10 @@
       "uia": {
         "processName": "Claude",
         "panelName": "Your plan|您的方案|你的方案"
+      },
+      "desktop": {
+        "enabled": false,
+        "menuLabel": ""
       }
     },
     "gemini": {
@@ -25,6 +29,9 @@
         "url": "https://gemini.google.com/usage",
         "role": "main",
         "panelName": "Usage limits"
+      },
+      "desktop": {
+        "enabled": false
       }
     },
     "antigravity": {
@@ -35,6 +42,9 @@
       "uia": {
         "processName": "Muse",
         "panelName": "Free plan|免費方案|免费方案"
+      },
+      "desktop": {
+        "enabled": false
       }
     }
   }

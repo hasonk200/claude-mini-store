@@ -1,3 +1,4 @@
+import {desktopRead} from './providers/desktop.mjs';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
 import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {createInterface} from 'node:readline';
 import {agy,codex,claudeExport,usageText} from './providers/readers.mjs';
@@ -14,7 +15,9 @@ export function checkTrackerUrl(s){const u=new URL(s);const local=['127.0.0.1','
 export async function openBrowser(cfg,setup=false){
  let chromium;try{({chromium}=await import('playwright'))}catch{fail('install_local_playwright')}
  // No CDP socket, profile attach, cookies(), storageState(), or regular browser profile.
- return chromium.launchPersistentContext(path.join(stateDir(),'isolated-browser'),{channel:cfg.browserChannel||'chrome',headless:!setup,timeout:15000});
+ const local=checkTrackerUrl(cfg.trackerUrl).hostname!=='hasonk200.github.io';
+ const browser=local&&process.env.QUOTA_TEST_CHROMIUM?{executablePath:process.env.QUOTA_TEST_CHROMIUM}:{channel:cfg.browserChannel||'chrome'};
+ return chromium.launchPersistentContext(path.join(stateDir(),local?'isolated-test-browser':'isolated-browser'),{...browser,headless:!setup,timeout:15000});
 }
 export async function trackerPage(ctx,cfg,setup=false){
  const u=checkTrackerUrl(cfg.trackerUrl),p=await ctx.newPage();if(setup)u.searchParams.set('mode','owner');await p.goto(u.href,{waitUntil:'domcontentloaded',timeout:18000});
@@ -44,7 +47,9 @@ function codexFile(){if(process.platform!=='win32')return 'codex';
  return fs.existsSync(loc)?loc:'codex.exe';
 }
 async function codexRead(){
- const child=spawn(codexFile(),['app-server','--listen','stdio://'],{shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']});
+ const js=process.platform==='win32'?path.join(process.env.APPDATA||'','npm','node_modules','@openai','codex','bin','codex.js'):null;
+ const useNode=js&&fs.existsSync(js);
+ const child=spawn(useNode?process.execPath:codexFile(),[...(useNode?[js]:[]),'app-server','--listen','stdio://'],{shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']});
  const rl=createInterface({input:child.stdout}), send=o=>child.stdin.write(JSON.stringify(o)+'\n');
  try {return await new Promise((resolve,reject)=>{
   const done=(f,x)=>{clearTimeout(timer);f(x)},timer=setTimeout(()=>done(reject,Error('codex_timeout')),8500);
@@ -56,7 +61,7 @@ async function codexRead(){
    if(m.id===2){if(m.error)return done(reject,Error('codex_read'));done(resolve,m.result)}
   });
   send({method:'initialize',id:1,params:{clientInfo:{name:'quota_tracker',version:'2.0'},capabilities:{}}});
- })}finally{rl.close();child.stdin.destroy();child.kill()}
+ })}finally{rl.close();child.stdin.end();if(child.exitCode===null){const killer=setTimeout(()=>child.kill(),1500);killer.unref();child.once('close',()=>clearTimeout(killer))}}
 }
 export async function official(id,opt){
  if(id==='antigravity' && opt.useAgy!==false){let out;try{out=await exec(command('agy'),['usage','--json'],argsForApp)}catch(e){const loc=path.join(process.env.LOCALAPPDATA||'','agy','bin','agy.exe');if(e.code!=='ENOENT'||process.platform!=='win32'||!fs.existsSync(loc))throw e;out=await exec(loc,['usage','--json'],argsForApp)}return agy(JSON.parse(out.stdout),clock())}
@@ -81,11 +86,14 @@ async function ocr(id,config){
  return usageText(id,stdout,s.mtime.toISOString());
 }
 export async function collect(ids,cfg,ctx){
+ // Only foreground readers share a queue; CLIs and background DOM can run concurrently.
+ let queue=Promise.resolve();
+ const serial=action=>{const result=queue.then(action);queue=result.catch(()=>{});return result};
  const rows=await Promise.all(ids.map(async trackerId=>{
  const t0=performance.now(),opt=cfg.providers?.[trackerId]||{},attempts=[];
  if(!keys.includes(trackerId))return{trackerId,pending:true,attempts:['unsupported_provider']};
- const fns={official:()=>official(trackerId,opt),uia:()=>uia(trackerId,opt.uia),dom:async()=>usageText(trackerId,await panelText(ctx,trackerId,opt.dom),clock()),ocr:()=>ocr(trackerId,opt.ocr)};
- for(const source of (trackerId==='gemini'?['official','dom','uia','ocr']:['official','uia','dom','ocr'])){const fn=fns[source];
+ const fns={official:()=>official(trackerId,opt),uia:()=>serial(()=>uia(trackerId,opt.uia)),desktop:()=>serial(()=>desktopRead(trackerId,opt.desktop)),dom:async()=>usageText(trackerId,await panelText(ctx,trackerId,opt.dom),clock()),ocr:()=>ocr(trackerId,opt.ocr)};
+ for(const source of (trackerId==='gemini'?['official','dom','desktop','uia','ocr']:['official','desktop','uia','dom','ocr'])){const fn=fns[source];
   try{const record=await fn();return{trackerId,source,elapsedMs:Math.round(performance.now()-t0),record}}catch(e){
    // Never include command output, personal page text, or paths in failure reports.
    const code=/^[a-z][a-z0-9_]{1,60}$/.test(e.message)?e.message:'unavailable_or_unrecognized';
