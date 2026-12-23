@@ -1,3 +1,4 @@
+import { bindAiSettings } from './ai-settings.js';
 import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, tripWorkBreakMs, backupReminder, BACKUP_SNOOZE } from './planning.js';
 import { rangeText } from './views/planning.js';
 import { backupCSV } from './backup.js';
@@ -39,7 +40,7 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 
 // 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
 // 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
-const APP_VERSION = '2.54.0';
+const APP_VERSION = '2.55.0';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -2167,6 +2168,7 @@ function bind() {
 }
 
 async function start() {
+  bindAiSettings(document);
   window.addEventListener('error', (e) => { if (!e.filename || e.filename.startsWith(location.origin)) reportError(e.error || e.message); });
   window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
   shell();
