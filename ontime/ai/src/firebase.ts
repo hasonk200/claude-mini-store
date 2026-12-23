@@ -9,6 +9,10 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 export const ORBIT_PROJECT = 'dicky-orbit-notes-2026';
 export const ONTIME_PROJECT = 'dicky-quota-tracker-2026';
+/** The AI's own journal, grants and backups live in this named database, never
+ * in Orbit's (default) database, so the runtime identity's IAM can be limited
+ * to it. A missing database fails closed; there is no fallback to (default). */
+export const JOURNAL_DATABASE = 'ontime-ai';
 
 function appFor(projectId: string, name: string) {
   const found = getApps().find(a => a.name === name);
@@ -19,6 +23,6 @@ function appFor(projectId: string, name: string) {
 export function getFirebaseServices() {
   const orbit = appFor(ORBIT_PROJECT, 'ontime-ai-orbit');
   const ontime = appFor(ONTIME_PROJECT, 'ontime');
-  return { orbitDb: getFirestore(orbit), ontimeDb: getFirestore(ontime), ontimeAuth: getAuth(ontime) };
+  return { orbitDb: getFirestore(orbit, JOURNAL_DATABASE), ontimeDb: getFirestore(ontime), ontimeAuth: getAuth(ontime) };
 }
 
