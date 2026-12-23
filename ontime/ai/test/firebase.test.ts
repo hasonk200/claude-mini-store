@@ -4,7 +4,7 @@ import {getFirebaseServices,JOURNAL_DATABASE,ONTIME_PROJECT,ORBIT_PROJECT} from 
 
 test('AI journal uses its own named database, never the default one with Orbit notes',()=>{
   const {orbitDb,ontimeDb}=getFirebaseServices();
-  assert.equal(JOURNAL_DATABASE,'ontime-ai');
+  assert.equal(JOURNAL_DATABASE,'ontime-assistant');
   assert.equal(orbitDb.databaseId,JOURNAL_DATABASE);
   assert.equal(ontimeDb.databaseId,'(default)');
   assert.equal(orbitDb.formattedName,`projects/${ORBIT_PROJECT}/databases/${JOURNAL_DATABASE}`);
