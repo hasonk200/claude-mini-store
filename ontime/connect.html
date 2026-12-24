@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com 'unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://apis.google.com https://www.gstatic.com https://northamerica-northeast2-dicky-orbit-notes-2026.cloudfunctions.net; frame-src https://*.firebaseapp.com https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AI 連線授權 · OnTime</title>
+<link rel="stylesheet" href="./css/app.css">
+<link rel="stylesheet" href="./css/ai-consent.css">
+<script src="./js/theme-boot.js"></script>
+<script type="module" src="./js/connect.js"></script>
+</head>
+<body><main class="consent-wrap">
+<p class="fine">ONTIME · AI 連線</p><h1>邊個可以用你嘅紀錄？</h1>
+<section class="card"><h2 class="card-title" id="name">查看連線要求</h2>
+<p id="status" role="status" aria-live="polite">只有你確認後，呢個工具先有權限。</p>
+<p id="destination" class="fine"></p>
+<div class="btn-wrap"><button id="login" class="btn btn-ink" type="button">用 Google 登入並查看</button></div>
+<div id="choices" hidden>
+<p class="fine">只讀：可查看時間線、收入及餐相。讀寫：另可按 OnTime 規則記錄及更正。隨時可以喺設定撤銷。</p>
+<div class="btn-wrap"><button id="read" class="btn btn-line" type="button">只准讀取</button>
+<button id="write" class="btn btn-ink" type="button" hidden>准許讀寫</button>
+<button id="deny" class="btn btn-line" type="button">拒絕</button></div>
+</div></section><p class="fine"><a href="./index.html#/settings">返回 OnTime</a></p>
+<noscript>請開啟 JavaScript；未有授權或更改。</noscript>
+</main></body></html>
+

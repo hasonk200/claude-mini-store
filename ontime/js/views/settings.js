@@ -1,3 +1,5 @@
+import { aiAutoPrefsCard } from '../ai-auto-prefs.js';
+import { aiSettingsCard } from '../ai-settings.js';
 import { esc, icon, seg } from '../ui.js';
 import { fmtTime, dateKey, dayStart, DAY } from '../time.js';
 import { status, demoMode } from '../store.js';
@@ -77,7 +79,7 @@ function dataCard(data, ui = {}, lastExport = null, now = Date.now()) {
     <div class="set-list">
       ${setRow('export-json', 'download', '匯出 JSON 備份', '全部紀錄同用餐相片，可以搬去另一部裝置', true)}
       ${setRow('export-full-csv', 'download', '匯出完整 CSV 備份', '一樣可以還原全部資料')}
-      ${setRow('export-csv', 'chart', '匯出工時報表 CSV', '俾試算表睇，唔用嚟還原')}
+      ${setRow('export-csv', 'chart', '匯出工時報表 CSV', '全部日期、全部工作，俾試算表睇，唔用嚟還原')}
     </div></details>
     ${fold('setRestore', !!ui.setRestore, '還原', '匯入備份、臨時版、匯入前嘅備份')}
     <div class="set-list">
@@ -87,7 +89,7 @@ function dataCard(data, ui = {}, lastExport = null, now = Date.now()) {
       </fieldset>
       <label class="set-row">${setIcon('upload')}<span class="set-txt"><strong>匯入 JSON／完整 CSV 備份</strong><small>會按上面揀選嘅方式還原檔案</small></span>${icon('right', 16, 2)}<input type="file" accept=".csv,.json,application/json,text/csv" data-action="import-json" hidden></label>
       ${setRow('temp-open', 'list', '從臨時版匯入', '將臨時版記低嘅紀錄搬入嚟')}
-      ${setRow('recovery-download', 'cloud', '下載上次匯入前的備份', '匯入或清除之前自動留低嗰份')}
+      ${setRow('recovery-download', 'cloud', '下載本機安全備份', '匯入、清除或更換帳戶前保留的上一份紀錄')}
     </div></details>
     ${fold('setMaint', !!ui.setMaint, '維護', changes ? `${changes} 筆睡眠歸屬可以重新計算` : '睡眠歸屬已是最新')}
     <div class="set-list">
@@ -148,6 +150,8 @@ export function settingsView(ctx) {
       <div class="stack">
         ${reminderCard(st.reminders)}
         ${cloudCard()}
+        ${aiSettingsCard(demoMode)}
+        ${demoMode?'':aiAutoPrefsCard()}
         ${dataCard(data, ui, ctx.lastExport, ctx.now)}
         <details class="card card-fold" aria-label="安裝與示範"><summary><div><h2 class="card-title">安裝與示範</h2><span class="muted small">版本 ${esc(ver)} · PWA 安裝、示範與重置</span></div></summary>
           <div class="card-fold-body">

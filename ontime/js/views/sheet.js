@@ -715,11 +715,14 @@ function tripSheet(ctx) {
 function addMenuSheet(ctx) {
   const { ui } = ctx;
   const wd = ui.sheet.wd;
+  // 已經記咗嘅趟次逐個列明，「新增」就一定係空白新趟，唔會打開舊紀錄。
+  const trips = tripsOfWorkday(ctx.data, wd);
   const item = (action, attrs, ic, kind, title, sub) => `<button type="button" class="add-item" data-action="${action}"${attrs}>${bubble(ic, kind, { size: 'lg', iconSize: 20 })}<span><strong>${title}</strong><small>${sub}</small></span>${icon('right', 18, 2)}</button>`;
   return sheetWrap('新增／補記', `<div class="add-menu">
-      ${item('open-trip', ` data-wd="${wd}"`, 'bag', 'work', '返工＋通勤（整趟）', '出門、上車、抵達、上班、下班、到家一次過填')}
+      ${trips.map((t) => item('open-trip', ` data-wd="${wd}" data-sid="${esc(t.session?.id ?? '')}" data-jid="${esc(t.session ? '' : t.journey?.id ?? '')}"`, 'edit', 'work', `改已記嗰趟 · ${tripName(ctx.data, t)}`, `${wdOfKey(wd)} ${fmtMD(wd)} 工作日，補返或者更正時間`)).join('')}
+      ${item('open-trip', ` data-wd="${wd}" data-new="1"`, 'bag', 'work', `${trips.length ? '新增一趟 · ' : ''}返工＋通勤（整趟）`, trips.length ? '空白新一趟，唔會改到已記嗰趟' : '出門、上車、抵達、上班、下班、到家一次過填')}
       ${item('quick-wake', '', 'sun', 'sleep', '睡眠', '啱啱瞓醒，或者補之前嗰覺')}
-      ${item('quick-meal', '', 'meal', 'meal', '用餐', '一撳記低現在，之後可以改時間')}
+      ${item('meal-ask', '', 'meal', 'meal', '用餐', '啱啱食完，或者揀其他時間')}
       ${item('rest-open', ` data-wd="${wd}" data-step="rest"`, 'cup', 'commute', '休息', '補一段休息')}
     </div>
     <h3 class="add-sub-title">其他補記方式</h3>
