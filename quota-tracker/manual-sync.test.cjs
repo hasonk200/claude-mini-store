@@ -99,3 +99,18 @@ test('manual pending edit cannot recreate an existing server doc deleted by anot
  await assert.rejects(M.commit(store,ref,s,[p('a',1,intent(s,x=>x.active='b'))],()=>0,()=>true,false),{code:'manual-conflict'});
  assert.equal(store.writes,0);
 });
+test('Duet reading: first save adds it, nothing else moves; old data without it gives no change',()=>{
+ const s=seed();assert.equal(M.diff(s,clone(s)),null);
+ const add=intent(s,x=>{x.duet={week:9.44,at:10};});
+ const other=clone(s);other.trackers[0].logs.push(log('q',301));
+ const out=M.apply(other,add);
+ assert.deepEqual(out.duet,{week:9.44,at:10});assert.deepEqual(out.trackers,other.trackers);assert.deepEqual(out.appExtension,s.appExtension);
+});
+test('Duet reading: the later save stands whichever device syncs first, and never blocks a tracker edit',()=>{
+ const s=seed();s.duet={week:1,at:1};
+ const early=intent(s,x=>{x.duet={week:5,at:20};x.trackers[0].name='改名';}),late=intent(s,x=>{x.duet={week:8,at:30};});
+ for(const order of [[early,late],[late,early]]){
+  const out=order.reduce((x,d)=>M.apply(x,d),s);
+  assert.deepEqual(out.duet,{week:8,at:30});assert.equal(out.trackers[0].name,'改名');
+ }
+});

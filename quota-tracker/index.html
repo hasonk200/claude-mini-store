@@ -289,6 +289,30 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
 .gbar .gf{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--use);transition:width .5s ease}
 .gbar .gf.hot{background:var(--danger)}
 .gbar .gk{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--pace);border-radius:1px}
+/* Claude Duet: dollars in, percentages out */
+.duet{grid-column:1/-1;cursor:default;padding:14px 14px 16px;text-align:center}
+.duet:hover{border-color:var(--line-soft)}
+.duet-top{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+.duet-top .btn{min-height:40px;padding:6px 14px;font-size:14.5px}
+.duet-cols{display:grid;grid-template-columns:1fr 1fr}
+.duet-part{padding:12px 20px 4px;min-width:0}
+.duet-part+.duet-part{border-left:1px solid var(--line-soft)}
+.duet-lbl{font-size:13.5px;color:var(--muted);font-weight:500}
+.duet-pct{font-family:var(--num);font-stretch:75%;font-weight:800;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}
+.duet-pct .pct{font-size:.5em;font-weight:700;margin-left:.06em}
+.duet-usd{font-size:15px;font-variant-numeric:tabular-nums}
+.duet-usd b{font-weight:700}
+.duet-sub{font-size:13.5px;color:var(--muted);line-height:1.5}
+.duet .gbar{margin:10px auto 8px;max-width:340px}
+.field input.duet-in{width:100%}
+.dlg .duet-row{display:flex;align-items:center;gap:8px}
+.dlg .duet-row input{flex:1;min-width:0;font-family:var(--num);font-size:22px;font-weight:700;font-stretch:80%}
+.dlg .duet-row span{color:var(--muted);white-space:nowrap}
+@media (max-width:560px){
+  .duet-cols{grid-template-columns:1fr}
+  .duet-part{padding:12px 0 4px}
+  .duet-part+.duet-part{border-left:0;border-top:1px solid var(--line-soft);margin-top:14px;padding-top:14px}
+}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -512,6 +536,41 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
   </div>
 </dialog>
 
+<dialog id="duetDlg" aria-labelledby="duetTitle">
+  <form class="dlg" id="duetForm" novalidate>
+    <h2 id="duetTitle">Claude Duet 用量</h2>
+    <div class="field">
+      <label for="dWeek">今個星期用咗幾多（USD）</label>
+      <div class="duet-row"><input type="number" id="dWeek" min="0" step="0.01" inputmode="decimal" placeholder="例如 9.44"><span id="dWeekOf"></span></div>
+      <div class="conv" id="dWeekConv" aria-live="polite"></div>
+    </div>
+    <div class="field">
+      <label for="dDay">24 小時用咗幾多（USD，冇顯示就留空）</label>
+      <div class="duet-row"><input type="number" id="dDay" min="0" step="0.01" inputmode="decimal" placeholder="例如 72.46"><span id="dDayOf"></span></div>
+      <div class="conv" id="dDayConv" aria-live="polite"></div>
+    </div>
+    <div class="field">
+      <label for="dDayAt">24 小時額度幾點重置（可以唔填）</label>
+      <input type="time" id="dDayAt" class="duet-in">
+    </div>
+    <details class="more" id="dMore">
+      <summary>改上限同每週重置時間</summary>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label for="dWeekLimit">每週上限（USD）</label><input type="number" id="dWeekLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"></div>
+        <div class="field"><label for="dDayLimit">24 小時上限（USD）</label><input type="number" id="dDayLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="dResetDay">每週重置</label><select id="dResetDay" style="width:100%"></select></div>
+        <div class="field"><label for="dResetTime">時間</label><input type="time" id="dResetTime" class="duet-in"></div>
+      </div>
+    </details>
+    <div class="dlg-row">
+      <button type="submit" class="btn primary">儲存</button>
+      <button type="button" class="btn ghost" id="dCancel">取消</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="runtime-config.js"></script>
@@ -564,8 +623,24 @@ function toLocalInput(t){const d=new Date(t);return d.getFullYear()+'-'+pad(d.ge
 /* ---------- state ---------- */
 function newTracker(name){const d=new Date();return {id:uid(),name:name||'我的 AI',weekDay:d.getDay(),weekTime:'00:00',sessionHours:5,warnAt:80,sessionResetAt:null,modeW:'used',modeS:'used',autoReset:false,icon:'auto',iconData:'',stopped:false,logs:[]};}
 function defaultState(){const t=newTracker('Claude');return {version:1,active:t.id,trackers:[t]};}
+/* Claude Duet is counted in dollars, so it sits beside the trackers and never enters their percentages or the AI rounds.
+   A saved file without it stays exactly as it was. */
+const DUET={weekLimit:500,dayLimit:75,weekDay:3,weekTime:'23:00',week:null,weekAt:null,day:null,dayAt:null,dayResetAt:null,at:0};
+function usd(v){if(v===null||v===undefined||v==='')return null;const n=Number(v);return isFinite(n)&&n>=0?Math.round(Math.min(n,1e6)*100)/100:null;}
+function normalizeDuet(d){
+  if(!d||typeof d!=='object'||Array.isArray(d))return null;
+  const when=v=>typeof v==='number'&&isFinite(v)?v:null,out={...DUET,...d};
+  out.weekLimit=usd(out.weekLimit)||DUET.weekLimit;out.dayLimit=usd(out.dayLimit)||DUET.dayLimit;
+  out.weekDay=Number.isInteger(out.weekDay)?clamp(out.weekDay,0,6):DUET.weekDay;
+  out.weekTime=/^([01]\d|2[0-3]):[0-5]\d$/.test(out.weekTime)?out.weekTime:DUET.weekTime;
+  out.week=usd(out.week);out.weekAt=when(out.weekAt);if(out.week===null||out.weekAt===null)out.week=out.weekAt=null;
+  out.day=usd(out.day);out.dayAt=when(out.dayAt);if(out.day===null||out.dayAt===null)out.day=out.dayAt=null;
+  out.dayResetAt=out.day===null?null:when(out.dayResetAt);out.at=when(out.at)||0;
+  return out;
+}
 function normalize(s){
   if(!s||!Array.isArray(s.trackers)||!s.trackers.length)return null;
+  if('duet' in s){const d=normalizeDuet(s.duet);if(d)s.duet=d;else delete s.duet;}
   s.trackers=s.trackers.filter(Boolean).map(t=>{
     const base=newTracker();
     const out={...base,...t};
@@ -1388,6 +1463,8 @@ $('sImp').addEventListener('change',e=>{
     let parsed=null;try{parsed=normalize(JSON.parse(rd.result));}catch(err){}
     e.target.value='';
     if(!parsed){toast('呢個檔案唔係有效嘅備份');return;}
+    // An older backup knows nothing about Duet: keep what is here. One that has it is a deliberate restore, so it counts as the newest.
+    if(parsed.duet)parsed.duet.at=Date.now();else if(state.duet)parsed.duet=state.duet;
     state=parsed;viewOffset=0;selDot=null;persist();render();prefill();closeSettings();
     toast('已匯入 '+parsed.trackers.length+' 個追蹤');
   };
@@ -1543,6 +1620,7 @@ function renderGlance(now){
   $('glanceToggle').textContent=collapsed?'展開':'收起';
   $('glanceToggle').setAttribute('aria-expanded',String(!collapsed));
   const cards=[],minis=[];
+  if(view==='overview'){cards.push(duetCard(now));minis.push(duetMini(now));}
   const list=view==='detail'?[tr()]:byActive(state.trackers);
   for(const t of list){
     const s=snapshot(t,now),st=ovStatus(t,s),se=ovSession(s,now);
@@ -1576,6 +1654,85 @@ $('glance').addEventListener('keydown',e=>{
   const el=e.target.closest&&e.target.closest('[data-go]');
   if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goTo(el.dataset.go);}
 });
+
+/* ---------- Claude Duet ---------- */
+const money=v=>'$'+(Number.isInteger(v)?String(v):v.toFixed(2));
+function duetView(now){
+  const d=state.duet||DUET,ws=weekStart(d,now);
+  const weekOn=d.week!==null&&d.weekAt>=ws;
+  // Without a reset time the 24-hour figure can only be trusted for 24 hours.
+  const dayEnd=d.day===null?null:(d.dayResetAt||d.dayAt+D),dayOn=dayEnd!==null&&now<dayEnd;
+  return {d,we:addDays(ws,7),week:weekOn?d.week:null,day:dayOn?d.day:null,weekPct:weekOn?d.week/d.weekLimit*100:null,dayPct:dayOn?d.day/d.dayLimit*100:null,
+    dayResetAt:dayOn?d.dayResetAt:null,weekOver:d.week!==null&&!weekOn,dayOver:d.day!==null&&!dayOn,last:Math.max(d.weekAt||0,d.dayAt||0)};
+}
+function duetPart(label,used,pct,limit,sub){
+  const hot=pct!==null&&pct>=80;
+  return '<div class="duet-part"><div class="duet-lbl">'+label+'</div>'+
+    '<div class="duet-pct'+(hot?' c-danger':'')+'">'+(pct===null?'—':f1(pct))+'<span class="pct">%</span></div>'+
+    '<div class="gbar" role="img" aria-label="'+label+(pct===null?'未填':'用咗 '+f1(pct)+'%')+'"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(pct||0,0,100)+'%"></div></div>'+
+    '<div class="duet-usd">'+(used===null?'上限 '+money(limit)+' USD':'<b>'+money(used)+'</b> / '+money(limit)+' USD 已用')+'</div>'+
+    '<div class="duet-sub">'+sub+'</div></div>';
+}
+function duetCard(now){
+  const v=duetView(now),d=v.d,left=(used,limit)=>used===null?'':(used>limit?'超咗 ':'剩低 ')+money(Math.abs(Math.round((limit-used)*100)/100))+' · ';
+  const weekReset=fmtResetAt(v.we,now);
+  return '<article class="gcard duet" aria-label="Claude Duet 用量">'+
+    '<div class="duet-top"><span class="gcard-name">Claude Duet'+(v.last?'<small>'+agoTxt(now-v.last)+'</small>':'')+'</span>'+
+    '<button type="button" class="btn" data-duet>填用量</button></div>'+
+    '<div class="duet-cols">'+
+    duetPart('每週',v.week,v.weekPct,d.weekLimit,v.weekOver?'已經重置，填返新數就得':left(v.week,d.weekLimit)+weekReset)+
+    duetPart('24 小時',v.day,v.dayPct,d.dayLimit,v.day===null?(v.dayOver?'已經重置，填返新數就得':'冇顯示就唔使填'):left(v.day,d.dayLimit)+(v.dayResetAt?fmtResetAt(v.dayResetAt,now):'未填重置時間'))+
+    '</div></article>';
+}
+function duetMini(now){
+  const v=duetView(now),p=x=>x===null?'—':f1(x)+'%';
+  return '<span class="gmini" tabindex="0" role="button" data-duet><b>Claude Duet</b>24 小時 <span class="gv">'+p(v.dayPct)+'</span> · 每週 <span class="gv">'+p(v.weekPct)+'</span></span>';
+}
+const duetDlg=$('duetDlg');
+$('dResetDay').innerHTML=WD.map((d,i)=>'<option value="'+i+'">星期'+d+'</option>').join('');
+function duetLive(){
+  for(const [k,lim] of [['Week','dWeekLimit'],['Day','dDayLimit']]){
+    const limit=usd($(lim).value),used=usd($('d'+k).value);
+    $('d'+k+'Of').textContent=limit?'/ '+money(limit):'';
+    $('d'+k+'Conv').innerHTML=used===null||!limit?'':'即係 <b>'+f1(used/limit*100)+'%</b>，'+(used>limit?'超咗 ':'剩低 ')+money(Math.abs(Math.round((limit-used)*100)/100));
+  }
+}
+function openDuet(){
+  const v=duetView(Date.now()),d=v.d;
+  $('dWeek').value=v.week===null?'':v.week;$('dDay').value=v.day===null?'':v.day;
+  $('dDayAt').value=v.dayResetAt?toLocalInput(v.dayResetAt).slice(11):'';
+  $('dWeekLimit').value=d.weekLimit;$('dDayLimit').value=d.dayLimit;$('dResetDay').value=String(d.weekDay);$('dResetTime').value=d.weekTime;
+  $('dMore').open=false;duetLive();
+  if(typeof duetDlg.showModal==='function')duetDlg.showModal();else duetDlg.setAttribute('open','');
+}
+function closeDuet(){if(typeof duetDlg.close==='function')duetDlg.close();else duetDlg.removeAttribute('open');}
+function saveDuet(){
+  for(const id of ['dWeek','dDay','dWeekLimit','dDayLimit']){
+    const el=$(id),n=usd(el.value),limit=id.endsWith('Limit');
+    if((el.validity&&el.validity.badInput)||(el.value!==''&&n===null)||(limit&&!n)){
+      if(limit)$('dMore').open=true;
+      toast(limit?'上限要大過 0':'銀碼填返數字就得，例如 9.44');el.focus();return;
+    }
+  }
+  const now=Date.now(),v=duetView(now),week=usd($('dWeek').value),day=usd($('dDay').value);
+  let dayResetAt=null;
+  if(day!==null&&$('dDayAt').value){
+    const p=$('dDayAt').value.split(':').map(Number),c=new Date(now);c.setHours(p[0],p[1],0,0);
+    if(c.getTime()<=now)c.setDate(c.getDate()+1);dayResetAt=c.getTime();
+  }
+  state.duet=normalizeDuet({...v.d,week,weekAt:week===null?null:now,day,
+    // Saving only the weekly figure must not give an old 24-hour figure another 24 hours.
+    dayAt:day===null?null:(day===v.day&&!dayResetAt?v.d.dayAt:now),dayResetAt,
+    weekLimit:usd($('dWeekLimit').value),dayLimit:usd($('dDayLimit').value),weekDay:Number($('dResetDay').value),weekTime:$('dResetTime').value||v.d.weekTime,at:now});
+  persist();render();closeDuet();
+  toast(week===null&&day===null?'記低咗，未填用量':'記低咗 ✓');
+}
+$('duetForm').addEventListener('submit',e=>{e.preventDefault();saveDuet();});
+$('duetForm').addEventListener('input',duetLive);
+$('dCancel').addEventListener('click',closeDuet);
+duetDlg.addEventListener('click',e=>{if(e.target===duetDlg)closeDuet();});
+$('glance').addEventListener('click',e=>{if(e.target.closest('[data-duet]'))openDuet();});
+$('glance').addEventListener('keydown',e=>{const el=e.target.closest('.gmini[data-duet]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDuet();}});
 
 /* ---------- boot ---------- */
 state=normalize(loadLocal())||defaultState();

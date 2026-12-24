@@ -49,6 +49,8 @@
       if(unsafe(d.k))fail('Unsafe field','manual-invalid');
       const now=dest[d.k];
       if(same(now,d.to))continue;
+      // Duet is one latest reading, not a history: two devices never block each other, the later save stands.
+      if(d.k==='duet'){if(own(d,'to')&&!((now&&now.at||0)>(d.to.at||0)))dest.duet=copy(d.to);continue;}
       // Active view is intentionally last local selection. All other edits to
       // the same field must be reconciled instead of destroying remote work.
       if(d.k!=='active' && !same(now,d.from))fail('Concurrent edit: '+d.k);
