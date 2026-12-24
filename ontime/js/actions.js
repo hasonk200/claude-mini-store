@@ -124,9 +124,11 @@ export function demoData(now = Date.now()) {
     d.journeys.push(j);
     d.meals.push({ id: uid('meal'), name: '宵夜', place: '公司休息室', note: '', photo: null, start: at(addDays(key, 1), '01:10'), end: at(addDays(key, 1), '01:35'), confirmed: at(addDays(key, 1), '01:10') < now });
     const sleepStart = at(addDays(key, 1), '12:00') + ((i * 11) % 30) * MIN;
-    const sleepEnd = sleepStart + (6.5 + ((i * 3) % 4) * 0.5) * HOUR;
+    // 週六傍晚有外送更：之前嗰覺最遲 17:00 醒，示範資料先唔會瞓緊覺又返緊工。
+    const wakeBy = wd === 5 ? at(addDays(key, 1), '17:00') : Infinity;
+    const sleepEnd = Math.min(sleepStart + (6.5 + ((i * 3) % 4) * 0.5) * HOUR, wakeBy);
     if (sleepEnd < now && i !== -6) d.sleeps.push({ id: uid('slp'), start: sleepStart, end: sleepEnd, planStart: null, planEnd: null, note: '' });
-    else if (sleepStart > now) d.sleeps.push({ id: uid('slp'), start: null, end: null, planStart: at(addDays(key, 1), '12:00'), planEnd: at(addDays(key, 1), '20:00'), note: '' });
+    else if (sleepStart > now) d.sleeps.push({ id: uid('slp'), start: null, end: null, planStart: at(addDays(key, 1), '12:00'), planEnd: Math.min(at(addDays(key, 1), '20:00'), wakeBy), note: '' });
   }
   d.settings.name = '示範';
   return d;

@@ -24,8 +24,12 @@ export function statsSelection(data, ui, now) {
   return { from, to, st, jobs, jobFilter, filtered };
 }
 
-// 分平台填咗先有：「Uber $50 · DoorDash $30」。
-const splitText = (split) => PAY_PLATFORMS.filter(([k]) => split?.[k].income != null).map(([k, name]) => `${name} ${money(split[k].income)}`).join(' · ');
+// 分平台填咗先有：「Uber $50（6 單） · DoorDash $30（4 單）」；只填單數就只顯示單數。
+const splitText = (split) => PAY_PLATFORMS.map(([k, name]) => {
+  const { income, orders } = split?.[k] || {};
+  if (income == null && orders == null) return '';
+  return income == null ? `${name} ${orders} 單` : `${name} ${money(income)}${orders != null ? `（${orders} 單）` : ''}`;
+}).filter(Boolean).join(' · ');
 
 // 收入：時薪顯示金額；按單已填就顯示金額同單數，未填就一粒「未填收入」掣開收入面板；不計薪唔顯示。
 function payOf(s, now) {
@@ -137,14 +141,18 @@ export function statsView(ctx) {
   // 成段期間每個平台加埋；未分平台嘅班唔會估。
   const splits = st.sessions.filter((s) => s.payMode === 'perOrder').map(paySplit).filter(Boolean);
   const siteSum = splitText(Object.fromEntries(PAY_PLATFORMS.map(([k]) => {
-    const known = splits.map((x) => x[k].income).filter((v) => v != null);
-    return [k, { income: known.length ? known.reduce((a, v) => a + v, 0) : null }];
+    const sum = (f) => { const known = splits.map((x) => x[k][f]).filter((v) => v != null); return known.length ? known.reduce((a, v) => a + v, 0) : null; };
+    return [k, { income: sum('income'), orders: sum('orders') }];
   })));
   const counted = st.sessions.filter((s) => !s.endPending).length;
   const pending = st.sessions.length - counted;
   const totalLine = st.sessions.some(hasPay)
     ? `合計收入 <b>${money(totalPay)}</b>${missingOrders ? `（另有 ${missingOrders} 班按單未填）` : ''}`
     : '';
+
+  // 呢段冇班：講明上一次出勤係幾時，一撳就去上一段，唔使自己估收入喺邊度填。
+  const before = data.sessions.filter((s) => s.start < fromKey(from).getTime()).sort((a, b) => b.start - a.start)[0];
+  const emptyList = `<div class="pad stack-tight"><p class="muted">這段期間沒有出勤紀錄。${before ? `上一次出勤係 ${wdOf(before.start)} ${fmtMD(dateKey(before.start))}，收入喺嗰段度填。` : ''}</p>${before ? `<div class="btn-wrap"><button type="button" class="btn btn-line btn-sm" data-action="stats-shift" data-dir="-1">睇上一${ui.statsPeriod === 'month' ? '個月' : '週'}</button></div>` : ''}</div>`;
 
   return `${pageHead('統計與收入', `${title} · 收入按開始上班日期歸屬，跨日只算一次`, tools)}
     <section class="kpis">
@@ -161,6 +169,6 @@ export function statsView(ctx) {
       <div class="bars ${ui.statsPeriod === 'month' ? 'bars-dense' : ''}">${bars}</div>
       <p class="fine">這裡按實際發生的日曆日計，包括上一段期間開始、跨午夜進來的夜班，所以加起來可能跟上面「按開班日」的實際工時不一樣。</p></div></details>
     <section class="card card-flush"><div class="card-head"><h2 class="card-title">出勤明細</h2>${filters}${filtSub}</div>
-      ${!isDesktop && rows ? `<ul class="trip-cards">${cards}</ul>` : rows ? `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">實際開工日</th><th scope="col">工作</th><th scope="col">實際時段</th><th scope="col">工時（分日）</th><th scope="col">計算方式</th><th scope="col" class="t-right">收入</th><th scope="col" class="t-right">操作</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted pad">這段期間沒有出勤紀錄。</p>'}
+      ${!isDesktop && rows ? `<ul class="trip-cards">${cards}</ul>` : rows ? `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">實際開工日</th><th scope="col">工作</th><th scope="col">實際時段</th><th scope="col">工時（分日）</th><th scope="col">計算方式</th><th scope="col" class="t-right">收入</th><th scope="col" class="t-right">操作</th></tr></thead><tbody>${rows}</tbody></table></div>` : emptyList}
     </section>`;
 }
