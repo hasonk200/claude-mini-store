@@ -118,6 +118,8 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .ticon.lg{width:1.1em;height:1.1em;vertical-align:-.18em}
 .is-stopped>*{opacity:.62}
 
+.hint{color:var(--muted);font-size:14px;margin:2px 2px 12px}
+
 /* main page: a line map. Every quota is a line that runs from now to its weekly reset, on one shared time scale.
    Scoped to the main page; the detail page keeps its own look. */
 :root{--map-bg:#F7F7F4;--map-ink:#111;--map-dim:#5A5A54;--map-rule:#D6D6CE;--map-off:#C4C4BB;--map-bad:#B8160B}
@@ -149,6 +151,7 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 @media (hover:hover){.line:hover h3{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}}
 .lid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:14px 18px 14px 0}
 .sq{width:104px;height:88px;border-radius:10px;background:var(--c);color:var(--ci);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--num);font-stretch:74%;font-weight:900;font-size:49px;line-height:.92;font-variant-numeric:tabular-nums}
+.sq.dec{font-size:39px}
 .sq small{font-size:.44em;margin-left:.04em}
 .sq em{font:700 13px/1.2 var(--txt);font-style:normal;margin-bottom:5px}
 .line h3{font-size:20px;font-weight:900;overflow-wrap:anywhere}
@@ -375,12 +378,14 @@ dialog::backdrop{background:rgba(10,15,25,.5)}
   .say h2{font-size:23px}.say p{font-size:14.5px}
   .map{--name:0px}
   .axis{font-size:13px}.axis>*{padding-left:5px}
-  .line{display:block;padding:14px 0 6px}
-  .lid{gap:13px;padding:0;background:var(--map-bg);position:relative;z-index:1}
+  .line{display:block;padding:0 0 6px}
+  .lid{gap:13px;padding:14px 0 0;background:var(--map-bg);position:relative;z-index:1}
   .sq{width:84px;height:72px;font-size:39px}
+  .sq.dec{font-size:31px}
   .sq em{font-size:12px;margin-bottom:3px}
   .line h3{font-size:18px}.line .fact{font-size:14px}
   .line[data-duet] .lid>div:last-child{padding-right:84px;position:relative}
+  .line.off .lid{padding-bottom:8px}
   .line .btn{position:absolute;right:0;top:0;margin:0;padding:6px 12px}
   .track-l{height:92px;min-height:0}
   .when{font-size:13.5px}
@@ -1618,10 +1623,12 @@ function lineRow(x,now,colour){
   if(stop>from)track+='<i class="rail" style="left:'+from+'%;width:'+(stop-from)+'%"></i>';
   if(stop<end)track+='<i class="void" style="left:'+Math.max(stop,from)+'%;width:'+(end-Math.max(stop,from))+'%"></i>';
   const outP=x.out?P(x.out):null;
-  if(x.shortAt&&!off){
+  // With the week used up, the short window no longer decides anything; its time then stays in the text.
+  const shortStop=x.shortAt&&!none&&x.week>0,shortSaid=shortStop&&(outP===null||outP>60);
+  if(shortStop){
     const sp=P(x.shortAt);
     if(end-sp>3)track+='<i class="stn mini" style="left:max(12px,'+sp+'%)"></i>';
-    if(outP===null||outP>45)track+='<span class="when up" style="left:8px;--tx:0">'+esc(fmtTime(x.shortAt))+' '+esc(x.label)+'重置</span>';
+    if(shortSaid)track+='<span class="when up" style="left:8px;--tx:0">'+esc(x.label)+'額度 '+esc(fmtTime(x.shortAt))+' 重置</span>';
   }
   if(outP!==null)track+='<i class="stn out" style="left:'+outP+'%"></i>'+label(outP,whenTxt(x.out,now)+' 會用晒',' up bad');
   if(!none&&x.week<=0)track+=label(0,'每週用晒',' up bad');
@@ -1631,13 +1638,13 @@ function lineRow(x,now,colour){
   if(off)facts+='<p class="fact">已停訂</p>';
   else{
     if(none)facts+='<p class="fact">每週未有記錄</p>';
-    if(x.short!==null)facts+='<p class="fact'+(x.short<=20?' bad':'')+'">'+esc(x.label)+(x.short<=0?'用晒':'剩 '+f1(x.short)+'%')+(x.shortAt?'，'+esc(whenTxt(x.shortAt,now))+' 重置':'')+'</p>';
+    if(x.short!==null)facts+='<p class="fact'+(x.short<=20?' bad':'')+'">'+esc(x.label)+(x.short<=0?'用晒':'剩 '+f1(x.short)+'%')+(x.shortAt&&!shortSaid?'，'+esc(whenTxt(x.shortAt,now))+' 重置':'')+'</p>';
     else if(!x.money)facts+='<p class="fact">'+esc(x.label)+'未有記錄</p>';
   }
   return '<article class="line'+(off?' off':'')+'" '+(x.duet?'data-duet':'data-go="'+esc(x.t.id)+'" tabindex="0" role="button" aria-label="'+esc(x.name)+'，'+(none?'未有記錄':'每週剩 '+f1(x.week)+'%')+'，撳睇詳細"')+' style="--c:'+colour[0]+';--ci:'+colour[1]+'">'+
-    '<div class="lid"><div class="sq">'+(none?'<span>—</span>':'<em>剩低</em><span>'+f1(x.week)+'<small>%</small></span>')+'</div>'+
+    '<div class="lid"><div class="sq'+(!none&&x.week%1&&x.week>=1?' dec':'')+'">'+(none?'<span>—</span>':'<em>剩低</em><span>'+f1(x.week)+'<small>%</small></span>')+'</div>'+
     '<div><h3>'+esc(x.name)+(x.last?'<small>'+agoTxt(now-x.last)+'</small>':'')+'</h3>'+facts+(x.duet?'<button type="button" class="btn">填用量</button>':'')+'</div></div>'+
-    '<div class="track-l">'+track+'</div></article>';
+    (off?'':'<div class="track-l">'+track+'</div>')+'</article>';
 }
 function renderOverview(now){
   const colours=lineColours();
