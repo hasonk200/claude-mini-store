@@ -300,7 +300,8 @@ svg .pacelbl{fill:var(--pace);font-weight:700}
 .usedline{margin:12px 0 0;font-size:16px;color:var(--muted)}
 .usedline b{color:var(--ink);font-family:var(--num);font-stretch:80%;font-size:20px;font-variant-numeric:tabular-nums}
 .usedline+.status{margin-top:2px}
-#duetPage .numrow input[type=number]{width:132px}
+#duetPage .numrow{flex-wrap:nowrap}
+#duetPage .numrow input[type=number]{flex:0 1 132px;width:0}
 #duetPage .day .val{white-space:nowrap}
 
 /* log and history */
@@ -1833,6 +1834,8 @@ $('glance').addEventListener('keydown',e=>{
 const money=v=>'$'+(Number.isInteger(v)?String(v):v.toFixed(2));
 const cents=v=>money(Math.round(v*100)/100),dollars=v=>money(Math.round(v));
 const DUET_WARN=80;
+// Duet's day turns over late in the evening, so a cell is named after the date that most of it falls on.
+const duetDate=(ws,i)=>addDays(ws,i)+D/2;
 let duetOffset=0,duetDot=null;
 /* Every record, oldest first. A reading that only an older copy of this page saved shows here too, and is stored with the next change. */
 function duetHistory(){
@@ -1877,7 +1880,7 @@ function duetConv(p,weekLimit,dayLimit){
   for(const [k,limit] of [['Week',weekLimit],['Day',dayLimit]]){
     const used=usd($(p+k).value);
     $(p+k+'Of').textContent=limit?'/ '+money(limit):'';
-    $(p+k+'Conv').innerHTML=used===null||!limit?'':'即係 <b>'+f1(used/limit*100)+'%</b>，'+(used>limit?'超咗 ':'剩低 ')+cents(Math.abs(limit-used));
+    $(p+k+'Conv').innerHTML=used===null||!limit?'':'即係 <b>'+f1(used/limit*100)+'%</b>，'+(used>limit?'超咗 ':'剩 ')+cents(Math.abs(limit-used));
   }
 }
 function duetLive(){
@@ -1985,7 +1988,7 @@ function duetTop(v,s,now){
   else{cls='c-danger';status='用得好快，比平均進度多用咗 '+dollars(of(diff))+'，留意下啦。';}
   const n=s.dayN-1,fillW=clamp(s.cur,0,100),daysLeft=s.left/D;
   let cells='',labels='';
-  for(let i=0;i<7;i++){const at=addDays(s.ws,i);cells+='<div class="cell'+(i===n?' today':'')+'"></div>';labels+='<div class="'+(i===n?'on':'')+'">'+fmtDay(at).slice(1)+'<br>'+fmtDate(at)+'</div>';}
+  for(let i=0;i<7;i++){const at=duetDate(s.ws,i);cells+='<div class="cell'+(i===n?' today':'')+'"></div>';labels+='<div class="'+(i===n?'on':'')+'">'+fmtDay(at).slice(1)+'<br>'+fmtDate(at)+'</div>';}
   const [whole,frac]=cents(Math.abs(left)).split('.');
   const perDay=left<=0?'<b>$0</b><small>已經用晒</small>':daysLeft<1?'<b>'+cents(left)+'</b><small>最後 '+fmtDur(s.left)+' 可以用</small>':'<b>'+cents(left/daysLeft)+'</b><small>平均每日（剩 '+f1(daysLeft)+' 日）</small>';
   let proj='';
@@ -2025,14 +2028,14 @@ function duetChart(list,ws,we,limit,now){
   const isCur=duetOffset===0,box=$('uChart'),W=Math.max(300,Math.round(box.clientWidth||700)),HH=Math.round(clamp(W*0.5,230,320));
   const step=limit/4,top=Math.max(4,Math.ceil(Math.max(0,...list.map(l=>l.w))/step))*step;
   const pl=46,pr=12,pt=22,pb=42,iw=W-pl-pr,ih=HH-pt-pb,X=x=>pl+(x-ws)/(we-ws)*iw,Y=u=>pt+ih-clamp(u,0,top)/top*ih;
-  $('uWeekLbl').textContent=isCur?'本星期':(fmtDate(ws)+' – '+fmtDate(addDays(ws,6)));$('uNext').disabled=isCur;
+  $('uWeekLbl').textContent=isCur?'本星期':(fmtDate(duetDate(ws,0))+' – '+fmtDate(duetDate(ws,6)));$('uNext').disabled=isCur;
   $('uPaceLbl').textContent='平均進度（每日 '+cents(limit/7)+'）';
   let s='<svg viewBox="0 0 '+W+' '+HH+'" width="'+W+'" height="'+HH+'" role="img" aria-label="Claude Duet 每週用量走勢圖">';
   if(isCur){const dn=clamp(Math.floor((now-ws)/D),0,6),a=X(addDays(ws,dn));s+='<rect class="today" x="'+a+'" y="'+pt+'" width="'+(X(addDays(ws,dn+1))-a)+'" height="'+ih+'"/>';}
   const every=Math.ceil(top/step/6)*step;
   for(let u=0;u<=top+step/100;u+=every)s+='<line class="'+(u===0?'g0':'g')+'" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(u)+'" y2="'+Y(u)+'"/><text x="'+(pl-6)+'" y="'+(Y(u)+4)+'" text-anchor="end" font-size="11">'+dollars(u)+'</text>';
   for(let i=0;i<=7;i++){
-    const at=addDays(ws,i),x=X(at),mx=(x+X(addDays(ws,i+1)))/2;
+    const at=duetDate(ws,i),x=X(addDays(ws,i)),mx=(x+X(addDays(ws,i+1)))/2;
     s+='<line class="g" x1="'+x+'" x2="'+x+'" y1="'+pt+'" y2="'+(pt+ih)+'"/>';
     if(i<7)s+='<text x="'+mx+'" y="'+(pt+ih+16)+'" text-anchor="middle" font-size="11.5">'+fmtDay(at)+'</text><text x="'+mx+'" y="'+(pt+ih+31)+'" text-anchor="middle" font-size="11">'+fmtDate(at)+'</text>';
   }
@@ -2071,7 +2074,7 @@ function duetDays(list,ws,limit,now){
   const maxV=Math.max(budget*1.7,...vals.map(x=>x.v||0));
   $('uBudget').textContent='虛線係每日預算 '+cents(budget);
   $('uDays').innerHTML=vals.map((x,i)=>{
-    const at=addDays(ws,i),over=x.v!==null&&x.v>budget+0.005;
+    const at=duetDate(ws,i),over=x.v!==null&&x.v>budget+0.005;
     return '<div class="day'+(i===today?' today':'')+(x.fut?' future':'')+'"><div class="val '+(over?'c-danger':x.v===null?'c-muted':'')+'">'+(x.fut?'':x.v===null?'—':x.v>=100?dollars(x.v):cents(x.v))+'</div>'+
       '<div class="col"><div class="bar'+(over?' over':'')+'" style="height:'+(x.v||0)/maxV*100+'%"></div><div class="budget" style="bottom:'+budget/maxV*100+'%"></div></div>'+
       '<div class="dl">'+(i===today?'今日':fmtDay(at))+'<br>'+fmtDate(at)+'</div></div>';
@@ -2103,7 +2106,7 @@ function duetWeeks(logs,cws,d){
   $('uHistoryBlock').hidden=!arr.length;
   $('uHist').innerHTML=arr.map(g=>{
     const p=(g.final||0)/g.limit*100;
-    return '<li data-off="'+Math.round((cws-g.ws)/(7*D))+'" tabindex="0" role="button" aria-label="睇返 '+fmtDate(g.ws)+' 嗰個星期"><span class="hd">'+fmtDate(g.ws)+' – '+fmtDate(addDays(g.ws,6))+'<br><span class="c-muted" style="font-size:13px">'+g.n+' 條記錄</span></span>'+
+    return '<li data-off="'+Math.round((cws-g.ws)/(7*D))+'" tabindex="0" role="button" aria-label="睇返 '+fmtDate(duetDate(g.ws,0))+' 嗰個星期"><span class="hd">'+fmtDate(duetDate(g.ws,0))+' – '+fmtDate(duetDate(g.ws,6))+'<br><span class="c-muted" style="font-size:13px">'+g.n+' 條記錄</span></span>'+
       '<span class="hbar"><span class="hb" style="display:block;width:'+clamp(p,0,100)+'%"></span></span><span class="hv '+(p>=DUET_WARN?'c-danger':'')+'">'+(g.final===null?'—':g.final>=100?dollars(g.final):money(g.final))+'</span></li>';
   }).join('');
 }
