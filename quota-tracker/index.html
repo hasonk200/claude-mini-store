@@ -304,7 +304,9 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
 .duet-usd b{font-weight:700}
 .duet-sub{font-size:13.5px;color:var(--muted);line-height:1.5}
 .duet .gbar{margin:10px auto 8px;max-width:340px}
-.field input.duet-in{width:100%}
+.field input.duet-in,#dResetDay{width:100%;margin-top:0;box-sizing:border-box}
+.duet-err{color:var(--danger);font-weight:500}
+.dlg #dMore .conv{min-height:0}
 .dlg .duet-row{display:flex;align-items:center;gap:8px}
 .dlg .duet-row input{flex:1;min-width:0;font-family:var(--num);font-size:22px;font-weight:700;font-stretch:80%}
 .dlg .duet-row span{color:var(--muted);white-space:nowrap}
@@ -556,8 +558,8 @@ dialog::backdrop{background:rgba(10,15,25,.45)}
     <details class="more" id="dMore">
       <summary>改上限同每週重置時間</summary>
       <div class="grid2" style="margin-top:12px">
-        <div class="field"><label for="dWeekLimit">每週上限（USD）</label><input type="number" id="dWeekLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"></div>
-        <div class="field"><label for="dDayLimit">24 小時上限（USD）</label><input type="number" id="dDayLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"></div>
+        <div class="field"><label for="dWeekLimit">每週上限（USD）</label><input type="number" id="dWeekLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"><div class="conv" id="dWeekLimitConv" aria-live="polite"></div></div>
+        <div class="field"><label for="dDayLimit">24 小時上限（USD）</label><input type="number" id="dDayLimit" class="duet-in" min="0.01" step="0.01" inputmode="decimal"><div class="conv" id="dDayLimitConv" aria-live="polite"></div></div>
       </div>
       <div class="grid2">
         <div class="field"><label for="dResetDay">每週重置</label><select id="dResetDay" style="width:100%"></select></div>
@@ -1668,7 +1670,7 @@ function duetView(now){
 function duetPart(label,used,pct,limit,sub){
   const hot=pct!==null&&pct>=80;
   return '<div class="duet-part"><div class="duet-lbl">'+label+'</div>'+
-    '<div class="duet-pct'+(hot?' c-danger':'')+'">'+(pct===null?'—':f1(pct))+'<span class="pct">%</span></div>'+
+    '<div class="duet-pct'+(hot?' c-danger':'')+'">'+(pct===null?'—':f1(pct)+'<span class="pct">%</span>')+'</div>'+
     '<div class="gbar" role="img" aria-label="'+label+(pct===null?'未填':'用咗 '+f1(pct)+'%')+'"><div class="gf'+(hot?' hot':'')+'" style="width:'+clamp(pct||0,0,100)+'%"></div></div>'+
     '<div class="duet-usd">'+(used===null?'上限 '+money(limit)+' USD':'<b>'+money(used)+'</b> / '+money(limit)+' USD 已用')+'</div>'+
     '<div class="duet-sub">'+sub+'</div></div>';
@@ -1692,6 +1694,7 @@ const duetDlg=$('duetDlg');
 $('dResetDay').innerHTML=WD.map((d,i)=>'<option value="'+i+'">星期'+d+'</option>').join('');
 function duetLive(){
   for(const [k,lim] of [['Week','dWeekLimit'],['Day','dDayLimit']]){
+    $(lim+'Conv').textContent='';
     const limit=usd($(lim).value),used=usd($('d'+k).value);
     $('d'+k+'Of').textContent=limit?'/ '+money(limit):'';
     $('d'+k+'Conv').innerHTML=used===null||!limit?'':'即係 <b>'+f1(used/limit*100)+'%</b>，'+(used>limit?'超咗 ':'剩低 ')+money(Math.abs(Math.round((limit-used)*100)/100));
@@ -1711,7 +1714,7 @@ function saveDuet(){
     const el=$(id),n=usd(el.value),limit=id.endsWith('Limit');
     if((el.validity&&el.validity.badInput)||(el.value!==''&&n===null)||(limit&&!n)){
       if(limit)$('dMore').open=true;
-      toast(limit?'上限要大過 0':'銀碼填返數字就得，例如 9.44');el.focus();return;
+      $(id+'Conv').innerHTML='<span class="duet-err">'+(limit?'上限要大過 0':'填返 0 或以上嘅數字，例如 9.44')+'</span>';el.focus();return;
     }
   }
   const now=Date.now(),v=duetView(now),week=usd($('dWeek').value),day=usd($('dDay').value);
