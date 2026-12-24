@@ -54,6 +54,10 @@
               <button class="map-stop stop-plaza" data-destination="plaza"><span class="pin">◇</span><b>小遊戲廣場</b><small>慢慢玩</small></button>
               <div class="world-companion" id="world-companion" aria-hidden="true"></div>
             </div>
+            <section class="island-tour" aria-label="小島散步">
+              <div class="tour-intro"><span class="tour-eyebrow">ISLAND WALK · 小島散步</span><span id="tour-caption" aria-live="polite"></span></div>
+              <div class="tour-actions"><div id="tour-steps" hidden><button type="button" id="tour-prev" aria-label="上一站">‹</button><button type="button" id="tour-next" aria-label="下一站">›</button></div><button type="button" id="tour-view" aria-pressed="false">行近睇吓</button></div>
+            </section>
             <div class="world-caption"><span><i class="live-dot"></i> 探吓伙伴，或者揀個地方行吓。</span><button class="linkbtn" data-goto="today">今日打卡 ↗</button></div>
           </div>
           <div id="island-destination" class="destination-panel" aria-live="polite"></div>
@@ -100,7 +104,7 @@
           <div class="sub">憑感覺揀，唔使諗太耐。</div>
           <div class="field">
             <div class="label">記錄日期 <span class="muted" id="date-hint"></span></div>
-            <input type="date" id="ci-date" aria-label="記錄日期">
+            <input type="date" id="ci-date" required aria-label="記錄日期">
           </div>
           <div class="field">
             <div class="label">今日</div>
@@ -155,7 +159,7 @@
         </div>
         <div class="row" style="margin-top:16px">
           <button class="btn" id="ci-save">記低</button>
-          <span class="muted" id="ci-status"></span>
+          <span class="muted" id="ci-status" role="status"></span>
         </div>
         <div class="feedback" id="ci-feedback"></div>
       </div>

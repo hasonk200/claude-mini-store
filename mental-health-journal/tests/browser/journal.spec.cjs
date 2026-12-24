@@ -476,3 +476,25 @@ test('habits, evidence, ladder and plan editors persist through their extracted 
   expect(data.ladders.some((ladder) => ladder.name === '測試階梯')).toBe(true);
   expect(data.evidence.some((item) => item.text === '寫低一項測試成果')).toBe(true);
 });
+
+test('clearing a check-in date cannot overwrite today or create a draft for a different day', async ({
+  page,
+}) => {
+  await open(page, 'today');
+  await page.locator('#ci-mastery').fill('Synthetic first record');
+  await page.locator('#ci-save').click();
+  const original = (await saved(page)).checkins;
+  await page.locator('#ci-date').fill('');
+  await page.locator('#ci-mastery').fill('Undated text, never file as today');
+  await page.locator('#ci-save').click();
+  await expect(page.locator('#ci-date')).toBeFocused();
+  await expect(page.locator('#ci-status')).toContainText('未有儲存');
+  expect((await saved(page)).checkins).toEqual(original);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.includes('-draft-') && k.includes('-checkin-')),
+    ),
+  ).toEqual([]);
+  await page.reload();
+  await expect(page.locator('#ci-mastery')).toHaveValue('Synthetic first record');
+});
