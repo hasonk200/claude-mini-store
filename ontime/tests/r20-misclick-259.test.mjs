@@ -68,7 +68,7 @@ test('分平台收入：總數係兩邊加埋；舊紀錄冇分平台照舊；�
   assert.deepEqual(paySplit(get().sessions[0]), split);
   assert.match(incomeFields(get().sessions[0]), /name="income"[^>]*value="80.3" readonly>/);
   const html = statsView({ data: get(), now, isDesktop: true, ui: { statsPeriod: 'week', statsOffset: 0, statsJob: 'all' } });
-  assert.match(html, /Uber \$50\.10? · DoorDash \$30\.20?/);
+  assert.match(html, /Uber \$50\.10?（6 單） · DoorDash \$30\.20?（4 單）/);
   const [head, row] = exportCSV(now).split('\n').map((l) => l.split(','));
   assert.deepEqual(head.slice(-4), ['Uber 實收', 'Uber 訂單數', 'DoorDash 實收', 'DoorDash 訂單數']);
   assert.deepEqual(row.slice(-4), ['50.1', '6', '30.2', '4']);

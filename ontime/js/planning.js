@@ -478,3 +478,9 @@ export function tripStepGaps(st) {
   });
   return gaps;
 }
+
+// 睡眠計畫撞到嘅排班：只用嚟提示，唔會擋住儲存，亦唔影響工時同睡眠計法。
+export function shiftsDuring(data, start, end) {
+  if (!(end > start)) return [];
+  return data.shifts.filter((s) => s.start < end && s.end > start).sort((a, b) => a.start - b.start);
+}

@@ -1,10 +1,10 @@
 import { bindAutoPrefs } from './ai-auto-prefs.js';
 import { bindAiSettings } from './ai-settings.js';
-import { clockRange, restTarget, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, tripWorkBreakMs, backupReminder, BACKUP_SNOOZE } from './planning.js';
+import { clockRange, restTarget, shiftsDuring, copyWeek, reminderCalendar, missingSleepDays, tripPrefill, shiftTripPrefill, tripStepGaps, tripWorkBreakMs, backupReminder, BACKUP_SNOOZE } from './planning.js';
 import { rangeText } from './views/planning.js';
 import { backupCSV } from './backup.js';
 import { readTemp, tempPreview, importTemp } from './temp-import.js';
-import { workdayOfSession, PAY_PLATFORMS, splitTotal } from './logic.js';
+import { workdayOfSession, jobOf, PAY_PLATFORMS, splitTotal } from './logic.js';
 import * as store from './store.js';
 import * as act from './actions.js';
 import { icon, esc } from './ui.js';
@@ -42,7 +42,7 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 
 // 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
 // 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
-const APP_VERSION = '2.59.0';
+const APP_VERSION = '2.59.1';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -756,13 +756,14 @@ const handlers = {
     const c = ctx();
     const d = el?.dataset || {};
     ui.sheet = openTripSheet(c.data, d.wd || c.wd, c.now, { sessionId: d.sid || null, journeyId: d.jid || null, focus: d.step || null, isNew: !!d.new });
+    if (d.new) ui.sheet.added = true;
     render();
     if (d.step) document.querySelector('#sheet-host input[data-autofocus]')?.focus();
   },
   'trip-pick': (el) => {
     const sh = ui.sheet;
     if (sh?.type !== 'trip') return;
-    ui.sheet = el.dataset.new ? { type: 'trip', wd: sh.wd, isNew: true } : { type: 'trip', wd: sh.wd, sessionId: el.dataset.sid || null, journeyId: el.dataset.jid || null };
+    ui.sheet = el.dataset.new ? { type: 'trip', wd: sh.wd, isNew: true, added: true } : { type: 'trip', wd: sh.wd, sessionId: el.dataset.sid || null, journeyId: el.dataset.jid || null };
     render();
   },
   'trip-job': (el) => {
@@ -810,7 +811,13 @@ const handlers = {
   'trip-day': (el) => {
     const sh = ui.sheet;
     if (sh?.type !== 'trip') return;
-    ui.sheet = openTripSheet(store.get(), addDays(sh.wd, Number(el.dataset.dir)), nowFn());
+    const wd = addDays(sh.wd, Number(el.dataset.dir));
+    // 揀咗「新增一趟」或者已經填咗嘢：轉日都係同一張新趟，填咗嘅鐘數照留；日期跟新嗰日重新計。
+    // 要改嗰日嘅舊紀錄，就喺「趟次」度揀。
+    const typed = sh.isNew && Object.values(tripState(store.get(), sh, nowFn()).vals).some(Boolean);
+    ui.sheet = sh.isNew && (sh.added || typed)
+      ? { ...sh, wd, focus: null, anchor: null, wdTo: null, anchorShifted: false, anchorShiftNote: '', moveOk: false, prefilled: [], prefillTimes: undefined, prefillNote: '' }
+      : openTripSheet(store.get(), wd, nowFn());
     render();
   },
   'trip-anchor-day': (el) => {
@@ -1166,6 +1173,12 @@ const handlers = {
     if (!p) { ui.sheet = null; render(); return; }
     savePlan({ ...p, replace: true });
   },
+  'plan-anyway': () => {
+    const p = ui.pendingPlan;
+    ui.pendingPlan = null;
+    if (!p) { ui.sheet = null; render(); return; }
+    savePlan({ ...p, shiftOk: true });
+  },
   'plan-replace-back': () => { ui.sheet = ui.pendingPlan?.back || null; ui.pendingPlan = null; render(); },
   'sleep-fill-more': () => {
     ui.sleepSaved = null;
@@ -1278,7 +1291,18 @@ const handlers = {
     download(`ontime-${range}.csv`, act.exportCSV(now, sessions), 'text/csv;charset=utf-8');
     toast(`已匯出 ${sessions.length} 班的 CSV`);
   },
-  'demo': () => demoURL(true),
+  'demo': (el) => {
+    if (!store.demoMode) { demoURL(true); return; }
+    // 已經喺示範模式：同一條網址唔會重新載入，所以直接換返原裝示範資料（只郁示範資料庫）。
+    if (!confirmFirst(el, '重置示範資料？', '你喺示範模式加過同改過嘅嘢會清走，換返原裝示範資料。你自己嘅真紀錄唔受影響。', '重置')) return;
+    act.loadDemo(nowFn());
+    ui.drafts = {};
+    persistDrafts();
+    ui.sleepSaved = null; ui.wd = null; ui.jobEdit = null; ui.statsJob = 'all';
+    lastView = ''; lastSheet = null;
+    render();
+    toast('已重置示範資料');
+  },
   'clear-all': el => {
     if(confirmFirst(el,'清除全部紀錄？','會先保留完整本機備份。清除也會在已登入的裝置同步。','備份並清除')) afterRecovery(()=>{act.clearAll();render();toastUndo('已備份並清除紀錄');});
   },
@@ -1707,14 +1731,26 @@ function saveTripNow(sh, st, on, pay) {
 }
 
 // 儲存睡眠計畫（新增、修改、沿用共用）。撞到舊計畫：講明撞邊個，問你取代定返回修改。
-function savePlan({ id = null, start, end, done, back = null, draft = null, replace = false }) {
+// 撞到排班只係提一提：可以照樣儲存（例如嗰更會請假），亦可以返去改。
+function savePlan({ id = null, start, end, done, back = null, draft = null, replace = false, shiftOk = false }) {
+  const span = (a, b) => `${wdOf(a)} ${fmtMD(dateKey(a))} ${fmtTime(a)} → ${fmtTime(b)}`;
+  const shifts = shiftOk ? [] : shiftsDuring(store.get(), start, end);
+  if (shifts.length) {
+    ui.pendingPlan = { id, start, end, done, back, draft, replace };
+    ui.sheet = {
+      type: 'confirm', title: '呢段時間有更要返',
+      body: `排班：${shifts.map((s) => `${jobOf(store.get(), s.jobId)?.name || '工作'} ${span(s.start, s.end)}`).join('、')}。睡眠計畫：${span(start, end)}。`,
+      confirm: '照樣儲存', action: 'plan-anyway', tone: 'ink', cancel: 'plan-replace-back', cancelLabel: back ? '返回修改' : '唔儲存'
+    };
+    render();
+    return;
+  }
   const r = id ? act.saveSleepPlan(id, start, end, { replace }) : act.addSleepPlan(start, end, undefined, { replace });
   if (!r.ok) {
     if (r.reason !== 'overlap') { toast(SLEEP_PAIR_ERROR[r.reason] || '計畫未能儲存'); return; }
     const old = act.sleepPlanClashes(start, end, id);
     if (old.some((s) => s.planStart === start && s.planEnd === end)) { toast('已經有一個一樣嘅睡眠計畫'); return; }
-    const span = (a, b) => `${wdOf(a)} ${fmtMD(dateKey(a))} ${fmtTime(a)} → ${fmtTime(b)}`;
-    ui.pendingPlan = { id, start, end, done, back, draft };
+    ui.pendingPlan = { id, start, end, done, back, draft, shiftOk: true };
     ui.sheet = {
       type: 'confirm', title: '呢段時間已經有睡眠計畫',
       body: `舊計畫：${old.map((s) => span(s.planStart, s.planEnd)).join('、')}。新計畫：${span(start, end)}。取代會刪除舊計畫，已記低嘅實際睡眠唔會改。`,
