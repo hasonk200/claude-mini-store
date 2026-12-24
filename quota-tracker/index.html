@@ -438,11 +438,11 @@ dialog[open]{animation:rise .28s var(--ease)}
 
 @media (max-width:680px){
   .wrap{padding:18px 16px 40px}
-  .top{gap:14px 10px}.top:not(:has(#trackerSel:not([hidden]))){flex-wrap:nowrap}
-  .top:has(#trackerSel:not([hidden])) .top-actions{flex:1 1 100%}
+  .top{gap:14px 10px}
   .id{gap:11px}.id img{width:44px;height:44px}.top h1{font-size:21px;white-space:nowrap}
-  .top-actions{flex-wrap:nowrap}.top-actions .btn{padding:8px 13px;white-space:nowrap}
-  #trackerSel{flex:1;min-width:0}
+  /* Four controls do not fit beside the title: they get their own row, and wrap again if the phone is very narrow. */
+  .top-actions{flex:1 1 100%}.top-actions .btn{flex:1 1 auto;padding:8px 10px;white-space:nowrap}
+  #trackerSel{flex:1 1 100%;min-width:0}
   .vtabs{display:flex}.vtabs button{flex:1}
   .ov-sum{grid-template-columns:1fr;padding:4px 20px}
   .ov-sum>div{border-left:0;border-top:1px solid var(--line-soft);padding:14px 0;display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}.ov-sum>div:first-child{border-top:0}
