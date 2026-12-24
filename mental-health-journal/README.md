@@ -15,6 +15,8 @@
 
 ## 3D 場景
 
+**新玩法：小島散步。** 在 3D 主地圖揀一個地點，按「行近睇吓」，用上一站／下一站看五個地方的細節；「返全島」回到原本鳥瞰。鍵盤和手機都可用。這只是看風景，不會改動日記或探訪獎勵。詳細見[小島散步及程式檢視](docs/ISLAND_WALK_REVIEW.md)。
+
 暖暖屋、四個外出地點（公園、毛孩茶室、湖邊、夜街）、小島地圖及靜靜湖畔都可以用低多邊形 3D 顯示；原有平面版全部保留，隨時可以換回。
 
 ![3D 小島地圖](docs/screenshots/3d-island-day.png)
@@ -36,6 +38,14 @@
 - **沒有編譯步驟**：three.js 0.170.0（MIT）放在 `vendor/three/`，由 `index.html` 的 import map 直接載入，而且只在開啟 3D 並進入有 3D 場景的頁面時才下載。模型全部以程式生成，沒有外部模型或貼圖；來源見 [assets/README.md](assets/README.md)。
 
 更新 three.js：修改 `package.json` 的版本及 `scripts/vendor-three.cjs` 的 `EXPECTED_VERSION`，執行 `npm run vendor:three`；`npm run vendor:check` 會核對 `vendor/three/` 與套件內容一致。更新檢視用截圖：`UPDATE_3D_SCREENSHOTS=1 npx playwright test --project=3d -g "review screenshots"`。
+
+## 畫面設計
+
+顏色由張手繪地圖抽出嚟：湖水綠係主要動作，楓葉橙、燈籠黃、黃昏紫分俾唔同地方。標題同金句用霞鶩文楷（手寫感），要撳要填嘅地方用思源黑體。
+
+- 全站文字最細 12px，深淺色對比都過 4.5:1。
+- 手機用底部五格選單（小島、打卡、抽卡、寵物、更多），其餘版面喺「更多」入面；電腦用左邊直列。圖示來自 [Lucide](https://lucide.dev)（ISC），集中放喺 `index.html` 開頭，用 `js/shared/icons.mjs` 取用。
+- 走勢圖三條線用綠、橙、藍，唔再係三隻相近嘅綠；手機會用窄啲嘅畫布，令座標字保持 12px。
 
 ## 本機開發
 
