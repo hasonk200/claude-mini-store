@@ -93,18 +93,19 @@ function weekGrid(data, ws, mode, now, idx, wd = dateKey(now)) {
 function weekSummary(data, ws, now, idx) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   let planned = 0;
-  const count = {};
+  const count = Object.create(null);
+  const recorded = new Set(data.sessions.map(s => s.shiftId).filter(Boolean));
   for (const k of days) {
     for (const sh of shiftsOfWorkday(data, k)) {
-      const s = data.sessions.find((x) => x.shiftId === sh.id);
-      planned += s ? sessionWorkMs(s, now) : sh.end - sh.start;
+      if (!recorded.has(sh.id)) planned += sh.end - sh.start;
       // 按工作計（唔係按名），顯示簡稱。
       const job = jobOf(data, sh.jobId);
       const key = job?.id ?? '';
       count[key] = count[key] || { name: job ? jobShort(job) : '工作', n: 0 };
       count[key].n += 1;
     }
-    for (const s of idx.sessionsOf(k)) if (!s.shiftId) planned += sessionWorkMs(s, now);
+    // 已刪除、移動嘅班表仍可能被出勤紀錄引用；實際工時按工作日計一次。
+    for (const s of idx.sessionsOf(k)) planned += sessionWorkMs(s, now);
   }
   const off = days.filter((k) => data.dayMarks.some((m) => m.date === k)).length;
   const plans = days.filter((k) => data.sleeps.some((s) => idx.sleepWorkday(s) === k)).length;
@@ -146,7 +147,7 @@ function monthCalendar(data, ui, now, idx) {
   const gridStart = weekStartKey(mk);
   const sleepBy = sleepByWorkday(data, now);
   const sel = new Set(ui.batch ? ui.batchDays : ui.calDay ? [ui.calDay] : []);
-  const jobCount = {};
+  const jobCount = Object.create(null);
   const cells = [];
   for (let i = 0; i < 42; i++) {
     const k = addDays(gridStart, i);
@@ -161,7 +162,7 @@ function monthCalendar(data, ui, now, idx) {
       const job = jobOf(data, sh.jobId);
       const done = sessions.some((s) => s.shiftId === sh.id);
       return `<span class="cal-chip k-${jobKind(job)}${done ? '' : ' is-plan'}" title="${esc(job?.name ?? '')} ${fmtTime(sh.start)}"><span class="cal-chip-name">${esc(job ? jobShort(job) : '')} </span>${fmtTime(sh.start)}</span>`;
-    }).join('') + sessions.filter((s) => !s.shiftId).map((s) => {
+    }).join('') + sessions.filter((s) => !shifts.some(sh => sh.id === s.shiftId)).map((s) => {
       const job = jobOf(data, s.jobId);
       return `<span class="cal-chip k-${jobKind(job)}" title="${esc(job?.name ?? '工作')} ${fmtTime(s.start)}"><span class="cal-chip-name">${esc(job ? jobShort(job) : '工作')} </span>${fmtTime(s.start)}</span>`;
     }).join('');
@@ -205,7 +206,7 @@ function dayPanel(data, ui, now) {
     <div class="day-panel-head"><strong>${wdOfKey(k)} ${fmtMD(k)}${k === dateKey(now) ? ' · 今天' : ''}</strong><button type="button" class="btn btn-line btn-sm" data-action="day-off" data-key="${k}">${off ? '取消休假' : '標記休假'}</button></div>
     ${list ? `<ul class="shift-list">${list}</ul>` : `<p class="muted">${off ? '休假，沒有排班。' : '沒有排班。'}</p>`}
     <div class="btn-wrap">${tplBtns}</div>
-    ${data.jobs.length ? `<button type="button" class="btn btn-line" data-action="shift-editor" data-key="${k}">加入自訂班次</button>` : ''}
+    ${data.jobs.length ? `<button type="button" class="btn btn-line" data-action="shift-editor" data-key="${k}">加入自訂班次</button>` : '<a class="btn btn-line" href="#/settings">先到「我的」新增工作</a>'}
   </div>`;
 }
 

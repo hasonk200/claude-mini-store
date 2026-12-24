@@ -1,0 +1,9 @@
+{
+  "functions": [{
+    "source": ".",
+    "codebase": "ontime-ai",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", ".firebase", ".env*", "*-debug.log", "src", "test", "tests", "docs", "test-browser", "firebase.*.json", "emulator.rules", "tsconfig.json", "build.mjs"]
+  }]
+}
+

@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createDispatcher, registry, spoken, applyTool, READ, WRITE} from '../src/tools.js';
+import {parseEnvelope} from '../src/app.js';
+import {emptyData} from '../../js/records.js';
+import {OnTimeStorage} from '../src/storage.js';
+import {fixtureDatabase} from './storage-memory.js';
+const now=Date.parse('2026-12-23T12:00:00Z'),iso=(d:string)=>Date.parse(d);
+test('19 enumerated tools: controls are explicit, raw app replacement is never accepted',()=>{
+ assert.equal(Object.keys(registry).length,19);
+ assert.equal(Object.values(registry).filter(x=>x.scope===READ).length,6);
+ assert.equal(Object.values(registry).filter(x=>x.scope===WRITE).length,13);
+ assert.throws(()=>parseEnvelope({requestId:'12345678'},'other-key'),{code:'request_id_mismatch'});
+ assert.equal(registry.log_meal.schema.safeParse({start:now,uid:'unexpected'}).success,false);
+ assert.equal(registry.get_timeline.schema.safeParse({from:'2026-02-31'}).success,false);
+ assert.equal(registry.save_trip.schema.safeParse({wd:'2026-12-22',times:{clockIn:'23:30',clockOut:'02:30'}}).success,true);
+ assert.equal(registry.save_trip.schema.safeParse({wd:'2026-12-22',times:{clockIn:'25:30'}}).success,false);
+ assert.equal(registry.set_session_income.schema.safeParse({id:'nomatch',income:0,verified:true}).success,true);
+ for(const op of ['clearAll','replaceAll','switch-user']) assert.equal(Object.hasOwn(registry,op),false);
+});
+test('workflow: bounded history, missing-income not zero, sleep receipt / replay / read / undo and collision-safe preview',async()=>{
+ const src=fixtureDatabase(),orb=fixtureDatabase(),s=new OnTimeStorage(src,orb,{now:()=>now,serverTimestamp:()=>new Date(now)});
+ const actor={uid:'synthetic-actor',grantId:'fixture-connection',name:'Fixture',scopes:[READ,WRITE]};
+ const {execute}=createDispatcher(s,()=>now);
+ assert.equal((await execute(actor,'get_stats',{from:'2026-12-22',to:'2026-12-23'})).income,null);
+ await assert.rejects(execute(actor,'get_timeline',{from:'2026-01-01',to:'2026-02-20'}),{code:'bad_date_range'});
+ await assert.rejects(execute({...actor,scopes:[READ]},'log_start_sleep',{at:now},{requestId:'sleep-001'}),{code:'insufficient_scope'});
+ const wake=iso('2026-12-23T06:45:00-05:00'),start=iso('2026-12-22T22:50:00-05:00');
+ const missing=await execute(actor,'log_wake_up',{wake},{requestId:'wake-missing'});assert.match(missing.spokenSummary,/幾點瞓/);
+ const st=await execute(actor,'log_start_sleep',{at:start},{requestId:'start-001'});assert.equal(st.status,'committed');
+ const w=await execute(actor,'log_wake_up',{wake},{requestId:'wake-001'});
+ assert.equal(w.status,'committed');assert.equal(w.result.fact.durationMs,475*60000);assert.match(w.spokenSummary,/06:45/);
+ assert.equal((await execute(actor,'log_wake_up',{wake},{requestId:'wake-001'})).changeId,w.changeId);
+ const list=await execute(actor,'list_changes',{});assert.equal(list.items.length,2);
+ const preview=await execute(actor,'log_meal',{start:now-2000,name:'合成樣本'},{requestId:'preview-123',preview:true});
+ assert.equal(preview.status,'needs_confirmation');assert.equal((await s.read(actor.uid)).raw.meals.length,0);
+ const saved=await execute(actor,'log_meal',{start:now-2000,name:'合成樣本'},{requestId:'preview-123',confirmed:true,proposalId:preview.proposalId});assert.equal(saved.status,'committed');
+ const u=await execute(actor,'undo_change',{changeId:w.changeId},{requestId:'undo-001'});assert.equal(u.status,'committed');
+ assert.equal((await s.read(actor.uid)).raw.sleeps[0].end??null,null);
+});
+test('uncertain persisted write never reported as certainly undone; unconfirmed results never say committed',()=>{
+ for(const reason of ['state-changed-or-unconfirmed','commit-unconfirmed-do-not-resubmit'])assert.match(spoken({ok:false,status:'rejected',reason}),/唔好用新 requestId/);
+ const r=applyTool('log_step',emptyData(),{step:'clockIn',at:now,verified:true},now);assert.equal(r.ok,false);
+ assert.match(spoken({status:'needs_confirmation'}),/未寫入/);
+});

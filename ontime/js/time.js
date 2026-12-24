@@ -21,6 +21,12 @@ export function addDays(key, n) {
   return dateKey(d);
 }
 
+// 20261222 → 2026-12-22；唔係 20xx 年或者冇呢日就 null。
+export function compactDate(text) {
+  if (!/^20\d{6}$/.test(text)) return null;
+  const key = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6)}`;
+  return dateKey(fromKey(key).getTime()) === key ? key : null;
+}
 export const dayStart = (key) => fromKey(key).getTime();
 export const dayEnd = (key) => dayStart(addDays(key, 1));
 

@@ -63,7 +63,9 @@ test('2.52 Bug：sync.js 登出後 onUser(null) 守住 syncWanted，唔會跳返
 test('2.52 Bug：batch-off、tpl-apply、sleep-reuse 用 toastUndo，而且 sleep-reuse 擋住重疊計畫', () => {
   assert.match(app, /'batch-off':[\s\S]{0,160}toastUndo\('已更新休假'\)/);
   assert.match(app, /'tpl-apply':[\s\S]{0,180}toastUndo\(`已建立 \$\{keys\.length\} 天的班次`\)/);
-  assert.match(app, /'sleep-reuse':[\s\S]{0,800}toast\('這個時段已經有睡眠計畫'\)[\s\S]{0,200}toastUndo\(`已建立計畫/);
+  // 2.59：撞計畫會問「取代定保留」，統一由 savePlan 處理（儲存成功先出「復原」）。
+  assert.match(app, /'sleep-reuse':[\s\S]{0,800}savePlan\(\{ start, end, done: `已建立計畫/);
+  assert.match(app, /function savePlan\([\s\S]{0,1800}toastUndo\(done\)/);
 });
 
 test('2.52 Today：冇內容時唔出空「詳細」摺疊；nextCard 唔誤寫工作中；步進圖示跟工作色', () => {
