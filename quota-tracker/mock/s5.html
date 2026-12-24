@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Noto+Sans+TC:wght@400;500;700;900&family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet"><script src="data.js"></script>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#D3F26B;color:#10231A;font-family:"Noto Sans TC",sans-serif;min-height:100vh;padding:26px 44px}
+header{display:flex;justify-content:space-between;font-size:17px;font-weight:700;align-items:center}nav{display:flex;gap:24px}nav b:first-child{background:#10231A;color:#D3F26B;padding:8px 16px;border-radius:99px}nav{align-items:center}
+.r{display:flex;align-items:baseline;gap:.16em;font-family:Archivo,"Noto Sans TC";font-weight:900;font-stretch:80%;line-height:.92;font-size:calc(38px + var(--l)*1.75px);letter-spacing:-.03em;border-bottom:3px solid #10231A;padding:.1em 0 .07em}
+.r .v{margin-left:auto;font-variant-numeric:tabular-nums}.r .v small{font-size:.5em}
+.r p{font:500 16px/1.5 "Noto Sans TC";letter-spacing:0;margin-left:14px;align-self:flex-end;padding-bottom:.35em}.r p b{font-weight:700}.bad b{background:#10231A;color:#FFB4A6;padding:2px 8px;border-radius:6px}
+#m{margin-top:10px}
+@media(max-width:700px){body{padding:16px}nav b:not(:first-child){display:none}.r{flex-wrap:wrap;font-size:calc(32px + var(--l)*.62px);padding:.2em 0 .16em}.r p{order:3;width:100%;margin:6px 0 0;padding:0;font-size:14.5px}#m{margin-top:4px}}
+</style><header><span>12 月 24 日 14:20 · 字愈大，剩得愈多</span><nav><b>填用量</b><b>記錄</b><b>設定</b></nav></header><div id="m"></div>
+<script>m.innerHTML=A.map(a=>`<div class="r" style="--l:${a.left}"><span>${a.n}</span><p class="${a.out||(a.s!==null&&a.s<10)?'bad':''}">${a.out?'<b>聽日 09:35 用晒</b> ':''}${a.at} 重置${a.s!==null?`<br>${a.s<10?'<b>':''}${a.sl} 剩 ${f(a.s)}%${a.s<10?'</b>':''}`:'<br>冇短期限制'}</p><span class="v">${Math.round(a.left)}<small>%</small></span></div>`).join('')</script>
