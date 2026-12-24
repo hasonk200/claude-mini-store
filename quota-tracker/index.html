@@ -48,7 +48,7 @@ button,input,select{font:inherit;color:inherit}
 .c-ok{color:var(--ok)} .c-warn{color:var(--warn)} .c-danger{color:var(--danger)} .c-muted{color:var(--muted)}
 
 /* surfaces */
-.glance-grid,.glance-mini,.ov-sum,.cmp,.ocard,.hero,.block{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r);box-shadow:var(--lift)}
+.glance-grid,.glance-mini,.hero,.block{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r);box-shadow:var(--lift)}
 
 /* controls */
 select,input[type=text],input[type=number],input[type=time],input[type=datetime-local]{
@@ -77,11 +77,10 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .vtabs button[aria-pressed="true"]{background:var(--tab);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.16)}
 
 /* bars: how much is gone, and an amber needle where you should be by now */
-.gbar,.bar2{position:relative;height:10px;border-radius:5px;background:var(--rail)}
-.gf,.bar2 .f{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--use);transition:width .5s ease}
-.gf.hot,.bar2 .f.hot{background:var(--danger)}
-.gk,.bar2 .pk{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--needle);box-shadow:0 0 0 2px var(--surface)}
-.bar2 .wm{position:absolute;top:-2px;bottom:-2px;border-left:2px dotted var(--danger);opacity:.75}
+.gbar{position:relative;height:10px;border-radius:5px;background:var(--rail)}
+.gf{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--use);transition:width .5s ease}
+.gf.hot{background:var(--danger)}
+.gk{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--needle);box-shadow:0 0 0 2px var(--surface)}
 
 /* at a glance: two aligned columns, so the eye runs straight down each one */
 .glance{margin:0 0 28px}
@@ -94,12 +93,12 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .glance.collapsed .glance-grid{display:none}
 .gcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1.35fr);gap:0 32px;align-items:center;padding:18px 24px 20px;cursor:pointer;transition:background .15s}
 .gcard+.gcard{border-top:1px solid var(--line-soft)}
-@media (hover:hover){.gcard:not(.duet):hover{background:var(--fill)}}
+@media (hover:hover){.gcard:hover{background:var(--fill)}}
 .gcard:focus-visible{outline-offset:-3px;border-radius:var(--r)}
 .gcard-top{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .gcard-name{font-weight:700;font-size:17px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
 .gcard-name small{font-weight:400;font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap}
-.gtag,.otag{font-size:13px;font-weight:700;line-height:24px;padding:0 10px;border-radius:12px;white-space:nowrap;background:color-mix(in srgb,currentColor 12%,transparent)}
+.gtag{font-size:13px;font-weight:700;line-height:24px;padding:0 10px;border-radius:12px;white-space:nowrap;background:color-mix(in srgb,currentColor 12%,transparent)}
 .gc{min-width:0}
 .gc-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .gl{font-size:14px;color:var(--muted);white-space:nowrap}
@@ -109,9 +108,6 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .gn.none{color:var(--muted);font-weight:500}
 .gc .gbar{margin:5px 0 8px}
 .gr{font-size:13.5px;color:var(--muted);line-height:1.45}
-.gusd{font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}
-.gcard.duet{cursor:default}
-.gcard.duet .btn{min-height:40px;padding:6px 14px}
 .glance-mini{display:none;padding:8px 24px}
 .glance.collapsed .glance-mini{display:block}
 .gmini{display:grid;grid-template-columns:minmax(0,1.2fr) 1fr 1fr;gap:4px 16px;align-items:baseline;padding:10px 0;cursor:pointer;color:var(--muted);font-size:14px}
@@ -122,40 +118,57 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .ticon.lg{width:1.1em;height:1.1em;vertical-align:-.18em}
 .is-stopped>*{opacity:.62}
 
-/* overview */
-.ov-sum{display:grid;grid-template-columns:repeat(3,1fr);padding:18px 0}
-.ov-sum>div{padding:0 24px;min-width:0}
-.ov-sum>div+div{border-left:1px solid var(--line-soft)}
-.ov-sum span,.ov-sum small{display:block;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
-.ov-sum b{display:block;font-family:var(--num);font-stretch:80%;font-weight:700;font-size:21px;line-height:1.35;overflow-wrap:anywhere}
-.ov-h{font-size:20px;font-weight:700;margin:32px 2px 2px}
-.hint{color:var(--muted);font-size:14px;margin:2px 2px 12px}
-.cmp{padding:6px 24px}
-.cmp-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,3fr);gap:8px 28px;align-items:center;padding:14px 0;cursor:pointer}
-.cmp-row+.cmp-row{border-top:1px solid var(--line-soft)}
-.cmp-name{grid-row:1/3;min-width:0}
-.cmp-name b{display:block;font-size:16px;overflow-wrap:anywhere}
-.cmp-name small{display:block;font-size:13px;color:var(--muted)}
-.ov-mb{display:grid;grid-template-columns:4.1em minmax(0,1fr) 3.6em;align-items:center;gap:10px;font-size:13px;grid-column:-2/-1}
-.ov-mbt{display:contents}
-.ov-mbt span{color:var(--muted);white-space:nowrap}
-.ov-mbt b{order:3;text-align:right;font-family:var(--num);font-stretch:80%;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums}
-.ov-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:12px}
-.ocard{padding:20px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:14px 20px;min-width:0;transition:border-color .15s}
-.ocard:hover{border-color:var(--line)}
-.ocard>*{grid-column:1/-1;min-width:0}
-.ocard-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.ocard-top h3{font-size:17px;font-weight:700;overflow-wrap:anywhere}
-.ocard .ocard-big{grid-column:1;grid-row:2;font-family:var(--num);font-stretch:70%;font-weight:800;font-size:64px;line-height:.95;font-variant-numeric:tabular-nums}
-.ocard-big .pct{font-size:.45em;font-weight:700;margin-left:.04em}
-.ocard .ov-spark{grid-column:2;grid-row:2;align-self:center}
-.ov-spark svg{display:block;width:100%;height:auto;overflow:visible}
-.ov-sub{font-size:14px;color:var(--muted);margin-top:-6px}
-.stats2{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
-.stats2 span{display:block;font-size:13px;color:var(--muted)}
-.stats2 b{display:block;font-family:var(--num);font-stretch:80%;font-size:19px;line-height:1.3;overflow-wrap:anywhere}
-.ocard-line{font-size:14.5px}
-.ocard-foot{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:12px}
+/* main page: a line map. Every quota is a line that runs from now to its weekly reset, on one shared time scale.
+   Scoped to the main page; the detail page keeps its own look. */
+:root{--map-bg:#F7F7F4;--map-ink:#111;--map-dim:#5A5A54;--map-rule:#D6D6CE;--map-off:#C4C4BB;--map-bad:#B8160B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--map-bg:#121310;--map-ink:#F6F6F0;--map-dim:#B4B4AA;--map-rule:#33352F;--map-off:#55574F;--map-bad:#FF8578}}
+:root[data-theme="dark"]{--map-bg:#121310;--map-ink:#F6F6F0;--map-dim:#B4B4AA;--map-rule:#33352F;--map-off:#55574F;--map-bad:#FF8578}
+[data-view="overview"] body{background:var(--map-bg);color:var(--map-ink)}
+[data-view="overview"] .wrap{max-width:1120px}
+[data-view="overview"] .top{margin-bottom:16px}
+[data-view="overview"] .sub,[data-view="overview"] .foot{color:var(--map-dim)}
+[data-view="overview"] .top .btn,[data-view="overview"] .navrow select{background:transparent;border:2px solid var(--map-ink);border-radius:8px;color:var(--map-ink)}
+[data-view="overview"] .navrow select{background:var(--map-bg)}
+[data-view="overview"] .top .btn:hover{background:var(--map-ink);color:var(--map-bg)}
+[data-view="overview"] .vtabs{background:none;border:2px solid var(--map-ink);border-radius:8px;padding:0;overflow:hidden}
+[data-view="overview"] .vtabs button{border-radius:0;color:var(--map-ink);min-height:42px}
+[data-view="overview"] .vtabs button[aria-pressed="true"]{background:var(--map-ink);color:var(--map-bg);box-shadow:none}
+.say{border-top:6px solid var(--map-ink);padding:18px 0 20px}
+.say h2{font-size:30px;font-weight:900;line-height:1.3;text-wrap:balance}
+.say p{margin:4px 0 0;font-size:16px;color:var(--map-dim)}
+.map{--name:330px;position:relative}
+.axis{position:relative;height:30px;margin-left:var(--name);font-size:14px;color:var(--map-dim)}
+.axis>*{position:absolute;top:0;padding-left:7px;white-space:nowrap}
+.axis b{left:0;padding-left:0;color:var(--map-ink)}
+.grid{position:absolute;top:0;bottom:0;left:var(--name);right:0;pointer-events:none}
+.grid i{position:absolute;top:0;bottom:0;border-left:1px solid var(--map-rule)}
+.grid i.nowl{border-left:3px solid var(--map-ink);top:28px}
+.line{position:relative;display:grid;grid-template-columns:var(--name) minmax(0,1fr);align-items:center;min-height:122px;border-top:1px solid var(--map-rule);cursor:pointer}
+.line:last-child{border-bottom:1px solid var(--map-rule)}
+.line:focus-visible{outline:3px solid var(--map-ink);outline-offset:-3px}
+@media (hover:hover){.line:hover h3{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}}
+.lid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:14px 18px 14px 0}
+.sq{width:104px;height:88px;border-radius:10px;background:var(--c);color:var(--ci);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--num);font-stretch:74%;font-weight:900;font-size:49px;line-height:.92;font-variant-numeric:tabular-nums}
+.sq small{font-size:.44em;margin-left:.04em}
+.sq em{font:700 13px/1.2 var(--txt);font-style:normal;margin-bottom:5px}
+.line h3{font-size:20px;font-weight:900;overflow-wrap:anywhere}
+.line h3 small{font-size:13px;font-weight:500;color:var(--map-dim);margin-left:8px;white-space:nowrap}
+.line .fact{margin:3px 0 0;font-size:14.5px;line-height:1.5;color:var(--map-dim)}
+.line .fact.bad{color:var(--map-bad);font-weight:700}
+.line .btn{min-height:40px;padding:6px 14px;margin-top:8px;border-radius:8px;border:0;background:var(--map-ink);color:var(--map-bg);font-weight:700}
+.track-l{position:relative;height:100%;min-height:96px}
+.rail,.void{position:absolute;top:50%;height:20px;margin-top:-10px}
+.rail{background:var(--c);border-radius:0}
+.void{background:repeating-linear-gradient(90deg,var(--map-off) 0 6px,transparent 6px 12px)}
+.stn{position:absolute;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:var(--map-bg);border:7px solid var(--map-ink)}
+.stn.mini{width:24px;height:24px;margin:-12px 0 0 -12px;border-width:5px}
+.stn.out{background:var(--map-bad);border:0;width:32px;height:32px;margin:-16px 0 0 -16px}
+.stn.out::before,.stn.out::after{content:"";position:absolute;left:8px;right:8px;top:14px;height:4px;background:var(--map-bg);transform:rotate(45deg)}
+.stn.out::after{transform:rotate(-45deg)}
+.when{position:absolute;top:calc(50% + 22px);font-size:14.5px;font-weight:700;white-space:nowrap;transform:translateX(var(--tx,-50%))}
+.when.up{top:auto;bottom:calc(50% + 21px)}
+.when.bad{color:var(--map-bad)}
+.line.off>*{opacity:.5}
 
 /* one tracker in full */
 .alert{border:1px solid color-mix(in srgb,var(--danger) 34%,transparent);border-radius:16px;padding:13px 18px;margin-bottom:14px;background:color-mix(in srgb,var(--danger) 8%,var(--surface));font-weight:500}
@@ -339,18 +352,6 @@ dialog::backdrop{background:rgba(10,15,25,.5)}
   .gn{font-size:40px}
   .glance-mini{padding:4px 16px}
   .gmini{grid-template-columns:minmax(0,1.1fr) 1fr 1fr;gap:4px 8px;font-size:13px}
-  .ov-sum{grid-template-columns:1fr;padding:2px 16px}
-  .ov-sum>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 0}
-  .ov-sum>div+div{border-left:0;border-top:1px solid var(--line-soft)}
-  .ov-sum b{grid-area:1/2/3/3;text-align:right;font-size:19px;max-width:9.5em}
-  .ov-sum small{grid-column:1}
-  .ov-h{margin-top:28px}
-  .cmp{padding:4px 16px}
-  .cmp-row{grid-template-columns:118px minmax(0,1fr);gap:4px 10px}
-  .cmp-name b{font-size:15px;letter-spacing:-.01em}.cmp-name .ticon{margin-right:.3em}
-  .cmp-name small{font-size:13px}
-  .ov-mb{grid-template-columns:3.3em minmax(0,1fr) 46px;gap:7px}
-  .ocard{padding:18px 16px}
   .hero,.block{padding:18px 16px 20px;border-radius:18px}
   .stats{grid-template-columns:1fr 1.15fr;gap:18px 0}
   .stats>div{padding:0 0 0 16px}
@@ -366,6 +367,23 @@ dialog::backdrop{background:rgba(10,15,25,.5)}
   .form-foot .btn{width:100%}
   dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;border-width:1px 0 0;max-height:92dvh}
   .dlg{padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+}
+@media (max-width:760px){
+  [data-view="overview"] .wrap{padding:14px 16px 32px}
+  [data-view="overview"] .top .btn{border-width:1.5px}
+  .say{border-top-width:5px;padding:14px 0 16px}
+  .say h2{font-size:23px}.say p{font-size:14.5px}
+  .map{--name:0px}
+  .axis{font-size:13px}.axis>*{padding-left:5px}
+  .line{display:block;padding:14px 0 6px}
+  .lid{gap:13px;padding:0;background:var(--map-bg);position:relative;z-index:1}
+  .sq{width:84px;height:72px;font-size:39px}
+  .sq em{font-size:12px;margin-bottom:3px}
+  .line h3{font-size:18px}.line .fact{font-size:14px}
+  .line[data-duet] .lid>div:last-child{padding-right:84px;position:relative}
+  .line .btn{position:absolute;right:0;top:0;margin:0;padding:6px 12px}
+  .track-l{height:92px;min-height:0}
+  .when{font-size:13.5px}
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important}}
 </style>
@@ -1017,7 +1035,6 @@ function iconSrc(t){
   return k&&ICONS[k]?ICONS[k]:null;
 }
 function iconImg(t,cls){const s=iconSrc(t);return s?'<img class="ticon'+(cls?' '+cls:'')+'" src="'+esc(s)+'" alt="">':'';}
-function byActive(arr){return arr.slice().sort((a,b)=>((a.t||a).stopped?1:0)-((b.t||b).stopped?1:0));}
 function renderHeader(t){
   const sel=$('trackerSel');
   sel.innerHTML=state.trackers.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+(x.stopped?'（已停訂）':'')+'</option>').join('');
@@ -1522,9 +1539,9 @@ $('sImp').addEventListener('change',e=>{
 /* ---------- overview (總覽) ---------- */
 function readView(){try{const v=localStorage.getItem(window.QuotaRuntime.key('quota-tracker-view'));if(v==='detail'||v==='overview')return v;}catch(e){}return 'overview';}
 function setView(v){
-  view=v;
+  view=v;document.documentElement.dataset.view=v;
   try{localStorage.setItem(window.QuotaRuntime.key('quota-tracker-view'),v);}catch(e){}
-  $('overviewView').hidden=v!=='overview';
+  $('overviewView').hidden=v!=='overview';$('glance').hidden=v==='overview';
   $('detailView').hidden=v!=='detail';
   document.querySelectorAll('#vtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
   render();
@@ -1547,84 +1564,96 @@ function ovSession(s,now){
   if(s.sState==='noreset'&&s.sKnown)return {val:s.sCur,pace:null,rem:'唔知幾時重置'};
   return {val:null,pace:null,rem:'未有 5 小時記錄'};
 }
-function ovBar(label,v,pace,warn){
-  const hot=v!==null&&v>=warn;
-  return '<div class="ov-mb">'+
-    '<div class="ov-mbt"><span>'+esc(label)+'</span><b class="'+(hot?'c-danger':'')+'">'+(v===null?'—':f1(v)+'%')+'</b></div>'+
-    '<div class="bar2"'+(pace!==null?' title="應到 '+f1(pace)+'%"':'')+'>'+
-      '<div class="f'+(hot?' hot':'')+'" style="width:'+clamp(v||0,0,100)+'%"></div>'+
-      '<div class="wm" style="left:'+warn+'%"></div>'+
-      (pace!==null?'<div class="pk" style="left:'+clamp(pace,0,100)+'%"></div>':'')+
-    '</div></div>';
+/* ---------- main page: line map ---------- */
+// One colour a line. Names we know keep theirs; anything else takes the next free one.
+const LINES=[['#6B4DE6','#fff'],['#00A37A','#04241B'],['#E8A200','#271B00'],['#1C8DF0','#04203B'],['#E0449B','#2B0318'],['#7FB800','#1B2700'],['#00A5B8','#00252A'],['#B5762B','#261500']];
+const KNOWN=[[/muse/i,0],[/codex|gpt|openai/i,1],[/claude/i,2],[/antigravity/i,3],[/gemini/i,4]];
+function lineColours(){
+  const used=new Set(),out=new Map(),rest=[];
+  for(const t of state.trackers){const k=KNOWN.find(([re])=>re.test(t.name));if(k&&!used.has(k[1])){used.add(k[1]);out.set(t.id,LINES[k[1]]);}else rest.push(t);}
+  let n=0;for(const t of rest){while(used.has(n)&&used.size<LINES.length)n++;used.add(n);out.set(t.id,LINES[n++%LINES.length]);}
+  return out;
 }
-function ovSpark(s){
-  const W=260,Hh=40;
-  const X=x=>(x-s.ws)/(s.we-s.ws)*W, Y=v=>Hh-clamp(v,0,100)/100*Hh;
-  const pts=[[s.ws,0]].concat(s.logsW.map(l=>[l.t,l.w]));
-  const last=pts[pts.length-1];
-  const line=pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
-  return '<svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="本週走勢">'+
-    '<line class="pace" x1="0" y1="'+Hh+'" x2="'+W+'" y2="0"/>'+
-    '<polyline class="actual" points="'+line+'"/>'+
-    '<circle class="dot sel" cx="'+X(last[0]).toFixed(1)+'" cy="'+Y(last[1]).toFixed(1)+'" r="3.5"/>'+
-    '</svg>';
-}
-function ovCard(t,now){
-  const s=snapshot(t,now),st=ovStatus(t,s),se=ovSession(s,now);
-  const last=t.logs.length?t.logs[t.logs.length-1]:null;
-  const daysLeft=s.left/D;
-  let line='';
-  if(!s.has)line='';
-  else if(s.cur>=100)line='<span class="c-danger">今個星期已用晒，等 '+fmtDur(s.left)+' 重置。</span>';
-  else if(s.rate){
-    line=s.proj<=100
-      ?'照而家速度，重置前大約用到 <b>'+f1(s.proj)+'%</b>，夠用。'
-      :'<span class="c-danger">照而家速度，大約 <b>'+fmtDT(s.hitAt)+'</b> 會用爆。</span>';
-  }else line='今個星期仲未用過，慢慢嚟。';
-  return '<article class="ocard'+(t.stopped?' is-stopped':'')+'" tabindex="0" role="button" data-go="'+esc(t.id)+'" aria-label="'+esc(t.name)+'，撳睇詳細">'+
-    '<div class="ocard-top"><h3>'+iconImg(t)+esc(t.name)+'</h3><span class="otag '+st.cls+'">'+st.txt+'</span></div>'+
-    '<div class="ocard-big'+(s.has&&s.cur>=t.warnAt?' c-danger':'')+'">'+(s.has?f1(s.cur)+'<span class="pct">%</span>':'—')+'</div>'+
-    '<div class="ov-sub">每週 · 逢'+fmtDay(s.we)+' '+t.weekTime+' 重置</div>'+
-    ovBar('每週',s.has?s.cur:null,s.pace,t.warnAt)+
-    (s.has?'<div class="ov-spark">'+ovSpark(s)+'</div>':'')+
-    '<div class="stats2">'+
-      '<div><span>應到</span><b>'+f1(s.pace)+'%</b></div>'+
-      '<div><span>今日上限</span><b>'+f1(s.todayBudget)+'%</b></div>'+
-      '<div><span>'+t.sessionHours+' 小時</span><b>'+(se.val===null?'—':f1(se.val)+'%')+'</b></div>'+
-      '<div><span>距離每週重置</span><b>'+fmtDur(s.left)+'</b></div>'+
-    '</div>'+
-    (line?'<div class="ocard-line">'+line+'</div>':'')+
-    '<div class="ocard-foot"><span>'+esc(se.rem)+'</span><span>'+(last?'最後更新 '+fmtDT(last.t):'')+'</span></div>'+
-  '</article>';
-}
-function ovRow(t,now){
+const leftOf=v=>v===null?null:clamp(100-v,0,100);
+/* What a line needs to be drawn. Every figure comes from snapshot()/duetView(); nothing is worked out differently here. */
+function trackerLine(t,now){
   const s=snapshot(t,now),se=ovSession(s,now);
-  return '<div class="cmp-row'+(t.stopped?' is-stopped':'')+'" tabindex="0" role="button" data-go="'+esc(t.id)+'">'+
-    '<div class="cmp-name"><b>'+iconImg(t)+esc(t.name)+'</b><small>逢'+fmtDay(s.we)+' '+t.weekTime+' 重置</small></div>'+
-    ovBar('每週',s.has?s.cur:null,s.pace,t.warnAt)+
-    ovBar(t.sessionHours+' 小時',se.val,se.pace,t.warnAt)+
-  '</div>';
+  return {t,name:t.name,label:t.sessionHours+' 小時',week:s.has?leftOf(s.cur):null,short:leftOf(se.val),end:s.we,shortAt:s.sState==='active'?s.r:null,
+    out:s.has&&s.cur<100&&s.hitAt&&s.hitAt>now&&s.hitAt<s.we?s.hitAt:null,last:t.logs.length?t.logs[t.logs.length-1].t:0};
+}
+function duetLine(now){
+  const v=duetView(now),d=v.d;
+  return {duet:true,name:'Claude Duet',label:'24 小時',week:leftOf(v.weekPct),short:leftOf(v.dayPct),end:v.we,shortAt:v.dayResetAt,out:null,last:v.last,
+    money:v.week===null?'每週上限 '+money(d.weekLimit)+' USD':(v.week>d.weekLimit?'超咗 ':'剩 ')+money(Math.abs(Math.round((d.weekLimit-v.week)*100)/100))+' / '+money(d.weekLimit)+' USD'};
+}
+// Usable now = whichever limit is tighter. An almost empty short window counts, however much of the week is left.
+const usable=x=>x.t&&x.t.stopped?-2:x.week===null?-1:Math.min(x.week,x.short===null?100:x.short);
+function whenTxt(at,now){
+  const d=new Date(at).toDateString();
+  return (d===new Date(now).toDateString()?'今日':d===new Date(addDays(now,1)).toDateString()?'聽日':fmtDay(at))+' '+fmtTime(at);
+}
+function sayNow(list,now){
+  const live=list.filter(x=>usable(x)>=0),top=live[0];
+  if(!top)return ['仲未有記錄','撳入任何一條線，填低第一個數就開始。'];
+  const notes=[];
+  let head;
+  if(usable(top)<=0){
+    const next=live.map(x=>({x,at:x.week<=0?x.end:x.shortAt})).filter(y=>y.at).sort((a,b)=>a.at-b.at)[0];
+    head='暫時全部用晒'+(next?'，最快 '+next.x.name+'，'+whenTxt(next.at,now)+' 回返':'');
+  }else{
+    const byShort=top.short!==null&&top.short<top.week;
+    head='而家用 '+top.name+'，'+(byShort?top.label+'剩 '+f1(top.short)+'%':'每週剩 '+f1(top.week)+'%');
+  }
+  for(const x of live)if(x.out)notes.push(x.name+' 照而家速度，'+whenTxt(x.out,now)+' 會用晒');
+  for(const x of live)if(x!==top&&x.week>0&&x.short!==null&&x.short<=10)notes.push(x.name+' '+x.label+(x.short<=0?'用晒':'得返 '+f1(x.short)+'%')+(x.shortAt?'，'+whenTxt(x.shortAt,now)+' 回返':''));
+  return [head,notes.slice(0,2).join('；')];
+}
+function lineRow(x,now,colour){
+  const SPAN=7*D,P=at=>clamp((at-now)/SPAN*100,0,100),end=P(x.end);
+  const tx=p=>p<16?'0':p>84?'-100%':'-50%',edge=p=>p<16?'calc('+p+'% - 18px)':p>84?'calc('+p+'% + 18px)':p+'%';
+  const label=(p,txt,cls)=>'<span class="when'+(cls||'')+'" style="left:'+(p<4?'8px':edge(p))+';--tx:'+tx(p)+'">'+esc(txt)+'</span>';
+  const off=x.t&&x.t.stopped,none=x.week===null,shortGone=x.short!==null&&x.short<=0&&x.shortAt,stop=none||x.week<=0?0:x.out?P(x.out):end,from=shortGone?P(x.shortAt):0;
+  let track='';
+  if(from>0)track+='<i class="void" style="left:0;width:'+from+'%"></i>';
+  if(stop>from)track+='<i class="rail" style="left:'+from+'%;width:'+(stop-from)+'%"></i>';
+  if(stop<end)track+='<i class="void" style="left:'+Math.max(stop,from)+'%;width:'+(end-Math.max(stop,from))+'%"></i>';
+  const outP=x.out?P(x.out):null;
+  if(x.shortAt&&!off){
+    const sp=P(x.shortAt);
+    if(end-sp>3)track+='<i class="stn mini" style="left:max(12px,'+sp+'%)"></i>';
+    if(outP===null||outP>45)track+='<span class="when up" style="left:8px;--tx:0">'+esc(fmtTime(x.shortAt))+' '+esc(x.label)+'重置</span>';
+  }
+  if(outP!==null)track+='<i class="stn out" style="left:'+outP+'%"></i>'+label(outP,whenTxt(x.out,now)+' 會用晒',' up bad');
+  if(!none&&x.week<=0)track+=label(0,'每週用晒',' up bad');
+  track+='<i class="stn" style="left:max(18px,'+end+'%)"></i>'+label(end,whenTxt(x.end,now)+' 重置');
+  let facts='';
+  if(x.money)facts+='<p class="fact">'+x.money+'</p>';
+  if(off)facts+='<p class="fact">已停訂</p>';
+  else{
+    if(none)facts+='<p class="fact">每週未有記錄</p>';
+    if(x.short!==null)facts+='<p class="fact'+(x.short<=20?' bad':'')+'">'+esc(x.label)+(x.short<=0?'用晒':'剩 '+f1(x.short)+'%')+(x.shortAt?'，'+esc(whenTxt(x.shortAt,now))+' 重置':'')+'</p>';
+    else if(!x.money)facts+='<p class="fact">'+esc(x.label)+'未有記錄</p>';
+  }
+  return '<article class="line'+(off?' off':'')+'" '+(x.duet?'data-duet':'data-go="'+esc(x.t.id)+'" tabindex="0" role="button" aria-label="'+esc(x.name)+'，'+(none?'未有記錄':'每週剩 '+f1(x.week)+'%')+'，撳睇詳細"')+' style="--c:'+colour[0]+';--ci:'+colour[1]+'">'+
+    '<div class="lid"><div class="sq">'+(none?'<span>—</span>':'<em>剩低</em><span>'+f1(x.week)+'<small>%</small></span>')+'</div>'+
+    '<div><h3>'+esc(x.name)+(x.last?'<small>'+agoTxt(now-x.last)+'</small>':'')+'</h3>'+facts+(x.duet?'<button type="button" class="btn">填用量</button>':'')+'</div></div>'+
+    '<div class="track-l">'+track+'</div></article>';
 }
 function renderOverview(now){
-  const list=byActive(state.trackers.map(t=>({t,s:snapshot(t,now)})));
-  const active=list.filter(x=>!x.t.stopped);
-  const withData=active.filter(x=>x.s.has);
-  const top=withData.length?withData.reduce((a,b)=>b.s.cur>a.s.cur?b:a):null;
-  const soon=active.length?active.reduce((a,b)=>b.s.left<a.s.left?b:a):null;
-  const flagged=active.filter(x=>x.s.has&&(x.s.cur>=x.t.warnAt||x.s.cur-x.s.pace>=15));
-  const tiles=
-    '<div><span>最多用咗（每週）</span>'+(top?'<b>'+iconImg(top.t)+esc(top.t.name)+'</b><small>已用 '+f1(top.s.cur)+'%</small>':'<b>—</b><small>未有記錄</small>')+'</div>'+
-    '<div><span>最快重置</span>'+(soon?'<b>'+iconImg(soon.t)+esc(soon.t.name)+'</b><small>逢'+fmtDay(soon.s.we)+' '+soon.t.weekTime+'，仲有 '+fmtDur(soon.s.left)+'</small>':'<b>—</b><small>全部都停訂咗</small>')+'</div>'+
-    '<div><span>需要留意</span>'+(flagged.length
-      ?'<b class="c-danger">'+flagged.length+' 個</b><small>'+flagged.map(x=>esc(x.t.name)).join('、')+'</small>'
-      :'<b class="c-ok">一切正常 ✓</b><small>暫時未有超過警戒線</small>')+'</div>';
-  $('ovBody').innerHTML=
-    '<div class="ov-sum">'+tiles+'</div>'+
-    '<h2 class="ov-h">一齊比較</h2>'+
-    '<p class="hint">藍色條係已用；黃色針係「應到」嘅進度；紅色虛線係警戒線。撳一行就去詳細頁。</p>'+
-    '<div class="cmp">'+list.map(x=>ovRow(x.t,now)).join('')+'</div>'+
-    '<h2 class="ov-h">各個追蹤詳情</h2>'+
-    '<div class="ov-cards">'+list.map(x=>ovCard(x.t,now)).join('')+'</div>';
+  const colours=lineColours();
+  const list=[duetLine(now),...state.trackers.map(t=>trackerLine(t,now))].map((x,i)=>({x,i})).sort((a,b)=>usable(b.x)-usable(a.x)||(b.x.week||0)-(a.x.week||0)||a.i-b.i).map(y=>y.x);
+  const [head,note]=sayNow(list,now);
+  let axis='<b>而家</b>',grid='<i class="nowl" style="left:0"></i>';
+  const m=new Date(now);m.setHours(0,0,0,0);
+  for(let i=1;i<=7;i++){
+    const at=addDays(m.getTime(),i),p=(at-now)/(7*D)*100;if(p>=99.5)continue;
+    grid+='<i style="left:'+p+'%"></i>';
+    // The first midnight can sit right beside "now", and the last one at the edge: draw the tick, leave out the word.
+    if(p>11&&p<93)axis+='<span style="left:'+p+'%">'+fmtDay(at)+'</span>';
+  }
+  $('ovBody').innerHTML='<div class="say"><h2>'+esc(head)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>'+
+    '<div class="map"><div class="grid" aria-hidden="true">'+grid+'</div><div class="axis" aria-hidden="true">'+axis+'</div>'+
+    list.map(x=>lineRow(x,now,x.duet?['#FF5A36','#1B0B06']:colours.get(x.t.id))).join('')+'</div>';
   const nStop=state.trackers.filter(x=>x.stopped).length;
   if(view==='overview')$('subLine').textContent='全部 '+state.trackers.length+' 個追蹤'+(nStop?'（'+nStop+' 個已停訂）':'');
 }
@@ -1663,13 +1692,13 @@ function gCell(label,v,pace,warn,left,under,title){
 const gLeft=v=>v===null?'':'剩 '+f1(100-v)+'%';
 function glanceCollapsed(){try{return localStorage.getItem(window.QuotaRuntime.key('quota-tracker-glance'))==='0';}catch(e){return false;}}
 function renderGlance(now){
+  if(view==='overview')return;
   const collapsed=glanceCollapsed();
   $('glance').classList.toggle('collapsed',collapsed);
   $('glanceToggle').textContent=collapsed?'展開':'收起';
   $('glanceToggle').setAttribute('aria-expanded',String(!collapsed));
   const cards=[],minis=[];
-  if(view==='overview'){cards.push(duetCard(now));minis.push(duetMini(now));}
-  const list=view==='detail'?[tr()]:byActive(state.trackers);
+  const list=[tr()];
   for(const t of list){
     const s=snapshot(t,now),st=ovStatus(t,s),se=ovSession(s,now);
     const last=t.logs.length?t.logs[t.logs.length-1]:null;
@@ -1712,23 +1741,6 @@ function duetView(now){
   const dayEnd=d.day===null?null:(d.dayResetAt||d.dayAt+D),dayOn=dayEnd!==null&&now<dayEnd;
   return {d,we:addDays(ws,7),week:weekOn?d.week:null,day:dayOn?d.day:null,weekPct:weekOn?d.week/d.weekLimit*100:null,dayPct:dayOn?d.day/d.dayLimit*100:null,
     dayResetAt:dayOn?d.dayResetAt:null,weekOver:d.week!==null&&!weekOn,dayOver:d.day!==null&&!dayOn,last:Math.max(d.weekAt||0,d.dayAt||0)};
-}
-function duetCell(label,used,pct,limit,sub){
-  const left=used===null?'':(used>limit?'超咗 ':'剩 ')+money(Math.abs(Math.round((limit-used)*100)/100));
-  return gCell(label,pct,null,80,left,'<div class="gusd">'+(used===null?'上限 '+money(limit)+' USD':money(used)+' / '+money(limit)+' USD')+'</div><div class="gr">'+sub+'</div>','');
-}
-function duetCard(now){
-  const v=duetView(now),d=v.d;
-  return '<article class="gcard duet" aria-label="Claude Duet 用量">'+
-    '<div class="gcard-top"><span class="gcard-name">Claude Duet'+(v.last?'<small>'+agoTxt(now-v.last)+'</small>':'')+'</span>'+
-    '<button type="button" class="btn" data-duet>填用量</button></div>'+
-    duetCell('每週',v.week,v.weekPct,d.weekLimit,v.weekOver?'已經重置，填返新數':fmtResetAt(v.we,now))+
-    duetCell('24 小時',v.day,v.dayPct,d.dayLimit,v.day===null?(v.dayOver?'已經重置，填返新數':'冇顯示就唔使填'):(v.dayResetAt?fmtResetAt(v.dayResetAt,now):'未填重置時間'))+
-    '</article>';
-}
-function duetMini(now){
-  const v=duetView(now),p=x=>x===null?'—':f1(x)+'%';
-  return '<span class="gmini" tabindex="0" role="button" data-duet><b>Claude Duet</b><span>每週<span class="gv">'+p(v.weekPct)+'</span></span><span>24 小時<span class="gv">'+p(v.dayPct)+'</span></span></span>';
 }
 const duetDlg=$('duetDlg');
 $('dResetDay').innerHTML=WD.map((d,i)=>'<option value="'+i+'">星期'+d+'</option>').join('');
@@ -1774,8 +1786,7 @@ $('duetForm').addEventListener('submit',e=>{e.preventDefault();saveDuet();});
 $('duetForm').addEventListener('input',duetLive);
 $('dCancel').addEventListener('click',closeDuet);
 duetDlg.addEventListener('click',e=>{if(e.target===duetDlg)closeDuet();});
-$('glance').addEventListener('click',e=>{if(e.target.closest('[data-duet]'))openDuet();});
-$('glance').addEventListener('keydown',e=>{const el=e.target.closest('.gmini[data-duet]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDuet();}});
+$('ovBody').addEventListener('click',e=>{if(e.target.closest('[data-duet]'))openDuet();});
 
 /* ---------- boot ---------- */
 state=normalize(loadLocal())||defaultState();
