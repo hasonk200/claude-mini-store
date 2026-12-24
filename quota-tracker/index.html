@@ -1656,7 +1656,7 @@ function renderOverview(now){
     const at=addDays(m.getTime(),i),p=(at-now)/(7*D)*100;if(p>=99.5)continue;
     grid+='<i style="left:'+p+'%"></i>';
     // The first midnight can sit right beside "now", and the last one at the edge: draw the tick, leave out the word.
-    if(p>11&&p<93)axis+='<span style="left:'+p+'%">'+fmtDay(at)+'</span>';
+    if(p>11&&p<90)axis+='<span style="left:'+p+'%">'+fmtDay(at)+'</span>';
   }
   $('ovBody').innerHTML='<div class="say"><h2>'+esc(head)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>'+
     '<div class="map"><div class="grid" aria-hidden="true">'+grid+'</div><div class="axis" aria-hidden="true">'+axis+'</div>'+
