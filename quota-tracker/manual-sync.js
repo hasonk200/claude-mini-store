@@ -44,13 +44,22 @@
     const items=listDiff(a.trackers,b.trackers,'logs');
     return fields.length||items.length?{fields,items}:null;
   }
+  function mergeRecords(now,from,to){
+    const map=l=>new Map((Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==='string'&&x.id).map(x=>[x.id,x]));
+    const out=map(now),was=map(from),next=map(to);
+    for(const id of was.keys())if(!next.has(id))out.delete(id);
+    for(const [id,v] of next)if(!same(was.get(id),v))out.set(id,copy(v));
+    return [...out.values()].sort((a,b)=>a.t-b.t);
+  }
   function fields(dest,list){
     for(const d of list){
       if(unsafe(d.k))fail('Unsafe field','manual-invalid');
       const now=dest[d.k];
       if(same(now,d.to))continue;
-      // Duet is one latest reading, not a history: two devices never block each other, the later save stands.
+      // Duet's limits and latest reading: two devices never block each other, the later save stands.
       if(d.k==='duet'){if(own(d,'to')&&!((now&&now.at||0)>(d.to.at||0)))dest.duet=copy(d.to);continue;}
+      // Its history is a list of records: add, change and remove only the ones this device touched.
+      if(d.k==='duetLogs'){dest.duetLogs=mergeRecords(now,d.from,d.to);continue;}
       // Active view is intentionally last local selection. All other edits to
       // the same field must be reconciled instead of destroying remote work.
       if(d.k!=='active' && !same(now,d.from))fail('Concurrent edit: '+d.k);

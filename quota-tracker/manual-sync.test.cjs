@@ -114,3 +114,20 @@ test('Duet reading: the later save stands whichever device syncs first, and neve
   assert.deepEqual(out.duet,{week:8,at:30});assert.equal(out.trackers[0].name,'改名');
  }
 });
+const rec=(id,t,w)=>({id,t,w,d:null,dt:null,r:null,wl:500,note:''});
+test('Duet history: records from two devices join, in time order, whichever syncs first',()=>{
+ const s=seed();s.duet={week:1,at:1};s.duetLogs=[rec('x',1,1)];
+ const a=intent(s,x=>{x.duetLogs.push(rec('a',20,5));x.duet={week:5,at:20};}),b=intent(s,x=>{x.duetLogs.push(rec('b',30,8));x.duet={week:8,at:30};x.trackers[0].name='改名';});
+ for(const order of [[a,b],[b,a]]){
+  const out=order.reduce((x,d)=>M.apply(x,d),s);
+  assert.deepEqual(out.duetLogs.map(l=>l.id),['x','a','b']);assert.equal(out.duet.week,8);assert.equal(out.trackers[0].name,'改名');
+ }
+});
+test('Duet history: a delete removes only that record; a first save reaches a file that never had one',()=>{
+ const s=seed();s.duetLogs=[rec('x',1,1),rec('y',2,2)];
+ const del=intent(s,x=>{x.duetLogs=x.duetLogs.filter(l=>l.id!=='x');}),other=clone(s);other.duetLogs.push(rec('z',3,3));
+ assert.deepEqual(M.apply(other,del).duetLogs.map(l=>l.id),['y','z']);
+ const old=seed(),first=intent(old,x=>{x.duetLogs=[rec('x',1,1)];});
+ const out=M.apply(old,first);assert.deepEqual(out.duetLogs,[rec('x',1,1)]);assert.deepEqual(out.trackers,old.trackers);
+ assert.deepEqual(M.apply(out,first),out);
+});
