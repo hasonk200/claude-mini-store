@@ -24,12 +24,16 @@ return [...new Set(o)].slice(0,30)}'''
 async def main():
     log={};urls={};bad=0
     async with async_playwright() as pl:
-        b=await pl.chromium.launch()
+        b=await pl.chromium.launch(channel='chrome')
+        sem=asyncio.Semaphore(6)
         for j in plan['jobs']:
+            if j['ref'] not in urls:urls[j['ref']]=serve(j['ref'])
+        async def one(j):
+          nonlocal bad
+          async with sem:
             n=j['name'];r=log[n]={}
             try:
                 ref=j['ref']
-                if ref not in urls:urls[ref]=serve(ref)
                 c=await b.new_context(viewport={'width':j.get('w',390),'height':j.get('h',844)},device_scale_factor=j.get('scale',2),color_scheme=j.get('theme','light'),timezone_id='America/Toronto',locale='zh-HK',has_touch=j.get('w',390)<600)
                 async def gate(route):
                     u=route.request.url
@@ -69,8 +73,11 @@ async def main():
                 await c.close()
             except Exception:
                 bad+=1;r['FAILED']=traceback.format_exc()[-1500:]
+        await asyncio.gather(*[one(j) for j in plan['jobs']])
         await b.close()
-    for cmd in plan.get('run',[]):
+    from concurrent.futures import ThreadPoolExecutor
+    def go(cmd):
         x=subprocess.run(cmd['sh'],shell=True,capture_output=True,text=True);log['$ '+cmd['name']]={'exit':x.returncode,'tail':(x.stdout+x.stderr)[-4000:]}
+    with ThreadPoolExecutor(4) as ex:list(ex.map(go,plan.get('run',[])))
     (OUT/'log.json').write_text(json.dumps(log,ensure_ascii=False,indent=1));print(json.dumps(log,ensure_ascii=False,indent=1)[:60000])
 asyncio.run(main())

@@ -3,19 +3,23 @@ on:
   push:
     branches: [claude/quota-visual-check]
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: quota-visual-check
+  cancel-in-progress: true
 jobs:
   shots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install playwright pillow && /tmp/v/bin/python -m playwright install --with-deps chromium
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install playwright pillow
       - run: /tmp/v/bin/python .visual-check/shoot.py
-      - uses: actions/upload-artifact@v4
+      - name: keep the pictures on a temporary branch
         if: always()
-        with:
-          name: shots
-          path: /tmp/out
+        run: |
+          cd /tmp/out && echo "$GITHUB_SHA" > sha.txt && git init -q && git add -A
+          git -c user.name=visual-check -c user.email=visual-check@users.noreply.github.com commit -qm "pictures for $GITHUB_SHA"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ github.token }}" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/claude/quota-visual-check-out
