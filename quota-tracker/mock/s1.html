@@ -14,11 +14,11 @@ main{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 6
 .s{margin-top:14px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;border-top:2px solid currentColor;padding-top:10px}
 .low .bot{color:#fff;bottom:calc(var(--l) + 18px)}
 .w{display:inline-block;background:#fff;color:#C2180C;font-weight:900;font-size:14px;padding:4px 10px;border-radius:99px;margin-top:8px}
-@media(max-width:700px){header{padding:20px 18px 16px;display:block}h1{font-size:29px}header p{font-size:14px}header{position:relative}nav{position:absolute;right:16px;top:20px}nav b:not(:first-child){display:none}nav b{padding:9px 15px;font-size:14px}h1{font-size:25px}
+@media(max-width:700px){header{padding:20px 18px 16px;display:block}h1{font-size:29px}header p{font-size:14px}header{position:relative}nav{position:absolute;right:16px;top:20px}nav b:not(:first-child){display:none}nav b{padding:9px 15px;font-size:14px}h1{font-size:22px}header p{max-width:250px}
 main{display:flex;flex-direction:column;gap:5px;padding:0 5px 5px}.t{min-height:0;flex:1;border-radius:18px;display:flex}
 .t i{height:100%;right:auto;width:var(--l)}.t .top,.t .bot,.low .bot{position:relative;left:auto;right:auto;top:auto;bottom:auto;color:#fff}
 .t{padding:14px 16px;align-items:center;justify-content:space-between;gap:10px}.t .top{order:2;text-align:right;flex:1}.t .bot{flex:none}
 .big{font-size:74px}.n{font-size:18px}.r{font-size:13.5px}.s{display:none}.w{font-size:12.5px;margin-top:4px}.sm{display:block!important;font-size:13.5px;font-weight:700;margin-top:3px}}
 .sm{display:none}
-</style><header><div><h1>而家用 <em style="color:#A08BFF">Muse</em> ，仲剩 66%</h1><p>Duet 今晚 22:59 先回返，Antigravity 要慳住用</p></div><nav><b>填用量</b><b>記錄</b><b>設定</b></nav></header><main id="m"></main>
+</style><header><div><h1>而家用 <em style="color:#A08BFF">Muse</em>，仲剩 66%</h1><p>Duet 今晚 22:59 先回返，Antigravity 要慳住用</p></div><nav><b>填用量</b><b>記錄</b><b>設定</b></nav></header><main id="m"></main>
 <script>m.innerHTML=A.map(a=>`<section class="t ${a.left<25?'low':''}" style="--l:${a.left}%;--c:${a.c};--ink:${a.ink}"><i></i><div class="top"><div class="n">${a.n}</div><div class="r">${a.at} 重置</div>${a.s!==null?`<div class="sm">${a.sl} 剩 ${f(a.s)}%</div>`:''}${a.out?'<span class="w">聽日 09:35 用晒</span>':a.s!==null&&a.s<10?'<span class="w">24 小時差唔多爆</span>':''}</div><div class="bot"><div class="big">${f(Math.round(a.left))}<small>%</small></div>${a.s!==null?`<div class="s"><span>${a.sl} 剩 ${f(a.s)}%</span><span>${a.sat}</span></div>`:'<div class="s"><span>冇短期限制</span></div>'}</div></section>`).join('')</script>
