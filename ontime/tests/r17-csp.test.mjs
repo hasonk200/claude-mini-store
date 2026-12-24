@@ -57,6 +57,8 @@ test('S3：Google 登入、Firebase 同步、字型要用嘅網址全部喺准�
   for (const u of ['https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel', 'https://identitytoolkit.googleapis.com/v1/accounts:lookup', 'https://securetoken.googleapis.com/v1/token']) {
     assert.ok(allows(p['connect-src'], u), `同步／登入連線：${u}`);
   }
+  assert.ok(allows(p['connect-src'], 'https://northamerica-northeast2-dicky-orbit-notes-2026.cloudfunctions.net/ontimeApi/manage/config'));
+  assert.ok(!allows(p['connect-src'], 'https://unrelated-project.cloudfunctions.net/'));
   // Firestore 連線前會載入呢張 1px 圖測試網絡（本機模擬見到）
   assert.ok(allows(p['img-src'], 'https://www.google.com/images/cleardot.gif'));
   const fontCss = html.match(/<link rel="stylesheet" href="(https:[^"]+)"/)[1];

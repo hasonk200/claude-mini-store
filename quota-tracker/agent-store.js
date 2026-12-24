@@ -1,0 +1,349 @@
+/* Append-only runs live beside, never inside, the legacy Firebase JSON blob.
+   A single IDB readwrite transaction serializes tabs; Firestore transactions
+   arbitrate devices. Both use (runId,trackerId) as the logical primary key. */
+(function(){
+'use strict';
+const C=window.QuotaCore, DOC=window.QuotaRuntime.docName, META=DOC+'-agent-v2-meta', PREFIX=DOC+'-agent-v2-';
+const mode=new URLSearchParams(location.search).get('mode'),isAgent=mode==='agent',isOwner=mode==='owner';
+const key=window.QuotaRuntime.key;
+let dbP,scope=null,cloud=null,active=null,cache=new Map(),identity=0,catalog=[],metaOff,runOff,remoteId=null;
+let readyResolve,ready=new Promise(r=>readyResolve=r);
+let msg='',channel;
+try{channel=new BroadcastChannel(key('quota-agent-v2'));}catch{}
+function notice(){window.dispatchEvent(new Event('quota:change'));}
+function ping(){channel?.postMessage({scope});notice();}
+function fail(s){throw new Error(s);}
+function db(){
+  if(!dbP)dbP=new Promise((resolve,reject)=>{
+    const req=indexedDB.open(key('quota-agent-v2'),1);
+    req.onupgradeneeded=()=>{req.result.createObjectStore('runs');req.result.createObjectStore('meta');};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });return dbP;
+}
+async function tx(stores,mode,fn){
+  const d=await db();return new Promise((resolve,reject)=>{
+    const t=d.transaction(stores,mode);let value,err;
+    const get=(s,k,cb)=>{const q=t.objectStore(s).get(k);q.onsuccess=()=>{try{cb(q.result);}catch(e){err=e;t.abort();}};};
+    const put=(s,k,v)=>t.objectStore(s).put(v,k);
+    t.oncomplete=()=>resolve(value);t.onabort=()=>reject(err||t.error||Error('瀏覽器儲存已取消'));t.onerror=()=>{};
+    try{fn({get,put,store:s=>t.objectStore(s),result:v=>value=v});}catch(e){err=e;t.abort();}
+  });
+}
+const read=(store,key)=>tx([store],'readonly',q=>q.get(store,key,q.result));
+async function allRuns(s){
+  return tx(['runs'],'readonly',q=>{
+    const req=q.store('runs').getAll(IDBKeyRange.bound([s,''],[s,'\uffff']));
+    req.onsuccess=()=>q.result(req.result);
+  });
+}
+const makeId=()=>'quota-'+new Date().toISOString().slice(0,10)+'-'+crypto.randomUUID();
+const timeout=(p,ms=7500)=>new Promise((resolve,reject)=>{const id=setTimeout(()=>reject(Error('雲端尚未確認')),ms);Promise.resolve(p).then(v=>{clearTimeout(id);resolve(v);},e=>{clearTimeout(id);reject(e);});});
+const signed=()=>scope?.startsWith('firebase:');
+function isCurrent(n){return identity===n;}
+function assertCurrent(n){if(!isCurrent(n))fail('登入身份已改變，已停止');}
+const cleanErr=e=>String(e?.message||e).slice(0,200);
+function listSource(){
+  return catalog;
+}
+async function refresh(s=scope,n=identity){
+  if(!s)return;
+  const [id,runs]=await Promise.all([read('meta',s),allRuns(s)]);
+  if(!isCurrent(n))return;cache=new Map(runs.map(r=>[r.runId,r]));active=id||null;notice();
+}
+async function mergeCloud(s,n,remote,setActive=false){
+  if(!isCurrent(n)||!remote||!C.safeId(remote.runId)||!Array.isArray(remote.trackers)||!remote.receipts)return;
+  const run=await tx(['runs','meta'],'readwrite',q=>q.get('runs',[s,remote.runId],prev=>{
+    const receipts={...prev?.receipts},conflicts={...prev?.conflicts};
+    for(const tr of remote.trackers){
+      const v=remote.receipts[tr.trackerId];if(!v)continue;
+      if(receipts[tr.trackerId]&&!C.same(receipts[tr.trackerId],v))conflicts[tr.trackerId]='本機觀察值與另一裝置不同；保留雲端原收據';
+      receipts[tr.trackerId]={...v,syncState:'synced'};
+    }
+    const merged={...remote,receipts,conflicts};
+    q.put('runs',[s,remote.runId],merged);if(setActive)q.put('meta',s,remote.runId);q.result(merged);
+  }));
+  if(isCurrent(n)){cache.set(run.runId,run);if(setActive)active=run.runId;notice();}
+  return run;
+}
+function watch(id,s,n){
+  if(remoteId===id)return;
+  if(runOff)runOff();remoteId=id;
+  if(!C.safeId(id))return;
+  runOff=cloud.doc(PREFIX+id).onSnapshot(snap=>{
+    if(!isCurrent(n)||remoteId!==id||!snap.exists)return;
+    mergeCloud(s,n,snap.data(),true).then(()=>drain()).catch(e=>{msg=cleanErr(e);notice();});
+  },e=>{if(isCurrent(n)){msg=cleanErr(e);notice();}});
+}
+async function pullHistory(id,s,n){
+  // Completed ancestors are immutable. Read only missing ancestors, not every
+  // historical receipt on every refresh. Listen only to the active run.
+  const seen=new Set();
+  while(id&&isCurrent(n)&&C.safeId(id)&&!seen.has(id)){
+    seen.add(id);let r=await read('runs',[s,id]);
+    if(!r||!C.status(r).complete||Object.values(r.receipts).some(v=>v.syncState==='pending')){
+      const snap=await timeout(cloud.doc(PREFIX+id).get());assertCurrent(n);if(!snap.exists)break;
+      r=await mergeCloud(s,n,snap.data(),false);
+    }
+    id=r?.previous;
+  }
+}
+async function activate(kind,uid,fb,source){
+  const s=kind+':'+(uid||'browser');
+  if(s===scope){catalog=source||catalog;notice();return;}
+  const n=++identity;metaOff?.();runOff?.();remoteId=null;metaOff=runOff=null;
+  scope=s;cloud=fb;active=null;cache=new Map();catalog=source||[];msg='';notice();
+  await refresh(s,n);assertCurrent(n);
+  if(fb){
+    const cb=async snap=>{
+      if(!isCurrent(n)||!snap.exists)return;
+      const id=snap.data()?.active;
+      if(!C.safeId(id))return;
+      watch(id,s,n);
+      await pullHistory(id,s,n);
+    };
+    metaOff=fb.doc(META).onSnapshot(snap=>cb(snap).catch(e=>{if(isCurrent(n)){msg=cleanErr(e);notice();}}),e=>{if(isCurrent(n)){msg=cleanErr(e);notice();}});
+    // Recover outstanding receipts after a browser crash / reopening.
+    drain();
+  }else await drain();
+}
+let tracksFrom = x=>Array.isArray(x?.trackers)?x.trackers:[];
+function legacyLocal(){try{return tracksFrom(JSON.parse(localStorage.getItem(key('quota-tracker-v1'))));}catch{return [];}}
+function localOwner(){try{return localStorage.getItem(key('quota-agent-last-source'));}catch{return null;}}
+function rememberOwner(uid){try{localStorage.setItem(key('quota-agent-last-source'),uid);}catch{}}
+function doneReady(){readyResolve?.();readyResolve=null;notice();}
+window.quotaAgentIdentity = async function(kind,uid,fb,src){
+  try{await activate(kind,uid,fb,src);}finally{doneReady();}
+};
+async function startAgentOnly(){
+  // Read only the existing tracker catalog. Never initializes/saves the old
+  // quotaTracker document, never starts a run or opens a sign-in popup.
+  const claude=window.QuotaRuntime.claude(),firebase=window.QuotaRuntime.firebase();
+  if(claude?.use){
+    try{const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);const id=await u.id();
+      if(id){const snap=await d.doc('data/users/'+id+'/tracker').get();const list=snap.exists?tracksFrom(JSON.parse(snap.data().json)):legacyLocal();await window.quotaAgentIdentity('embedded',id,null,list);return;}}
+    catch{ /* try the same Firebase identity as the manual app */ }
+  }
+  if(!firebase){
+    if(window.QuotaRuntime.production && localOwner()) await window.quotaAgentIdentity('offline',localOwner(),null,[]);
+    else await window.quotaAgentIdentity('local',null,null,legacyLocal());
+    return;
+  }
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(window.quotaFirebaseConfig);
+    const auth=firebase.auth(),db=firebase.firestore();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    auth.onAuthStateChanged(async u=>{
+      // Invalidate old token immediately, including while the new catalog loads.
+      if(u){rememberOwner(u.uid);const ref=db.collection('users').doc(u.uid).collection('apps');
+        try{await window.quotaAgentIdentity('firebase',u.uid,ref,[]);}catch(e){msg=cleanErr(e);doneReady();}
+        const n=identity;try{const snap=await timeout(ref.doc(DOC).get());if(isCurrent(n)&&snap.exists){catalog=tracksFrom(JSON.parse(snap.data().json));notice();}}
+        catch(e){if(isCurrent(n)){msg=cleanErr(e);notice();}}
+      }else await window.quotaAgentIdentity('local',null,null,localOwner()?[]:legacyLocal());
+    });
+  }catch(e){msg=cleanErr(e);await window.quotaAgentIdentity('unavailable',null,null,[]);}
+}
+async function ownerStart(force=false){
+  if(!isOwner)fail('只可由持有人開輪頁開新一輪');await ready;
+  const n=identity,s=scope,fb=cloud,tracks=fb?[]:C.trackers(listSource());
+  if(!fb&&!tracks.length)fail('冇可用追蹤項目');
+  const fresh={runId:makeId(),createdAt:new Date().toISOString(),trackers:tracks,previous:null,receipts:{}};
+  let run;
+  if(fb){
+    const meta=fb.doc(META);run=await fb.firestore.runTransaction(async tr=>{
+      assertCurrent(n);const p=await tr.get(meta),id=p.exists?p.data().active:null;
+      if(id){const snap=await tr.get(fb.doc(PREFIX+id));if(!snap.exists)fail('雲端收據索引不完整');
+        const existing=snap.data();if(!force||!C.status(existing).complete)return existing;
+      }
+      const master=await tr.get(fb.doc(DOC));
+      if(!master.exists)fail('先喺人工模式確認追蹤項目已同步');
+      fresh.trackers=C.trackers(JSON.parse(master.data().json).trackers);
+      if(!fresh.trackers.length)fail('冇可用追蹤項目');
+      fresh.previous=id;tr.set(fb.doc(PREFIX+fresh.runId),fresh);tr.set(meta,{active:fresh.runId});return fresh;
+    });
+    await mergeCloud(s,n,run,true);watch(run.runId,s,n);
+  }else{
+    if(!s?.startsWith('local:')&&!s?.startsWith('embedded:'))fail('未核實儲存身份');
+    run=await tx(['runs','meta'],'readwrite',q=>q.get('meta',s,id=>{
+      const choose=prev=>{if(prev&&(!force||!C.status(prev).complete)){q.result(prev);return;}
+        fresh.previous=id||null;q.put('runs',[s,fresh.runId],fresh);q.put('meta',s,fresh.runId);q.result(fresh);};
+      if(id)q.get('runs',[s,id],choose);else choose(null);
+    }));
+    assertCurrent(n);active=run.runId;cache.set(run.runId,run);
+  }
+  assertCurrent(n);ping();return C.status(run);
+}
+// Never normalize or replace unrelated fields/history in the legacy blob.
+function appendLog(body,record){
+  const target=body?.trackers?.find(t=>t.id===record.sourceId);
+  if(!target||!Array.isArray(target.logs))fail('追蹤項目已刪除或資料格式有變；未寫入');
+  const prior=target.logs.find(row=>row.id===record.recordId||row.clientKey===record.clientKey);
+  if(prior){
+    if(prior.t!==Date.parse(record.observedAt)||prior.w!==record.weeklyUsed||
+       prior.s!==record.shortUsed||prior.r!==(record.resetAt?Date.parse(record.resetAt):null))
+      fail('歷史記錄有相同 key 但數值不符，未覆蓋');
+    return false;
+  }
+  const r=record.resetAt?Date.parse(record.resetAt):null;
+  target.logs.push({id:record.recordId,clientKey:record.clientKey,t:Date.parse(record.observedAt),w:record.weeklyUsed,s:record.shortUsed,r,weeklyReset:false,note:'AI 協作'});
+  target.logs.sort((a,b)=>a.t-b.t);
+  let cur=null;for(const l of target.logs){if(l.r!=null)cur=l.r;else if(l.s!=null&&cur!=null&&l.t>=cur)cur=null;}
+  target.sessionResetAt=cur;return true;
+}
+async function remoteWrite(s,n,id,records){
+  assertCurrent(n);const ref=cloud.doc(PREFIX+id),legacy=cloud.doc(DOC);
+  const data=await timeout(ref.firestore.runTransaction(async tr=>{
+    assertCurrent(n);const [snap,original]=await Promise.all([tr.get(ref),tr.get(legacy)]);
+    if(!snap.exists||!original.exists)fail('雲端未有本輪或原始追蹤文件；不會憑空建立');
+    const r=snap.data(),body=JSON.parse(original.data().json);
+    const added={};let changed=false;
+    for(const record of records){
+      const slot=r.trackers.find(t=>t.trackerId===record.trackerId&&t.sourceId===record.sourceId);
+      if(!slot)fail('追蹤項目身份已改變');
+      if(r.receipts[record.trackerId])continue; // also respect manual deletion after a receipt
+      changed=appendLog(body,record)||changed;
+      const v={...record};delete v.syncState;added[slot.trackerId]=v;
+    }
+    if(changed)tr.set(legacy,{json:JSON.stringify(body),updatedAt:window.QuotaRuntime.firebase().firestore.FieldValue.serverTimestamp()},{merge:true});
+    if(Object.keys(added).length)tr.set(ref,{receipts:added},{merge:true});
+    return {...r,receipts:{...r.receipts,...added}};
+  }));
+  assertCurrent(n);return mergeCloud(s,n,data);
+}
+async function materializeLocal(s,n){
+  const work=async()=>{
+    assertCurrent(n);const runs=await allRuns(s);assertCurrent(n);
+    const pending=runs.flatMap(r=>Object.values(r.receipts).filter(v=>v.syncState==='staging').map(v=>[r.runId,v]));
+    if(!pending.length)return;
+    const raw=localStorage.getItem(key('quota-tracker-v1'));
+    if(!raw)fail('本機未有人工模式追蹤清單；請先開人工模式');
+    const body=JSON.parse(raw);let changed=false;
+    for(const [,v] of pending)changed=appendLog(body,v)||changed;
+    if(changed)localStorage.setItem(key('quota-tracker-v1'),JSON.stringify(body));
+    // Crash after materialization is safe: log id and receipt key are stable.
+    for(const [id,v] of pending)await tx(['runs'],'readwrite',q=>q.get('runs',[s,id],r=>{
+      const row=r?.receipts?.[v.trackerId];
+      if(row?.syncState==='staging'&&C.same(v,row)){row.syncState='local';q.put('runs',[s,id],r);}
+    }));
+    window.dispatchEvent(new Event('quota:local-write'));
+  };
+  if(navigator.locks)return navigator.locks.request(key('quota-tracker-v2-local-v1'),work);
+  // Without an inter-tab lock, the IDB rows remain staged, never a false success.
+  fail('瀏覽器不支援 Web Locks，未能安全寫入本機歷史記錄');
+}
+let drainJob=null;
+function drain(){
+  if(!scope||(cloud&&navigator.onLine===false))return Promise.resolve();
+  if(drainJob&&drainJob.n===identity)return drainJob.promise;
+  const n=identity,s=scope,job={n};
+  job.promise=(async()=>{
+    try{
+      if(!cloud){
+        if(s.startsWith('local:')||s.startsWith('embedded:'))await materializeLocal(s,n);
+        return;
+      }
+      if(navigator.onLine===false)return;
+      const rs=await allRuns(s);for(const r of rs){
+        assertCurrent(n);const rows=Object.values(r.receipts).filter(v=>v.syncState==='pending');
+        if(rows.length)await remoteWrite(s,n,r.runId,rows);
+      }
+    }catch(e){if(isCurrent(n)){msg=cleanErr(e);notice();}}
+    finally{if(drainJob===job)drainJob=null;}
+  })();drainJob=job;return job.promise;
+}
+window.addEventListener('online',()=>drain());
+if(channel)channel.onmessage=e=>{if(e.data?.scope===scope)refresh().then(()=>drain()).catch(()=>{});};
+window.addEventListener('visibilitychange',()=>{if(!document.hidden&&scope)refresh().then(()=>drain()).catch(()=>{});});
+async function status(id){
+  await ready;const s=scope,n=identity;
+  const wanted=id||await read('meta',s);assertCurrent(n);
+  const r=wanted?await read('runs',[s,wanted]):null;assertCurrent(n);
+  if(id&&!r)fail('搵唔到本輪收據');
+  return {...C.status(r),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
+}
+async function process(d,write){
+  C.envelope(d);await ready;const s=scope,n=identity;
+  if(!s||s.startsWith('unavailable:')||s.startsWith('offline:'))fail('未核實儲存身份');
+  const results=await tx(['meta','runs'],write?'readwrite':'readonly',q=>q.get('meta',s,id=>{
+    q.get('runs',[s,d.runId],r=>{
+      if(!r)fail('本機未有此輪；先同步');
+      let changed=false;const rows=d.records.map(input=>{
+        try{
+          const result=C.evaluate(input,r);
+          if(result.status!=='ready')return result;
+          if(id!==d.runId)fail('只可重讀舊收據，唔可補寫舊輪');
+          if(!write)return result;
+          const {status:_,...v}=result;v.syncState=signed()?'pending':'staging';
+          r.receipts[v.trackerId]=v;changed=true;return {trackerId:v.trackerId,status:'submitted',receipt:v};
+        }catch(e){return {trackerId:typeof input?.trackerId==='string'?input.trackerId:null,status:'invalid',error:cleanErr(e)};}
+      });
+      if(write&&changed)q.put('runs',[s,d.runId],r);q.result(rows);
+    });
+  }));
+  assertCurrent(n);
+  if(write){
+    await refresh(s,n);ping();
+    // A local receipt is durable immediately. Cloud acknowledgement is a
+    // separate state; reconnect never appends a second row.
+    if(drainJob?.n===n)await drainJob.promise;
+    await drain();
+    if(!cloud)await refresh(s,n);
+    assertCurrent(n);const latest=await read('runs',[s,d.runId]);
+    for(const row of results)if(row.receipt){
+      const winner=latest?.receipts[row.trackerId];if(winner){
+        if(!C.same(row.receipt,winner)){row.status='conflict';row.error='另一裝置已提交不同內容，未覆蓋';}
+        if(winner.syncState==='staging'){row.status='invalid';row.error=msg||'本機歷史未確認，收據已保留待補寫';}
+        row.receipt=winner;
+      }
+    }
+  }
+  return {runId:d.runId,results};
+}
+window.quota=Object.freeze({
+  listTrackers:async()=>{const st=await status();return st.runId?st.trackers:C.trackers(listSource());},
+  getStatus:()=>status(),getReceipt:id=>status(id),getPending:async id=>(await status(id)).pending,
+  validate:d=>process(d,false),preview:d=>process(d,false),submit:d=>process(d,true)
+});
+if(isOwner||isAgent)window.addEventListener('DOMContentLoaded',()=>{
+  if(isAgent)window.mountQuotaAgent();
+  else mountOwner();
+  startAgentOnly().catch(e=>{msg=cleanErr(e);doneReady();});
+});
+function mountOwner(){
+  // Separate opt-in control plane; no run is opened until the owner clicks.
+  document.title='Quota Tracker · 持有人開輪';
+  const main=document.createElement('main');main.id='quota-agent-root';main.className='qa-page qa-owner-page';
+  const header=document.createElement('header');header.className='qa-head';
+  const label=document.createElement('div');
+  const kicker=document.createElement('p');kicker.className='qa-kicker';kicker.textContent='QUOTA TRACKER / OWNER';
+  const title=document.createElement('h1');title.textContent='開始一輪額度更新';
+  const hint=document.createElement('p');hint.className='qa-intro';hint.textContent='先核對本輪，然後揀繼續或者開下一輪。';
+  label.append(kicker,title,hint);
+  const home=document.createElement('a'),back=new URL(location.href);back.searchParams.delete('mode');home.href=back.href;home.textContent='返回主頁';home.className='btn ghost';
+  header.append(label,home);
+  const round=window.QuotaRoundDisplay.roundSummary('owner');
+  const summary=document.createElement('p');summary.className='qa-owner-notice';summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');
+  const actions=document.createElement('section');actions.className='qa-owner-actions';actions.setAttribute('aria-label','開輪操作');
+  const actionText=document.createElement('div');const actionTitle=document.createElement('h2');actionTitle.textContent='下一步';
+  const actionHelp=document.createElement('p');actionHelp.textContent='程式只會記錄本輪未完成項目。首次使用請先喺主頁設定追蹤項目及登入。';actionText.append(actionTitle,actionHelp);
+  const buttons=document.createElement('div');buttons.className='qa-actions';
+  const open=Object.assign(document.createElement('button'),{type:'button',textContent:'開啟／繼續本輪',className:'btn primary'});
+  const next=Object.assign(document.createElement('button'),{type:'button',textContent:'開始下一輪',className:'btn primary',hidden:true});
+  open.dataset.testid='agent-open-round';next.dataset.testid='agent-new-round';
+  buttons.append(open,next);actions.append(actionText,buttons);
+  main.append(header,round.panel,actions,summary);document.body.append(main);
+  let busy=false;
+  async function show(){if(busy)return;const data=await status();if(busy)return;
+    round.update(data);
+    summary.textContent=data.runId ? (data.complete?'本輪已完成，可以安全開下一輪。':'本輪未完成，請繼續本輪。') : '未有進行中嘅批次。';
+    next.hidden=!data.complete;
+    open.textContent=data.complete?'查看本輪':'開啟／繼續本輪';
+    open.classList.toggle('primary',!data.complete);
+  }
+  async function start(force){if(busy)return;busy=true;open.disabled=next.disabled=true;
+    try{await ownerStart(force);const u=new URL(location.href);u.searchParams.set('mode','agent');location.assign(u);}
+    catch(e){summary.textContent='未能開輪：'+cleanErr(e);busy=false;open.disabled=next.disabled=false;}
+  }
+  open.onclick=()=>start(false);next.onclick=()=>start(true);
+  const showError=e=>{round.update(null,true);summary.textContent=cleanErr(e);};
+  window.addEventListener('quota:change',()=>show().catch(showError));show().catch(showError);
+}
+})();

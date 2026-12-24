@@ -1,6 +1,6 @@
 // Calendar arithmetic uses local dates so overnight entries keep their wall clocks across DST.
 import { addDays, dateKey, fmtDayMD, fmtTime, fmtDurLong, fromInputs, normTime, HOUR, MIN, DAY } from './time.js';
-import { awakeSince, lastMeal, workdayOfSession, journeyOfSession, sleepByWorkday, sessionsOfWorkday, latestOpenSleep, STEPS, shiftsOfWorkday, tripState, currentWorkday, currentCycle, shiftOf } from './logic.js';
+import { tripDetails, totalOf, awakeSince, lastMeal, workdayOfSession, journeyOfSession, sleepByWorkday, sessionsOfWorkday, latestOpenSleep, STEPS, shiftsOfWorkday, tripState, currentWorkday, currentCycle, shiftOf } from './logic.js';
 
 export function clockAt(date, raw) {
   const clock = normTime(raw);
@@ -455,12 +455,9 @@ export function tripWorkBreakMs(st) {
   const ci = st.times?.clockIn;
   const co = st.times?.clockOut;
   if (ci == null) return 0;
-  return (st.trip?.session?.breaks || []).reduce((n, b) => {
-    if (b.start == null || b.end == null) return n;
-    const a = Math.max(b.start, ci);
-    const e = co != null ? Math.min(b.end, co) : b.end;
-    return e > a ? n + (e - a) : n;
-  }, 0);
+  const { breaks } = tripDetails(st.trip?.session, st.times);
+  return totalOf(breaks.filter(b => b.start != null && (b.end ?? co) != null)
+    .map(b => [Math.max(b.start, ci), Math.min(b.end ?? co, co ?? b.end)]));
 }
 
 // 相鄰已填步驟之間的真實用時（支援中間跳格，例如出門直接到上班）。
@@ -480,4 +477,10 @@ export function tripStepGaps(st) {
     prevIdx = idx;
   });
   return gaps;
+}
+
+// 睡眠計畫撞到嘅排班：只用嚟提示，唔會擋住儲存，亦唔影響工時同睡眠計法。
+export function shiftsDuring(data, start, end) {
+  if (!(end > start)) return [];
+  return data.shifts.filter((s) => s.start < end && s.end > start).sort((a, b) => a.start - b.start);
 }

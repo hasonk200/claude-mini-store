@@ -116,7 +116,7 @@ function calendarView(data, key, now, isDesktop = false) {
     : `<div class="dayhero tl-band tl-cal" data-phase="${phaseOf(now)}"><div class="tl-cal-head"><h2 class="card-title">${wdOfKey(key)} ${fmtMD(key)}</h2><span class="muted small">00:00 → 24:00${al.length !== 24 * HOUR ? `（今天有 ${Math.round(al.length / HOUR)} 小時）` : ''}</span></div>${dayBand(data, a, b, now)}${legend(false, data, { short: true })}</div>`;
   return `${heroBox}
   <ul class="card alloc">${rows.map(([k, l, v, n]) => `<li><i class="sw k-${k}"></i><div><strong>${l}</strong><span>${esc(n)}</span></div><b>${fmtDur(v)}</b></li>`).join('')}</ul>
-  <p class="fine">跨日班次的工時按實際日期分開；收入只歸在開始上班那天，不會算兩次。</p>`;
+  <p class="fine">過午夜嘅一更（或者一覺）會分開兩日畫：色條由 00:00 開始，即係前一日延續落嚟；去到 24:00，即係第二日先完。工時按實際日期分開；收入只歸在開始上班那天，不會算兩次。</p>`;
 }
 
 function spanText(data, key) {

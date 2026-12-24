@@ -2,6 +2,7 @@
 // 本機 IndexedDB 仍然是主要儲存；雲端是同一帳戶在不同裝置之間的副本。
 // 相片另外存成 users/{uid}/apps/ontime-photo-{mealId}，避免主文件超過 Firestore 1 MB 上限。
 import * as store from './store.js';
+import { checkBackup, localImage } from './backup.js';
 
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyC5oYfE0rMpPkibjV4Rcmh6qQbO4cUfw10',
@@ -18,6 +19,9 @@ let fb = null;
 let auth = null;
 let db = null;
 let user = null;
+// 登入完成 ≠ 可以同步。下載、核對帳戶、確認資料用途完成前，所有寫入和監聽都等候。
+let readyUser = null;
+const canSync = (u) => !!u && user === u && readyUser === u && !store.isStale();
 let unsub = null;
 let pushTimer = null;
 let applyingRemote = false;
@@ -140,7 +144,6 @@ let askSwitch = null;
 export function onAccountSwitch(fn) { askSwitch = fn; }
 const readLS = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const writeLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 私密瀏覽等情況 */ } };
-const hasLocalRecords = () => store.RECORD_KEYS.some((k) => (store.get()[k] || []).length > 0);
 
 // 雲端相片：餐刪咗、相片移除咗，雲端嗰份相片文件都要刪（私隱、慳位）。
 // 要刪嘅編號先記喺本機，刪唔到（例如離線）下次同步再試。
@@ -160,7 +163,7 @@ async function deletePhotos(owner, ids, merged) {
     writeLS(PHOTO_SWEEP + owner.uid, String(Date.now()));
   }
   for (const id of [...pending]) {
-    if (user !== owner) return;
+    if (!canSync(owner)) return;
     const m = store.getRaw().meals.find((x) => x.id === id);
     if (m && !m.deletedAt && (m.photo || m.hasPhoto)) { pending.delete(id); continue; } // 已經復原咗，唔好刪
     try {
@@ -177,7 +180,17 @@ const photoDoc = (id) => db.collection('users').doc(user.uid).collection('apps')
 
 function parseRemote(snap) {
   const body = snap.data() || {};
-  try { return store.normalize(JSON.parse(body.json)); } catch { return null; }
+  try {
+    return checkBackup(JSON.parse(body.json));
+  } catch { return null; }
+}
+
+// 「現有文件讀不到」不等於「未有文件」；唔可以用本機資料蓋過去。
+function invalidRemote() {
+  readyUser = null;
+  stopRetry();
+  if (unsub) { unsub(); unsub = null; }
+  set({ status: 'error', message: '雲端紀錄格式不完整，已暫停同步。請先匯出本機備份，再檢查雲端資料。' });
 }
 
 function applyRemote(remote) {
@@ -193,13 +206,13 @@ function applyRemote(remote) {
 async function fetchMissingPhotos(data) {
   const owner=user;
   for (const m of data.meals) {
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     if (!m.hasPhoto || m.photo || !user) continue;
     try {
       const snap = await photoDoc(m.id).get();
       const photo = snap.exists ? snap.data().data : null;
-      if (user!==owner) return;
-      if (!photo || !store.get().meals.some(y=>y.id===m.id && y.hasPhoto && !y.photo && y.updatedAt===m.updatedAt)) continue;
+      if (!canSync(owner)) return;
+      if (!localImage(photo) || !store.get().meals.some(y=>y.id===m.id && y.hasPhoto && !y.photo && y.updatedAt===m.updatedAt)) continue;
       uploadedPhotos.set(m.id, photo);
       applyingRemote = true;
       store.replaceAll({ ...store.getRaw(), meals: store.getRaw().meals.map((y) => (y.id === m.id && !y.photo ? { ...y, photo } : y)) }, { tombstone: false });
@@ -210,25 +223,24 @@ async function fetchMissingPhotos(data) {
 
 // 即時收另一部裝置嘅改動。斷咗（例如手機瞓咗、網絡一閃）會自動重新連線，唔使重新整理。
 function listen(u) {
-  if (user !== u || !db) return;
+  if (!canSync(u) || !db) return;
   if (unsub) { unsub(); unsub = null; }
   clearTimeout(relistenTimer);
   const ref = mainDoc();
   unsub = ref.onSnapshot((s) => {
     relistenN = 0;
-    if (user!==u || !s.exists || s.metadata.hasPendingWrites || s.metadata.fromCache) return;
+    if (!canSync(u) || !s.exists || s.metadata.hasPendingWrites || s.metadata.fromCache) return;
     const body = s.data() || {};
-    if (body.json === lastPushed) return;
+    if (lastPushed && body.json === lastPushed) return;
     const remote = parseRemote(s);
-    if (remote) {
-      applyRemote(remote);
-      acknowledge(remote);
-      set({ status: 'cloud', message: '' });
-      // 雲端少了本機較新的紀錄時，把合併結果寫回去
-      if (JSON.stringify(stripPhotos(store.getRaw())) !== JSON.stringify(stripPhotos(remote))) push();
-    }
+    if (!remote) { invalidRemote(); return; }
+    applyRemote(remote);
+    acknowledge(remote);
+    set({ status: 'cloud', message: '' });
+    // 雲端少了本機較新的紀錄時，把合併結果寫回去
+    if (JSON.stringify(stripPhotos(store.getRaw())) !== JSON.stringify(stripPhotos(remote))) push();
   }, (e) => {
-    if (user !== u) return;
+    if (!canSync(u)) return;
     unsub = null;
     set({ status: 'error', message: e?.code === 'permission-denied' ? '雲端拒絕存取，請確認 Firestore 規則' : '暫時連不上雲端，稍後會自動再連' });
     if (e?.code === 'permission-denied') return;
@@ -250,7 +262,7 @@ function stopRetry() {
 // App 由背景返嚟、重新連線：即刻同雲端對一次（讀最新、合併、有需要先寫），監聽斷咗就重新連。
 function resume() {
   if (!fb) { bootN = 0; boot(); return; }
-  if (!user || !db) return;
+  if (!canSync(user) || !db) return;
   const now = Date.now();
   if (now - lastResume < 15000) return;
   lastResume = now;
@@ -259,6 +271,9 @@ function resume() {
 }
 
 async function onUser(u) {
+  readyUser = null;
+  clearTimeout(pushTimer);
+  lastResume = 0;
   if (u?.uid !== user?.uid) {
     acknowledged=new Map(); state.lastSync=null; lastPushed=''; uploadedPhotos.clear();
     try {
@@ -279,30 +294,32 @@ async function onUser(u) {
     const snap = await ref.get();
     if (user!==u) return;
     const remote = snap.exists ? parseRemote(snap) : null;
-    const owner = readLS(OWNER);
-    if (owner && owner !== u.uid && hasLocalRecords()) {
-      const choice = askSwitch ? await askSwitch({ name: u.displayName || '', email: u.email || '' }) : 'merge';
+    if (snap.exists && !remote) { invalidRemote(); return; }
+    if (!await store.currentDataset() || user !== u) return;
+    const owner = store.localOwner() || readLS(OWNER);
+    // 即使只餘設定、刪除標記，都唔可以自動搬入另一帳戶。
+    if (!store.localOwner() || owner !== u.uid) {
+      const switching = owner && owner !== u.uid;
+      const choice = !switching ? 'merge'
+        : askSwitch ? await askSwitch({ name: u.displayName || '', email: u.email || '' }) : 'cancel';
       if (user !== u) return;
-      if (choice === 'cancel') { await signOut(); return; }
-      if (choice === 'cloud') {
-        // 用呢個帳戶嘅雲端資料：先將本機（另一個帳戶）嘅紀錄存做安全備份，再整份換走；唔留刪除標記，免得同步去新帳戶。
-        try { await store.saveRecovery(); }
-        catch {
-          await signOut();
-          set({ status: 'error', message: '未能先備份本機紀錄，所以沒有改用這個帳戶的資料，已取消登入' });
-          return;
-        }
+      if (choice !== 'cloud' && choice !== 'merge') { await signOut(); return; }
+      try {
+        await store.switchDataset(u.uid, choice === 'cloud' ? remote || store.emptyData() : null, () => user === u, !switching);
+      } catch {
         if (user !== u) return;
-        applyingRemote = true;
-        store.replaceAll(remote || store.emptyData(), { tombstone: false });
-        applyingRemote = false;
+        await signOut();
+        set({ status: 'error', message: '未能先備份本機紀錄，所以沒有改用這個帳戶的資料，已取消登入' });
+        return;
       }
+      if (user !== u) return;
     }
+    readyUser = u;
     writeLS(OWNER, u.uid);
     // 第一次在這部裝置登入：雲端為準，再加入只存在本機的紀錄。
     if (remote) applyRemote(remote);
     await push(true);
-    if (user!==u) return;
+    if (!canSync(u)) return;
     listen(u);
   } catch (e) {
     if (user !== u) return;
@@ -313,18 +330,18 @@ async function onUser(u) {
 
 async function uploadPhotos(data,owner) {
   for (const m of data.meals) {
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     if (!m.photo || m.deletedAt) continue;
     if (uploadedPhotos.get(m.id) === m.photo) continue;
     try {
       await photoDoc(m.id).set({ data: m.photo, updatedAt: fb.firestore.FieldValue.serverTimestamp() });
-      uploadedPhotos.set(m.id, m.photo);
+      if (canSync(owner)) uploadedPhotos.set(m.id, m.photo);
     } catch { throw Error('photo-upload'); }
   }
 }
 
 async function push(force = false) {
-  if (!user || !db) return;
+  if (!canSync(user) || !db) return;
   const owner=user;
   if (pushing) { pushAgain = true; return; }
   const data = store.getRaw();
@@ -338,30 +355,33 @@ async function push(force = false) {
     let size = 0;
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (user!==owner) throw Error('account-changed');
+      if (!canSync(owner)) throw Error('account-changed');
       remote = snap.exists ? parseRemote(snap) : null;
+      if (snap.exists && !remote) throw Object.assign(Error('invalid-remote'), { code: 'invalid-remote' });
       merged = remote ? mergeData(store.getRaw(), remote) : store.purge(store.getRaw());
       const json = JSON.stringify(stripPhotos(merged));
       size = bytesOf(json);
       if (size > CLOUD_LIMIT) throw Object.assign(new Error('full'), { code: 'full', size });
       lastPushed = json;
       if (snap.exists && (snap.data() || {}).json === json) return; // 雲端已經一樣，唔使寫
-      tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() });
+      // Keep the bridge's bounded recovery marker outside the user's JSON/export.
+      tx.set(ref, { json, app: 'ONTIME', updatedAt: fb.firestore.FieldValue.serverTimestamp() }, { merge: true });
     });
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     if (JSON.stringify(stripPhotos(merged)) !== JSON.stringify(stripPhotos(store.getRaw()))) applyRemote(merged);
     await uploadPhotos(merged,owner);
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     await deletePhotos(owner, photosToDelete(remote, merged), merged);
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     acknowledge(merged);
     clearTimeout(retryTimer); retryTimer = null; retryN = 0;
     state.usage = size / CLOUD_LIMIT;
     set({ status: 'cloud', message: '' });
 
   } catch (e) {
-    if (user!==owner) return;
+    if (!canSync(owner)) return;
     lastPushed = '';
+    if (e?.code === 'invalid-remote') { invalidRemote(); return; }
     if (e?.code === 'full') { state.usage = (e.size || CLOUD_LIMIT) / CLOUD_LIMIT; set({ status: 'full', message: '雲端空間不足：請匯出備份，再刪除舊紀錄' }); return; }
     set({ status: navigator.onLine ? 'error' : 'offline', message: navigator.onLine ? '同步失敗，稍後會自動再試' : '離線中，連線後會自動上傳' });
     if (e?.code !== 'permission-denied') scheduleRetry();
@@ -377,7 +397,7 @@ export async function signIn() {
     syncWanted = true;
     clearTimeout(bootTimer);
     await ensureFirebase();
-    localStorage.setItem(FLAG, '1');
+    writeLS(FLAG, '1');
     const provider = new fb.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
@@ -396,11 +416,20 @@ export async function signIn() {
 
 // 同步狀態面板的「再試一次」：已登入就立即上傳一次；未登入就走登入流程。
 export function retrySync() {
+  if (user && !canSync(user)) return state.status === 'error' ? onUser(user) : undefined;
   if (user) { lastResume = 0; retryN = 0; relistenN = 0; return resume(); }
   return signIn();
 }
 
 export async function signOut() {
+  readyUser = null;
+  user = null;
+  clearTimeout(pushTimer);
+  if (unsub) { unsub(); unsub = null; }
+  acknowledged = new Map();
+  uploadedPhotos.clear();
+  state.lastSync = null;
+  state.usage = null;
   try { await auth?.signOut(); } catch { /* 忽略 */ }
   try { localStorage.removeItem(FLAG); } catch { /* 忽略 */ }
   syncWanted = false;
@@ -412,7 +441,7 @@ export async function signOut() {
 
 export function initSync() {
   store.subscribe(() => {
-    if (applyingRemote || !user) return;
+    if (applyingRemote || !canSync(user)) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => push(), 800);
   });

@@ -1,6 +1,6 @@
 // 作息規則：純函式，不碰畫面和儲存，方便測試。
 // data = { jobs, shifts, sessions, journeys, meals, sleeps, dayMarks, settings }
-import { MIN, HOUR, dateKey, dayStart, dayEnd, addDays, wdOfKey, at, fmtTime, fmtDur } from './time.js';
+import { MIN, HOUR, daysBetween, dateKey, dayStart, dayEnd, addDays, wdOfKey, at, fmtTime, fmtDur } from './time.js';
 
 export const STEPS = ['out', 'ride', 'arrive', 'clockIn', 'clockOut', 'ride2', 'home'];
 export const STEP_LABEL = {
@@ -795,7 +795,7 @@ export function nextSleepPlan(data, now) {
     .sort((a, b) => a.planStart - b.planStart)[0] || null;
 }
 
-// 首頁「需要補的紀錄」：最多列出 4 項，每項都帶補登要用的工作日和步驟。
+// 首頁「需要補的紀錄」：由畫面排優先次序同分頁，每項都帶補登要用的工作日和步驟。
 export function pendingItems(data, now) {
   const out = [];
   for (const s of data.sessions) {
@@ -817,7 +817,7 @@ export function pendingItems(data, now) {
     if (m.confirmed || m.start > now - 30 * MIN || now - m.start > 24 * HOUR) continue;
     out.push({ kind: 'meal', t: m.start, id: m.id, name: m.name || '用餐' });
   }
-  return out.sort((a, b) => b.t - a.t).slice(0, 4);
+  return out.sort((a, b) => b.t - a.t);
 }
 
 // 新表單的預設時間：看的是現在這個工作日就用現在；
@@ -920,9 +920,27 @@ export function sleepAverage(data, keys, now) {
 }
 
 // ---------- 收入 ----------
+// 分平台係可選嘅補充（session.split），總數仍然以 income／orders 為準。
+// 加埋唔等於總數（例如之後由 Muse 或者舊版改過總數）就當冇分平台，唔會顯示過時嘅數。
+export const PAY_PLATFORMS = [['uber', 'Uber'], ['doordash', 'DoorDash']];
+const roundCents = (n) => Math.round(n * 100) / 100;
+export function splitTotal(split, field) {
+  const vals = PAY_PLATFORMS.map(([k]) => split?.[k]?.[field]).filter((v) => Number.isFinite(v) && v >= 0);
+  return vals.length ? roundCents(vals.reduce((a, v) => a + v, 0)) : null;
+}
+export function paySplit(s) {
+  if (!s?.split || typeof s.split !== 'object') return null;
+  const totals = ['income', 'orders'].map((f) => [f, splitTotal(s.split, f)]);
+  if (totals.every(([, t]) => t == null) || totals.some(([f, t]) => t != null && t !== s[f])) return null;
+  return Object.fromEntries(PAY_PLATFORMS.map(([k]) => [k, Object.fromEntries(['income', 'orders'].map((f) => {
+    const v = s.split[k]?.[f];
+    return [f, Number.isFinite(v) && v >= 0 ? v : null];
+  }))]));
+}
+
 export function sessionPay(s, now) {
   if (s.payMode === 'hourly') {
-    if (s.rate == null) return null;
+    if (s.endPending || s.rate == null) return null;
     return (sessionWorkMs(s, now) / HOUR) * s.rate;
   }
   if (s.payMode === 'perOrder') return s.income ?? null;
@@ -1179,6 +1197,8 @@ const fmtMDKey = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))
 export const TRIP_ERROR = {
   empty: '最少填一個時間',
   'no-clock-in': '有「下班」就要有「上班」時間',
+  'zero-shift': '上班和下班時間相同，請確認這一班的時間',
+  'break-outside': '修改後有休息落在班次以外，請先調整休息或班次時間',
   'need-clock-in': '這一班的「上班」時間不可以留空；想刪除整趟請用下面的「刪除這一趟」',
   order: '時間次序不對',
   gap: '相隔太耐，時間或者日期係咪打錯？',
@@ -1244,8 +1264,34 @@ export function resolveTripDetail(orig, typed, anchorKey, { rechain = false } = 
 }
 export const resolveTrip = (orig, typed, anchorKey, opts) => resolveTripDetail(orig, typed, anchorKey, opts).times;
 
+// 整趟搬日與改單一鐘數要分清：跨午夜把 23:55 改成 00:05，唔等於全班推後一天。
+// 保留當地鐘數（轉夏令時間嗰日唔一定有 24 小時），預覽同儲存都用同一個投影。
+export function tripDetails(session, times) {
+  const start = session?.start;
+  let days = start != null && times.clockIn != null ? daysBetween(dateKey(start), dateKey(times.clockIn)) : 0;
+  if (days && (Math.abs(times.clockIn - start) < 12 * HOUR ||
+      (session.end != null && times.clockOut != null && daysBetween(dateKey(session.end), dateKey(times.clockOut)) !== days))) days = 0;
+  const move = t => {
+    if (!days || t == null) return t;
+    const date = new Date(t);
+    return date.setDate(date.getDate() + days);
+  };
+  const breaks = (session?.breaks || []).map(b => ({ ...b, start: move(b.start), end: move(b.end) }));
+  return { days, move, breaks };
+}
+
+export function breakOutside(session, start, end, breaks = session?.breaks || []) {
+  return breaks.some((b, i) => {
+    const was = session.breaks[i];
+    // 舊版容許班外休息；保留原有資料，唔好令舊班次無法修改。
+    if (was.start < session.start || (session.end != null && (was.end ?? was.start) > session.end)) return false;
+    return b.start < start || (end != null && (b.start >= end || b.end > end)) || (b.end != null && b.end <= b.start);
+  });
+}
+
 // 可以存就回傳 null；否則 { reason, step, prev }。
-export function checkTrip(data, { sessionId = null, times }, now) {
+export function checkTrip(data, { sessionId = null, journeyId = null, times }, now) {
+  if (journeyId && !data.journeys.some(j => j.id === journeyId)) return { reason: 'missing' };
   const filled = STEPS.filter((k) => times[k] != null);
   if (!filled.length) return { reason: 'empty' };
   const session = sessionId ? data.sessions.find((x) => x.id === sessionId) : null;
@@ -1261,6 +1307,10 @@ export function checkTrip(data, { sessionId = null, times }, now) {
   const late = filled.find((k) => times[k] > now);
   if (late) return { reason: 'future', step: late };
   if (times.clockIn != null) {
+    if (times.clockOut === times.clockIn) return { reason: 'zero-shift', step: 'clockOut' };
+    if (session && breakOutside(session, times.clockIn, times.clockOut, tripDetails(session, times).breaks)) {
+      return { reason: 'break-outside', step: 'clockOut' };
+    }
     const a = times.clockIn;
     const b = times.clockOut ?? (now - a > OPEN_LIMIT ? a : now);
     const others = data.sessions.filter((x) => x.id !== sessionId);
@@ -1333,7 +1383,7 @@ export function tripState(data, sh, now) {
   const anchor = sh.anchor || origAnchor || autoAnchor;
   const rechain = origAnchor != null && anchor !== origAnchor;
   const { times, repaired } = resolveTripDetail(orig, vals, anchor, { rechain });
-  const error = STEPS.some((k) => vals[k] === null) ? { reason: 'bad' } : checkTrip(data, { sessionId: trip.session?.id ?? null, times }, now);
+  const error = STEPS.some((k) => vals[k] === null) ? { reason: 'bad' } : checkTrip(data, { sessionId: sh.isNew ? null : sh.sessionId, journeyId: sh.isNew ? null : sh.journeyId, times }, now);
   const firstT = STEPS.map((k) => times[k]).find((v) => v != null);
   const rows = STEPS.map((k) => {
     const t = times[k];

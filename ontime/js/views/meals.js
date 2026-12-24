@@ -1,3 +1,4 @@
+import { photoImportControl, renderPhotoPanel } from '../meal-photo-share.js';
 import { esc, icon, verifyToggle, stateTag } from '../ui.js';
 import { dateKey, fmtTime, wdOf, fmtMD, wdOfKey, toDateInput, toTimeInput, MIN, HOUR, fromInputs, normTime } from '../time.js';
 import { mealAutoWorkday, sessionsOfWorkday, frequentMealValues, timeOnWorkday, lastMeal, workdayIndex } from '../logic.js';
@@ -59,6 +60,7 @@ export function mealForm({ data, now, ui, meal = null, key, defaultStart, inShee
           ${photo ? `<img class="photo-preview" src="${esc(photo)}" alt="這一餐的相片">` : `<span class="photo-empty">${icon('camera', 22)}</span>`}
           <div class="btn-wrap"><label class="btn btn-line btn-sm file-btn">${icon('camera', 16, 2)}影相<input type="file" accept="image/*" capture="environment" data-action="meal-photo" hidden></label><label class="btn btn-line btn-sm file-btn">${icon('upload', 16, 2)}${photo ? '換張相' : '揀相'}<input type="file" accept="image/*" data-action="meal-photo" hidden></label>${photo ? '<button type="button" class="btn btn-line btn-sm" data-action="meal-photo-remove">移除</button>' : ''}</div>
           <span class="fine">相片會先在裝置上縮小，跟這一餐一起保存。</span>
+          ${meal && photo && !name ? `<button type="button" class="btn btn-line btn-sm" data-photo-command="vision" data-photo-id="${esc(m.id)}">AI 認菜（可選）</button>` : ''}
         </div>
       </details>
       ${foot}
@@ -73,7 +75,7 @@ export function mealPreview(data, t, now, { wd = null, mode = '' } = {}) {
   if (t == null || Number.isNaN(t)) return '';
   const auto = mealAutoWorkday({ start: t }, data, now);
   const wk = (mode === 'sheet' || mode === 'manual') && wd ? wd : auto;
-  return workdayPreview(t, wk, auto);
+  return workdayPreview(t, wk, auto) + (t > now ? ' · 未到時間，會儲存為用餐計畫' : '');
 }
 
 // 「之後的計畫」：一張卡，每餐一行（約 52px）：時間 · 名稱 · ⋯。頭 5 個直接顯示，其餘收入「之後再有 N 個」。
@@ -157,6 +159,7 @@ export function mealsView(ctx) {
   const quick = `<section class="card meal-hero${lm && lm.ms >= 6 * HOUR ? ' is-long' : ''}" aria-label="一撳記一餐">
     <div class="sh-top"><span class="sh-label">${lm ? '距離上一餐' : '還沒有用餐紀錄'}</span><span class="sh-big">${ago}</span>
       ${lm ? `<span class="sh-sub">${esc(lm.meal.name || '用餐')} · ${wdOf(lm.at)} ${fmtMD(dateKey(lm.at))} ${fmtTime(lm.at)} <button type="button" class="link-inline" data-action="meal-quick-open" data-id="${esc(lm.meal.id)}" aria-label="修改上一餐的時間">改時間</button></span>` : '<span class="sh-sub">食完撳下面個掣，就會記低時間</span>'}</div>
-    <button type="button" class="btn btn-meal btn-block btn-lg" data-action="quick-meal">食咗飯 · 記低現在</button></section>`;
-  return `${pageHead('用餐', '啱啱食完一撳就記，其他之後先加')}${quick}${body}`;
+    <button type="button" class="btn btn-meal btn-block btn-lg" data-action="quick-meal">食咗飯 · 記低現在</button>
+    ${photoImportControl()}</section>`;
+  return `${pageHead('用餐', '啱啱食完一撳就記，其他之後先加')}${renderPhotoPanel(ui.photoShare)}${quick}${body}`;
 }
