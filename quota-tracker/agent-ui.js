@@ -142,7 +142,7 @@
       count.textContent=run?done+'/'+total:'—';
       progress.max=Math.max(1,total);progress.value=run?done:0;
       const showTime=(el,v)=>{el.textContent=run?torontoTime(v):'—';if(run&&v&&Number.isFinite(Date.parse(v)))el.dateTime=v;else el.removeAttribute('datetime');};
-      showTime(opened.value,data?.createdAt);showTime(latest.value,latestObservation(data?.receipts));
+      showTime(opened.value,data?.createdAt);showTime(latest.value,latestObservation([...(data?.receipts||[]),data?.duetReceipt]));
       id.textContent=run|| (unavailable?'未核實':'未有進行中嘅輪次');
       copy.disabled=!run;return ended;
     }
@@ -152,8 +152,9 @@
   function describeReceipt(r, name) {
     return [
       'STATUS: SUCCESS','TRACKER: ' + name,
-      'WEEKLY_USED: ' + percentage(r.weeklyUsed),'SHORT_USED: ' + percentage(r.shortUsed),
-      'RESET_AT: ' + asDate(r.resetAt) + (r.resetAt ? '（'+localClock(r.resetAt)+'）' : ''),
+      ...(r.currency==='USD'?['DUET_USD: '+duetPair(r),'WEEKLY_USED_USD: '+(r.weeklyUsedUsd??'null'),'DAY_USED_USD: '+(r.dayUsedUsd??'null'),
+        'DAY_RESET_AT: '+asDate(r.dayResetAt)]:['WEEKLY_USED: ' + percentage(r.weeklyUsed),'SHORT_USED: ' + percentage(r.shortUsed),
+        'RESET_AT: ' + asDate(r.resetAt) + (r.resetAt ? '（'+localClock(r.resetAt)+'）' : '')]),
       ...(r.vendorFullResetAt?['VENDOR_FULL_RESET_AT: '+r.vendorFullResetAt,
         r.trackerId==='gpt-plus'?'WEEKLY_CYCLE: NEW_7_DAY_CYCLE':'WEEKLY_CYCLE: UNCHANGED']:[]),
       'RECORD_ID: ' + (r.recordId || '—'),'OBSERVED_AT: ' + asDate(r.observedAt),
@@ -171,10 +172,13 @@
     return sources.find(([re]) => re.test(String(t.name) + ' ' + t.trackerId)) || [null,'照抄來源數值，核對已用或剩餘。','used'];
   }
   const scale = [['used','已用 %'],['remaining','剩餘 %']];
+  const duetPair=v=>String(v.weeklyUsedUsd??'null')+'/'+String(v.dayUsedUsd??'null');
   const formatResult = ({trackerId, status, error, receipt, ...item}) => {
     const names = {submitted:'已記錄',replay:'DUPLICATE_SKIPPED（已有收據，冇新增）',conflict:'有衝突・冇覆蓋',invalid:'未提交',ready:'可提交'};
     const val = receipt || item;
     const units = [
+      val.currency==='USD'&&['ready','submitted','replay'].includes(status)?'DUET_USD: '+duetPair(val):null,
+      val.currency==='USD'&&val.dayResetAt?'24 小時重設 '+val.dayResetAt:null,
       val.weeklyUsed != null ? '每週已用 ' + percentage(val.weeklyUsed) : null,
       val.shortUsed != null ? '短期已用 ' + percentage(val.shortUsed) : null,
       val.resetAt != null ? '重設 ' + val.resetAt : null,
@@ -359,8 +363,8 @@
     actions.append(preview,submit); content.append(actions);
     const result=identify(tag('pre','qa-feedback'),'agent-json-result');
     result.setAttribute('role','status'); result.setAttribute('aria-live','polite'); content.append(result);
-    let active=null, ended=false, busy=false, sequence=0, reviewed=null;
-    const change=()=>{sequence++;reviewed=null;result.textContent='';};
+    let active=null, ended=false, duetPending=false,busy=false, sequence=0, reviewed=null;
+    const change=()=>{sequence++;reviewed=null;result.textContent='';locks();};
     ta.addEventListener('input',change);
     file.addEventListener('change',async ()=>{
       const chosen=file.files[0]; if(!chosen) return;
@@ -370,18 +374,24 @@
         const txt=await chosen.text(); if(sequence!==turn) return;
         ta.value=txt; output(result,'已載入，未寫入。可以先預覽。');
       }catch(e){if(sequence===turn) output(result,getMessage(e),'error');}
-      finally{file.value='';}
+      finally{file.value='';locks();}
     });
-    const locks=()=>{preview.disabled=!active||busy;submit.disabled=!active||ended||busy;ta.disabled=busy;file.disabled=busy;};
+    const locks=()=>{
+      let optional=false;
+      if(ended&&duetPending){try{const x=JSON.parse(ta.value);optional=x.runId===active&&x.records?.length===1&&x.records[0]?.trackerId==='claude-duet';}catch{}}
+      preview.disabled=!active||busy;submit.disabled=!active||(ended&&!optional)||busy;ta.disabled=busy;file.disabled=busy;
+    };
     async function run(write,event){
-      if(!active||busy||(write&&ended))return;
+      if(!active||busy||(write&&ended&&!duetPending))return;
       const turn=++sequence;
       busy=true; locks();
       try{
         if(!ta.value.trim()) throw new Error('請先貼上 JSON 或揀檔。');
         const data=JSON.parse(ta.value);
         if(!data || data.runId!==active) throw new Error('runId 同目前一輪唔一致，冇提交。');
-        const containsEvent=Array.isArray(data.records)&&data.records.some(r=>r&&Object.hasOwn(r,'vendorFullReset'));
+        if(ended&&(!duetPending||!Array.isArray(data.records)||data.records.length!==1||data.records[0]?.trackerId!=='claude-duet'))
+          throw new Error('本輪五項已鎖定；只可補交獨立 Duet 金額');
+        const containsEvent=Array.isArray(data.records)&&data.records.some(r=>r&&(r.trackerId==='claude-duet'||Object.hasOwn(r,'vendorFullReset')));
         const checked=reviewed&&reviewed.text===ta.value&&reviewed.run===active&&Date.now()-reviewed.at<600000;
         // A mismatched or stale preview never authorizes reset rows. Other valid
         // providers retain normal partial-success semantics.
@@ -396,9 +406,59 @@
       finally{busy=false;locks();await hooks.refresh();}
     }
     preview.addEventListener('click',e=>run(false,e));submit.addEventListener('click',e=>run(true,e));
-    return {section,update(runId,complete){
-      if(active!==null && active!==runId){ta.value='';change();}
-      active=runId;ended=complete;locks();
+    return {section,update(runId,complete,pending=false){
+      if(active!==null && active!==runId){ta.value='';reviewed=null;sequence++;result.textContent='';}
+      active=runId;ended=complete;duetPending=pending;locks();
+    }};
+  }
+  function makeDuet(hooks){
+    const {section,content,head}=makeDetails('agent-duet','Claude Duet · USD','金額獨立於 Claude 百分比；只記錄已核實的 USD 使用量。唔知道 24 小時重設日期可留空。');
+    const block=tag('section','qa-duet-block');
+    const modes=tag('p','qa-help');
+    const mode=identify(tag('span','','DUET_RUN_OPTIONAL'),'agent-duet-run-mode');
+    const state=identify(tag('span','','DUET_UNAVAILABLE'),'agent-duet-pending');
+    modes.append(mode,document.createTextNode(' · '),state);
+    block.append(modes,section);block.hidden=true;
+    const fields={};
+    for(const [k,label] of [['weeklyUsedUsd','每週已用（USD）'],['dayUsedUsd','24 小時已用（USD）'],['weekLimitUsd','來源每週上限（USD，可留空）'],['dayLimitUsd','來源 24 小時上限（USD，可留空）'],['observedAt','採集時間（ISO，如 2026-12-25T12:30:00-05:00）'],['dayResetAt','24 小時重設時間（ISO，可留空）']]){
+      const input=bound('duet-ai-'+k,k.endsWith('Usd')?'number':'text',label);if(k.endsWith('Usd')){input.min='0';input.max='1000000';input.step='0.01';input.inputMode='decimal';}
+      fields[k]=input;content.append(field(input.id,label,input));
+    }
+    const actions=tag('div','qa-actions'),preview=button('duet-ai-preview','預覽 Duet'),submit=button('duet-ai-submit','確認記錄 Duet','qa-primary');
+    actions.append(preview,submit);content.append(actions);
+    const feedback=identify(tag('pre','qa-feedback'),'duet-ai-result');feedback.setAttribute('aria-live','polite');
+    const receipt=identify(tag('pre','qa-receipt'),'agent-duet-receipt');receipt.hidden=true;
+    const controls=tag('div');controls.append(...Array.from(content.children).slice(1));content.append(controls,feedback,receipt);
+    let active=null,required=false,done=false,pending=false,busy=false,reviewed=null;
+    const lock=()=>{for(const input of Object.values(fields))input.disabled=busy||!pending;preview.disabled=!pending||busy;submit.disabled=!pending||busy||!reviewed;};
+    const clear=()=>{reviewed=null;feedback.textContent='';lock();};
+    for(const input of Object.values(fields))input.addEventListener('input',clear);
+    function data(){
+      const value=k=>fields[k].value.trim()===''?null:Number(fields[k].value);
+      const obs=fields.observedAt.value.trim();
+      return {version:1,runId:active,records:[{trackerId:'claude-duet',observedAt:obs,
+        duet:{weeklyUsedUsd:value('weeklyUsedUsd'),dayUsedUsd:value('dayUsedUsd'),weekLimitUsd:value('weekLimitUsd'),dayLimitUsd:value('dayLimitUsd'),dayResetAt:fields.dayResetAt.value.trim()||null}}]};
+    }
+    preview.addEventListener('click',async e=>{
+      if(!pending||busy)return;
+      busy=true;reviewed=null;lock();
+      try{const payload=data(),result=extractResults(await hooks.quota.preview(payload,e))[0];output(feedback,result?formatResult(result):'預覽未核實',result?.status==='invalid'?'error':'');if(result?.status==='ready')reviewed=JSON.stringify(payload);}
+      catch(e){output(feedback,getMessage(e),'error');}
+      finally{busy=false;lock();}
+    });
+    submit.addEventListener('click',async e=>{
+      if(!pending||busy||!reviewed)return;
+      const payload=data();if(JSON.stringify(payload)!==reviewed){clear();return;}
+      busy=true;reviewed=null;lock();try{const result=extractResults(await hooks.quota.submit(payload,e))[0];output(feedback,result?formatResult(result):'未核實，先查收據',result?.status==='invalid'?'error':'');}
+      catch(e){output(feedback,getMessage(e),'error');}
+      finally{busy=false;lock();await hooks.refresh();}
+    });
+    return {section:block,update(run,need,r,can){
+      if(active!==run){active=run;section.open=false;for(const input of Object.values(fields))input.value='';clear();}
+      required=need;done=Boolean(r);pending=Boolean(run&&can&&!done);
+      block.hidden=!run;mode.textContent=required?'DUET_RUN_REQUIRED':'DUET_RUN_OPTIONAL';state.textContent=done?'DUET_RECORDED':pending?'DUET_PENDING':'DUET_UNAVAILABLE';head.textContent='Claude Duet · USD · '+(done?'已鎖定':required?'今輪必須記錄':'選擇性附加');
+      receipt.hidden=!r;receipt.textContent=r?describeReceipt(r,'Claude Duet'):'';
+      controls.hidden=done;lock();
     }};
   }
   function makeHistory(quota) {
@@ -414,7 +474,7 @@
         const id=txt.value.trim();if(!id)throw new Error('請輸入 runId。');
         const data=await quota.getReceipt(id);
         if(!data?.runId || data.runId!==id)throw new Error('搵唔到呢輪收據。');
-        const rows=data.receipts||[];
+        const rows=[...(data.receipts||[])];if(data.duetReceipt&&!rows.some(r=>r.trackerId==='claude-duet'))rows.push(data.duetReceipt);
         output(out,[data.runId+' · '+(data.completed??rows.length)+'/'+data.total,...rows.map(r=>describeReceipt(r, data.trackers?.find(t=>t.trackerId===r.trackerId)?.name || r.trackerId))].join('\n\n'));
       }catch(e){output(out,getMessage(e),'error');}finally{btn.disabled=false;}
     }
@@ -441,9 +501,9 @@
     const rows=identify(tag('div','qa-rows'),'agent-rows');rows.setAttribute('aria-label','追蹤項目');
     const hooks={quota,current:id=>id===activeRun,refresh:()=>refresh()};
     let activeRun=null, revision=0, trackersKey='', cards=new Map();
-    const batch=makeBatch(hooks); const history=makeHistory(quota);
+    const batch=makeBatch(hooks);const duet=makeDuet(hooks); const history=makeHistory(quota);
     const foot=tag('p','qa-foot','只記錄讀數，唔會改供應商帳戶。已確認嘅廠家歸零要先預覽；只有 GPT Plus 會由發生時間重新計七日。');
-    root.replaceChildren(head,round.panel,notice,complete,rows,batch.section,history,foot);
+    root.replaceChildren(head,round.panel,notice,complete,rows,duet.section,batch.section,history,foot);
     async function refresh(){
       const seq=++revision;
       try {
@@ -459,7 +519,7 @@
         activeRun=run;
         if(key!==trackersKey){
           rows.replaceChildren(); cards=new Map();
-          trackers.forEach((t,i)=>{const c=card(t,i,run,hooks);cards.set(t.trackerId,c);rows.append(c.row);});
+          trackers.filter(t=>t.trackerId!=='claude-duet').forEach((t,i)=>{const c=card(t,i,run,hooks);cards.set(t.trackerId,c);rows.append(c.row);});
           trackersKey=key;
         }
         const map=new Map(rlist.map(r=>[r.trackerId,r]));
@@ -476,11 +536,12 @@
           output(notice,run?'本輪已鎖定追蹤清單。只記待辦項目，每項一次。':'未開新一輪。請由持有人喺獨立開輪頁（?mode=owner）開啟，呢頁唔會自動開輪。');
         }
         if(data?.syncInfo) notice.textContent += ' 同步提醒：' + getMessage(data.syncInfo);
-        batch.update(run,ended);
+        duet.update(run,data.includeDuet,data.duetReceipt,data.duetPending);
+        batch.update(run,ended,data.duetPending);
       }catch(e){
         if(seq!==revision)return;
         activeRun=null; cards.clear();trackersKey='';rows.replaceChildren();
-        round.update(null,true);complete.hidden=true;batch.update(null,false);
+        round.update(null,true);complete.hidden=true;batch.update(null,false);duet.update(null,false,null,false);
         output(notice,'暫時讀唔到收據：'+getMessage(e)+'。唔好重交。','error');
       }
     }

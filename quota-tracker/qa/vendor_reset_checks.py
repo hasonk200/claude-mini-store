@@ -27,6 +27,10 @@ async def commit(p):
 async def suite(browser,url,online):
     seed=fixture()
     seed['trackers'][0]['kept_field']='opaque-preserved'
+    # Real pre-reset reading with a now-stale future short-window forecast.
+    previous=seed['trackers'][0]['logs'][0]
+    previous['s']=6;previous['r']=int((datetime.now(timezone.utc)+timedelta(hours=1)).timestamp()*1000)
+    seed['trackers'][0]['sessionResetAt']=previous['r']
     backend=FakeCloud(seed) if online else None
     ctx,blocked,errors=await create_context(browser,url,1280,800,seed)
     ctx2=None
@@ -67,7 +71,7 @@ async def suite(browser,url,online):
         g=o['trackers'][0];log=g['logs'][-1]
         src=datetime.fromisoformat(when.replace('Z','+00:00')).astimezone(ZoneInfo('America/Toronto'))
         assert (g['weekDay'],g['weekTime'])==((src.weekday()+1)%7,src.strftime('%H:%M')) and g['kept_field']=='opaque-preserved'
-        assert log['weeklyReset'] and log['vendorFullResetAt']==when and log['w']==0 and log['s']==0 and log['r'] is None
+        assert log['weeklyReset'] and log['vendorFullResetAt']==when and log['w']==0 and log['s']==0 and log['r'] is None and g['sessionResetAt'] is None
         assert log['t']==round(src.timestamp()*1000)
         assert marker in await pg.locator('#agent-receipt-gpt-plus').text_content()
         assert (await api(pg,'submit',payload))['results'][0]['status']=='replay'

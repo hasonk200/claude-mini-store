@@ -54,7 +54,7 @@ async function mergeCloud(s,n,remote,setActive=false){
   if(!isCurrent(n)||!remote||!C.safeId(remote.runId)||!Array.isArray(remote.trackers)||!remote.receipts)return;
   const run=await tx(['runs','meta'],'readwrite',q=>q.get('runs',[s,remote.runId],prev=>{
     const receipts={...prev?.receipts},conflicts={...prev?.conflicts};
-    for(const tr of remote.trackers){
+    for(const tr of [...remote.trackers,{trackerId:C.DUET_ID}]){
       const v=remote.receipts[tr.trackerId];if(!v)continue;
       if(receipts[tr.trackerId]&&!C.same(receipts[tr.trackerId],v))conflicts[tr.trackerId]='本機觀察值與另一裝置不同；保留雲端原收據';
       receipts[tr.trackerId]={...v,syncState:'synced'};
@@ -141,11 +141,11 @@ async function startAgentOnly(){
     });
   }catch(e){msg=cleanErr(e);await window.quotaAgentIdentity('unavailable',null,null,[]);}
 }
-async function ownerStart(force=false){
+async function ownerStart(force=false,includeDuet=false){
   if(!isOwner)fail('只可由持有人開輪頁開新一輪');await ready;
   const n=identity,s=scope,fb=cloud,tracks=fb?[]:C.trackers(listSource());
   if(!fb&&!tracks.length)fail('冇可用追蹤項目');
-  const fresh={runId:makeId(),createdAt:new Date().toISOString(),trackers:tracks,previous:null,receipts:{}};
+  const fresh={runId:makeId(),createdAt:new Date().toISOString(),trackers:tracks,previous:null,receipts:{},...(includeDuet?{includeDuet:true}:{})};
   let run;
   if(fb){
     const meta=fb.doc(META);run=await fb.firestore.runTransaction(async tr=>{
@@ -204,7 +204,7 @@ function appendLog(body,record){
     weeklyReset:rolling,note:event?(rolling?'廠家每週額度歸零（新七日週期）':'重置歸零（到期日不變）'):'AI 協作',
     ...(event?{vendorFullResetAt:event}:{})});
   target.logs.sort((a,b)=>a.t-b.t);
-  let cur=null;for(const l of target.logs){if(l.r!=null)cur=l.r;else if(l.s!=null&&cur!=null&&l.t>=cur)cur=null;}
+  let cur=null;for(const l of target.logs){if(l.weeklyReset&&l.vendorFullResetAt)cur=null;else if(l.r!=null)cur=l.r;else if(l.s!=null&&cur!=null&&l.t>=cur)cur=null;}
   target.sessionResetAt=cur;return true;
 }
 async function remoteWrite(s,n,id,records){
@@ -274,9 +274,15 @@ window.addEventListener('visibilitychange',()=>{if(!document.hidden&&scope)refre
 async function status(id){
   await ready;const s=scope,n=identity;
   const wanted=id||await read('meta',s);assertCurrent(n);
-  const r=wanted?await read('runs',[s,wanted]):null;assertCurrent(n);
+  let r=wanted?await read('runs',[s,wanted]):null;assertCurrent(n);
   if(id&&!r)fail('搵唔到本輪收據');
-  return {...C.status(r),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
+  const current=await read('meta',s);assertCurrent(n);
+  if(id&&id!==current&&cloud&&navigator.onLine!==false&&r&&!r.receipts[C.DUET_ID]){
+    // An earlier 5/5 run may have gained the optional monetary receipt on
+    // another device before the owner opened a new round.
+    try{const remote=await timeout(cloud.doc(PREFIX+id).get());assertCurrent(n);if(remote.exists)r=await mergeCloud(s,n,remote.data());}catch(e){assertCurrent(n);}
+  }
+  return {...C.status(r),duetPending:Boolean(r&&wanted===current&&!r.receipts[C.DUET_ID]),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
 }
 async function ordinary(d,write){
   C.envelope(d);await ready;const s=scope,n=identity;
@@ -316,15 +322,59 @@ async function ordinary(d,write){
   }
   return {runId:d.runId,results};
 }
+// Append in the same legacy money history as the manual Duet editor. Source
+// amounts and optional limits are separate from standard model percentages.
+function appendDuet(body,record){
+  if((body.duet!=null&&(typeof body.duet!=='object'||Array.isArray(body.duet)))||
+     (body.duetLogs!=null&&!Array.isArray(body.duetLogs)))fail('原有 Duet 資料格式有變；未寫入');
+  const logs=[...(body.duetLogs||[])],old=body.duet||{};
+  const weekLimit=old.weekLimit??500,dayLimit=old.dayLimit??75;
+  if(!Number.isFinite(weekLimit)||weekLimit<=0||!Number.isFinite(dayLimit)||dayLimit<=0)
+    fail('現有 Duet 金額上限無效，請持有人核實');
+  if((record.weekLimitUsd!==null&&record.weekLimitUsd!==weekLimit)||
+     (record.dayLimitUsd!==null&&record.dayLimitUsd!==dayLimit))
+    fail('Duet 額度同現有設定唔一致；唔會改設定');
+  const prior=logs.find(l=>l.id===record.recordId||l.clientKey===record.clientKey);
+  const t=C.isoTime(record.observedAt);
+  if(prior){
+    const seen={...record,...prior.observation};
+    if(!prior.observation||!C.same(seen,record)||prior.t!==t||
+      prior.w!==record.weeklyUsedUsd||prior.wl!==weekLimit||
+      (record.dayUsedUsd!==null&&prior.d!==record.dayUsedUsd))fail('Duet 歷史同收據唔一致；未寫入');
+    return false;
+  }
+  // Materialize an earlier editor's summary-only reading if it is real and
+  // absent from history, matching the old manual duetHistory() behavior.
+  const lastAt=Math.max(old.weekAt||0,old.dayAt||0);
+  if(lastAt&&old.logged!==lastAt&&!logs.some(l=>l.t===lastAt))
+    logs.push({id:'d'+lastAt,t:lastAt,w:old.week??null,d:old.day??null,dt:old.dayAt??null,r:old.dayResetAt??null,wl:weekLimit,note:''});
+  logs.sort((a,b)=>a.t-b.t);
+  const latest=logs.at(-1);
+  if(latest?.t>=t||lastAt>=t)fail('Duet 已有同時間或較新讀數；唔會倒寫');
+  // A missing 24-hour reading neither grants another day nor erases it.
+  // Carry earlier values with exactly their original observation/reset time.
+  const inherited=record.dayUsedUsd===null;
+  const d=inherited?(latest?(latest.d??null):(old.day??null)):record.dayUsedUsd;
+  const dt=d===null?null:inherited?(latest?(latest.dt??null):(old.dayAt??null)):t;
+  const r=d===null?null:inherited?(latest?(latest.r??null):(old.dayResetAt??null)):record.dayResetAt===null?null:C.isoTime(record.dayResetAt);
+  const observation=Object.fromEntries(['trackerId','sourceId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt'].map(k=>[k,record[k]]));
+  logs.push({id:record.recordId,clientKey:record.clientKey,t,w:record.weeklyUsedUsd,d,dt,r,wl:weekLimit,note:'AI 協作 · Claude Duet USD',observation});
+  const week=logs.filter(l=>l.w!==null&&l.w!==undefined).at(-1);
+  body.duetLogs=logs;
+  body.duet={weekLimit,dayLimit,weekDay:3,weekTime:'23:00',...old,
+    week:week?.w??null,weekAt:week?.t??null,day:d,dayAt:dt,dayResetAt:r,
+    logged:Math.max(week?.t||0,dt||0),at:Math.max(Date.now(),old.at||0)};
+  return true;
+}
 // Owner-confirmed vendor events never enter the offline outbox. A failed check
 // cannot create a "pending" receipt or silently degrade into a normal zero.
-async function vendorRecord(d,input,write,gesture){
+async function specialRecord(d,input,write,gesture){
   const s=scope,n=identity,id=d.runId,fb=cloud;
   const cached=await read('runs',[s,id]);assertCurrent(n);
   if(!cached)fail('本機未有此輪；先同步');
   const pre=C.evaluate(input,cached);
   if(pre.status!=='ready')return pre;
-  if(write&&!gesture)fail('廠家歸零必須先預覽再由批量提交掣確認');
+  if(write&&!gesture)fail(input.trackerId===C.DUET_ID?'Duet 金額必須先預覽再明確確認提交':'廠家歸零必須先預覽再由批量提交掣確認');
   function apply(run,current,body,syncState){
     assertCurrent(n);
     if(!run||!body)fail('未核實原有追蹤資料，未寫入');
@@ -332,7 +382,7 @@ async function vendorRecord(d,input,write,gesture){
     if(check.status!=='ready')return {result:check,changed:false};
     if(current!==id)fail('只可記低今輪嘅歸零事件');
     const {status:_,...record}=check;
-    const changed=appendLog(body,record); // In-memory copy, including in preview.
+    const changed=(record.trackerId===C.DUET_ID?appendDuet:appendLog)(body,record); // In-memory copy, including in preview.
     if(!write)return {result:check,changed:false};
     const receipt={...record,syncState}, result={trackerId:record.trackerId,status:'submitted',receipt};
     return {result,changed,record};
@@ -374,35 +424,35 @@ async function vendorRecord(d,input,write,gesture){
 }
 async function process(d,write,allowed=null){
   C.envelope(d);
-  const hasEvent=r=>r&&typeof r==='object'&&Object.hasOwn(r,'vendorFullReset');
-  if(!d.records.some(hasEvent))return ordinary(d,write);
+  const special=r=>r&&typeof r==='object'&&(r.trackerId===C.DUET_ID||Object.hasOwn(r,'vendorFullReset'));
+  if(!d.records.some(special))return ordinary(d,write);
   await ready;
   const results=[];
   // Isolate misconfigured/unconfirmed event rows. Successful independent rows
   // can be safely replayed even if one provider's reset was rejected.
   for(const r of d.records){
     try{
-      const out=hasEvent(r)?await vendorRecord(d,r,write,Boolean(allowed?.has(r.trackerId))):(await ordinary({...d,records:[r]},write)).results[0];
+      const out=special(r)?await specialRecord(d,r,write,Boolean(allowed?.has(r.trackerId))):(await ordinary({...d,records:[r]},write)).results[0];
       results.push(out);
     }catch(e){results.push({trackerId:typeof r?.trackerId==='string'?r.trackerId:null,status:'invalid',error:cleanErr(e)});}
   }
   return {runId:d.runId,results};
 }
 let reviewedVendorBatch=null;
-const clicked=(e,id)=>isAgent&&e instanceof Event&&e.isTrusted&&e.type==='click'&&e.currentTarget===document.getElementById(id);
+const clicked=(e,...ids)=>isAgent&&e instanceof Event&&e.isTrusted&&e.type==='click'&&ids.some(id=>e.currentTarget===document.getElementById(id));
 async function previewBatch(d,e){
-  const authorised=clicked(e,'agent-json-preview'),n=identity;
+  const authorised=clicked(e,'agent-json-preview','duet-ai-preview'),n=identity;
   if(!authorised)return process(d,false);
   reviewedVendorBatch=null;
   const copy=structuredClone(d),text=JSON.stringify(copy),out=await process(copy,false);
-  if(isCurrent(n)&&out.results.some(r=>r.status==='ready'&&r.vendorFullResetAt))
-    reviewedVendorBatch={text,n,at:Date.now(),ids:new Set(out.results.filter(r=>r.status==='ready'&&r.vendorFullResetAt).map(r=>r.trackerId))};
+  const eligible=r=>r.status==='ready'&&(r.vendorFullResetAt||r.trackerId===C.DUET_ID);
+  if(isCurrent(n)&&out.results.some(eligible))reviewedVendorBatch={text,n,at:Date.now(),ids:new Set(out.results.filter(eligible).map(r=>r.trackerId))};
   return out;
 }
 function submitBatch(d,e){
   const copy=structuredClone(d);
   let allowed=null;
-  if(clicked(e,'agent-json-submit')){
+  if(clicked(e,'agent-json-submit','duet-ai-submit')){
     const p=reviewedVendorBatch;reviewedVendorBatch=null;
     if(p&&p.n===identity&&Date.now()-p.at<600000&&p.text===JSON.stringify(copy))allowed=p.ids;
   }
@@ -439,18 +489,24 @@ function mountOwner(){
   const open=Object.assign(document.createElement('button'),{type:'button',textContent:'開啟／繼續本輪',className:'btn primary'});
   const next=Object.assign(document.createElement('button'),{type:'button',textContent:'開始下一輪',className:'btn primary',hidden:true});
   open.dataset.testid='agent-open-round';next.dataset.testid='agent-new-round';
+  const pref=document.createElement('label');pref.className='qa-help';
+  const duet=document.createElement('input');duet.id='owner-include-duet';duet.dataset.testid=duet.id;duet.type='checkbox';
+  try{duet.checked=localStorage.getItem(key('quota-next-include-duet'))==='yes';}catch{}
+  const explanation=document.createElement('span');explanation.textContent=' 新一輪包括 Claude Duet（USD），六項全部完成先鎖輪';
+  duet.addEventListener('change',()=>{try{localStorage.setItem(key('quota-next-include-duet'),duet.checked?'yes':'no');}catch{}});
+  pref.append(duet,explanation);actionText.append(pref);
   buttons.append(open,next);actions.append(actionText,buttons);
   main.append(header,round.panel,actions,summary);document.body.append(main);
   let busy=false;
   async function show(){if(busy)return;const data=await status();if(busy)return;
     round.update(data);
     summary.textContent=data.runId ? (data.complete?'本輪已完成，可以安全開下一輪。':'本輪未完成，請繼續本輪。') : '未有進行中嘅批次。';
-    next.hidden=!data.complete;
+    next.hidden=!data.complete;duet.disabled=Boolean(data.runId&&!data.complete);
     open.textContent=data.complete?'查看本輪':'開啟／繼續本輪';
     open.classList.toggle('primary',!data.complete);
   }
   async function start(force){if(busy)return;busy=true;open.disabled=next.disabled=true;
-    try{await ownerStart(force);const u=new URL(location.href);u.searchParams.set('mode','agent');location.assign(u);}
+    try{await ownerStart(force,duet.checked);const u=new URL(location.href);u.searchParams.set('mode','agent');location.assign(u);}
     catch(e){summary.textContent='未能開輪：'+cleanErr(e);busy=false;open.disabled=next.disabled=false;}
   }
   open.onclick=()=>start(false);next.onclick=()=>start(true);

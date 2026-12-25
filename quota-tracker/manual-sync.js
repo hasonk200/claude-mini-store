@@ -68,7 +68,7 @@
   }
   function resetFromLogs(t){
     let r=null;
-    for(const l of t.logs){if(l.r!=null)r=l.r;else if(l.s!=null&&r!=null&&l.t>=r)r=null;}
+    for(const l of t.logs){if(l.weeklyReset&&l.vendorFullResetAt)r=null;else if(l.r!=null)r=l.r;else if(l.s!=null&&r!=null&&l.t>=r)r=null;}
     t.sessionResetAt=r;
   }
   // Old files may omit optional defaults introduced by the UI normalizer.
