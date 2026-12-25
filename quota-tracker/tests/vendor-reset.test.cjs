@@ -11,7 +11,7 @@ for(const [why,bad] of Object.entries({noTime:{confirmed:true},noConfirmation:{o
 }
 test('expired snapshot and future observations fail; both GPT windows must agree',()=>{
   a.throws(()=>R(gpt,now+600001));a.throws(()=>R(gpt,now-60000));
-  for(const bad of [{weekly:pct(1)},{short:pct(1)},{short:null},{resetInMinutes:45}])a.throws(()=>R({...gpt,...bad}));
+  for(const bad of [{weekly:pct(1)},{weekly:pct(0.000000001)},{short:pct(99.999999999,'remaining')},{short:pct(1)},{short:null},{resetInMinutes:45}])a.throws(()=>R({...gpt,...bad}));
 });
 for(const name of ['claude','gemini','antigravity','muse']){
   test(name+' is independent; keep observed short reading + expiration (Muse: neither)',()=>{

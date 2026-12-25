@@ -101,7 +101,8 @@
       if(!['gpt-plus','claude','gemini','antigravity','muse'].includes(t.trackerId))fail('此供應商未支援廠家歸零');
       const when=isoTime(event.occurredAt);
       if(when>observed)fail('歸零時間不可遲過採集時間');
-      if(w!==0 || (t.trackerId==='gpt-plus'&&(s!==0||reset!==null)))fail('讀數唔符合廠家歸零；不可推測歸零或覆蓋實際讀數');
+      const full=p=>p.value===(p.mode==='used'?0:100); // Do not round a small nonzero reading to a confirmed zero.
+      if(!full(r.weekly) || (t.trackerId==='gpt-plus'&&(!full(r.short)||reset!==null)))fail('讀數唔符合廠家歸零；不可推測歸零或覆蓋實際讀數');
       normalized.vendorFullResetAt=new Date(when).toISOString();
     }
     return normalized;
