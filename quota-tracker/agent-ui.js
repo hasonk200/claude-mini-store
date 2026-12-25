@@ -154,6 +154,8 @@
       'STATUS: SUCCESS','TRACKER: ' + name,
       'WEEKLY_USED: ' + percentage(r.weeklyUsed),'SHORT_USED: ' + percentage(r.shortUsed),
       'RESET_AT: ' + asDate(r.resetAt) + (r.resetAt ? '（'+localClock(r.resetAt)+'）' : ''),
+      ...(r.vendorFullResetAt?['VENDOR_FULL_RESET_AT: '+r.vendorFullResetAt,
+        r.trackerId==='gpt-plus'?'WEEKLY_CYCLE: NEW_7_DAY_CYCLE':'WEEKLY_CYCLE: UNCHANGED']:[]),
       'RECORD_ID: ' + (r.recordId || '—'),'OBSERVED_AT: ' + asDate(r.observedAt),
       'SYNC: ' + (syncText[r.syncState] || r.syncState || '未核實')
     ].join('\n');
@@ -175,7 +177,8 @@
     const units = [
       val.weeklyUsed != null ? '每週已用 ' + percentage(val.weeklyUsed) : null,
       val.shortUsed != null ? '短期已用 ' + percentage(val.shortUsed) : null,
-      val.resetAt != null ? '重設 ' + val.resetAt : null
+      val.resetAt != null ? '重設 ' + val.resetAt : null,
+      val.vendorFullResetAt && ['ready','submitted','replay'].includes(status) ? 'VENDOR_FULL_RESET_AT: '+val.vendorFullResetAt : null
     ].filter(Boolean).join('　');
     return [trackerId || '整批', (names[status] || status || '未核實'), error ? getMessage(error) : units].filter(Boolean).join(' · ');
   };
@@ -356,12 +359,12 @@
     actions.append(preview,submit); content.append(actions);
     const result=identify(tag('pre','qa-feedback'),'agent-json-result');
     result.setAttribute('role','status'); result.setAttribute('aria-live','polite'); content.append(result);
-    let active=null, ended=false, busy=false, sequence=0;
-    const change=()=>{sequence++; result.textContent='';};
+    let active=null, ended=false, busy=false, sequence=0, reviewed=null;
+    const change=()=>{sequence++;reviewed=null;result.textContent='';};
     ta.addEventListener('input',change);
     file.addEventListener('change',async ()=>{
       const chosen=file.files[0]; if(!chosen) return;
-      const turn=++sequence;
+      reviewed=null;const turn=++sequence;
       try{
         if(chosen.size>262144) throw new Error('檔案超過 256 KiB');
         const txt=await chosen.text(); if(sequence!==turn) return;
@@ -370,7 +373,7 @@
       finally{file.value='';}
     });
     const locks=()=>{preview.disabled=!active||busy;submit.disabled=!active||ended||busy;ta.disabled=busy;file.disabled=busy;};
-    async function run(write){
+    async function run(write,event){
       if(!active||busy||(write&&ended))return;
       const turn=++sequence;
       busy=true; locks();
@@ -378,15 +381,21 @@
         if(!ta.value.trim()) throw new Error('請先貼上 JSON 或揀檔。');
         const data=JSON.parse(ta.value);
         if(!data || data.runId!==active) throw new Error('runId 同目前一輪唔一致，冇提交。');
-        const res=await hooks.quota[write?'submit':'preview'](data);
+        const containsEvent=Array.isArray(data.records)&&data.records.some(r=>r&&Object.hasOwn(r,'vendorFullReset'));
+        const checked=reviewed&&reviewed.text===ta.value&&reviewed.run===active&&Date.now()-reviewed.at<600000;
+        // A mismatched or stale preview never authorizes reset rows. Other valid
+        // providers retain normal partial-success semantics.
+        const res=write?await hooks.quota.submit(data,containsEvent&&checked?event:undefined):await hooks.quota.preview(data,event);
         if(sequence!==turn)return;
         const rs=extractResults(res);
+        if(!write&&containsEvent)reviewed={text:ta.value,run:active,at:Date.now()};
+        if(write)reviewed=null;
         output(result,rs.length ? [write?'提交結果（逐項）':'DRY RUN · 未寫入',...rs.map(formatResult)].join('\n') : zeroResult(res),
           rs.some(r=>r.status==='invalid'||r.status==='conflict') ? 'error':'');
       }catch(e){if(sequence===turn) output(result,getMessage(e),'error');}
       finally{busy=false;locks();await hooks.refresh();}
     }
-    preview.addEventListener('click',()=>run(false));submit.addEventListener('click',()=>run(true));
+    preview.addEventListener('click',e=>run(false,e));submit.addEventListener('click',e=>run(true,e));
     return {section,update(runId,complete){
       if(active!==null && active!==runId){ta.value='';change();}
       active=runId;ended=complete;locks();
@@ -433,7 +442,7 @@
     const hooks={quota,current:id=>id===activeRun,refresh:()=>refresh()};
     let activeRun=null, revision=0, trackersKey='', cards=new Map();
     const batch=makeBatch(hooks); const history=makeHistory(quota);
-    const foot=tag('p','qa-foot','只提供新增同查詢。唔會刪除、重設額度或者改設定。');
+    const foot=tag('p','qa-foot','只記錄讀數，唔會改供應商帳戶。已確認嘅廠家歸零要先預覽；只有 GPT Plus 會由發生時間重新計七日。');
     root.replaceChildren(head,round.panel,notice,complete,rows,batch.section,history,foot);
     async function refresh(){
       const seq=++revision;

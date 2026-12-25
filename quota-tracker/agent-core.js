@@ -73,7 +73,7 @@
     if(d.version!==1||!safeId(d.runId)||!Array.isArray(d.records)||d.records.length<1||d.records.length>100) fail('無效版本、runId 或筆數（1–100）');
   }
   function record(r, run) {
-    keys(r,['trackerId','observedAt','weekly','short','resetAt','resetClock','resetInMinutes','timeZone']);
+    keys(r,['trackerId','observedAt','weekly','short','resetAt','resetClock','resetInMinutes','timeZone','vendorFullReset']);
     const t=run.trackers.find(t=>t.trackerId===r.trackerId);
     if(!t) fail('未知或不屬本輪嘅 trackerId');
     if(!own(r,'weekly'))fail('缺少每週讀數');const w=percent(r.weekly,'每週');
@@ -94,14 +94,37 @@
     if(!t.hasShort && reset!==null) fail('此項冇短期重設時間');
     if(reset!==null && reset<=observed)fail('重設必須遲過採集時間');
     const normalized={trackerId:t.trackerId,sourceId:t.sourceId,clientKey:run.runId+':'+t.trackerId,recordId:'qa2:'+run.runId+':'+t.trackerId,weeklyUsed:w,shortUsed:s,observedAt:new Date(observed).toISOString(),resetAt:reset===null?null:new Date(reset).toISOString()};
+    if(own(r,'vendorFullReset')){
+      const event=r.vendorFullReset;
+      keys(event,['confirmed','occurredAt']);
+      if(event.confirmed!==true || !own(event,'occurredAt')) fail('廠家歸零需要明確確認同實際發生時間');
+      if(!['gpt-plus','claude','gemini','antigravity','muse'].includes(t.trackerId))fail('此供應商未支援廠家歸零');
+      const when=isoTime(event.occurredAt);
+      if(when>observed)fail('歸零時間不可遲過採集時間');
+      if(w!==0 || (t.trackerId==='gpt-plus'&&(s!==0||reset!==null)))fail('讀數唔符合廠家歸零；不可推測歸零或覆蓋實際讀數');
+      normalized.vendorFullResetAt=new Date(when).toISOString();
+    }
     return normalized;
   }
-  const same = (a,b)=>['sourceId','trackerId','weeklyUsed','shortUsed','observedAt','resetAt','recordId'].every(k=>a[k]===b[k]);
+  // Legacy tracker schedules are local-calendar weekday + HH:mm. Mirror its
+  // weekStart/addDays semantics: 7 calendar days, not 168 hours across DST.
+  function resetCycle(when){
+    const event=new Date(when),next=new Date(event);
+    const pad=n=>String(n).padStart(2,'0');
+    next.setSeconds(0,0);next.setDate(next.getDate()+7);
+    return {day:event.getDay(),clock:pad(event.getHours())+':'+pad(event.getMinutes()),next:next.getTime()};
+  }
+  const same = (a,b)=>['sourceId','trackerId','weeklyUsed','shortUsed','observedAt','resetAt','recordId'].every(k=>a[k]===b[k]) && (a.vendorFullResetAt??null)===(b.vendorFullResetAt??null);
   function evaluate(r,run,now=Date.now()) {
     const rec=record(r,run);
     const existing=run.receipts[rec.trackerId];
     if(existing) return {trackerId:rec.trackerId,status:same(existing,rec)?'replay':'conflict',disposition:same(existing,rec)?'DUPLICATE_SKIPPED':'CONFLICT',receipt:existing,...(!same(existing,rec)?{error:'同輪同項已有不同內容，未覆蓋'}:{})};
     if(Date.parse(rec.observedAt)>now+60000) fail('採集時間唔可以喺將來');
+    if(rec.vendorFullResetAt){
+      const when=isoTime(rec.vendorFullResetAt),observed=isoTime(rec.observedAt);
+      if(when>now || observed>now || now-observed>600000 || now>=resetCycle(when).next)
+        fail('歸零／採集時間已過期或在將來；唔會改動週期');
+    }
     if(rec.resetAt!==null && Date.parse(rec.resetAt)<=now) fail('該項已過重設時間，請重新採集');
     return {trackerId:rec.trackerId,status:'ready',...rec};
   }
@@ -111,5 +134,5 @@
     const pending=run.trackers.filter(t=>!own(run.receipts,t.trackerId)).map(t=>t.trackerId);
     return {runId:run.runId,trackers:run.trackers,receipts,completed:receipts.length,total:run.trackers.length,pending,complete:pending.length===0};
   }
-  return Object.freeze({trackers,safeId,isoTime,envelope,record,evaluate,same,status});
+  return Object.freeze({trackers,safeId,isoTime,envelope,record,evaluate,same,status,resetCycle});
 });

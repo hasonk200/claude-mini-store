@@ -175,15 +175,34 @@ async function ownerStart(force=false){
 function appendLog(body,record){
   const target=body?.trackers?.find(t=>t.id===record.sourceId);
   if(!target||!Array.isArray(target.logs))fail('追蹤項目已刪除或資料格式有變；未寫入');
+  const event=record.vendorFullResetAt, rolling=Boolean(event&&record.trackerId==='gpt-plus');
+  const occurred=event?C.isoTime(event):null, when=rolling?occurred:Date.parse(record.observedAt);
   const prior=target.logs.find(row=>row.id===record.recordId||row.clientKey===record.clientKey);
   if(prior){
-    if(prior.t!==Date.parse(record.observedAt)||prior.w!==record.weeklyUsed||
+    if(prior.t!==when||prior.w!==record.weeklyUsed||
+       (prior.vendorFullResetAt??null)!==(event??null)||Boolean(prior.weeklyReset)!==rolling||
        prior.s!==record.shortUsed||prior.r!==(record.resetAt?Date.parse(record.resetAt):null))
       fail('歷史記錄有相同 key 但數值不符，未覆蓋');
     return false;
   }
   const r=record.resetAt?Date.parse(record.resetAt):null;
-  target.logs.push({id:record.recordId,clientKey:record.clientKey,t:Date.parse(record.observedAt),w:record.weeklyUsed,s:record.shortUsed,r,weeklyReset:false,note:'AI 協作'});
+  if(event){
+    if(target.stopped||!C.trackers([target]).some(t=>t.trackerId===record.trackerId))
+      fail('追蹤項目身份或狀態已改變；未寫入');
+    // Includes manual reset events. Never replay a previous cycle or undo a newer event.
+    const last=target.logs.reduce((n,l)=>{
+      const at=l.vendorFullResetAt?Date.parse(l.vendorFullResetAt):
+        l.weeklyReset||l.note==='重置歸零（到期日不變）'?l.t:null;
+      return Number.isFinite(at)?Math.max(n,at):n;
+    },-Infinity);
+    if(occurred<=last)fail('此供應商已有同一或更新嘅歸零記錄；未寫入');
+    if(rolling&&target.logs.some(l=>l.t>occurred&&(l.w>0||l.s>0)))
+      fail('歸零後已有較新非零讀數；唔會倒寫週期');
+    if(rolling){const c=C.resetCycle(occurred);target.weekDay=c.day;target.weekTime=c.clock;}
+  }
+  target.logs.push({id:record.recordId,clientKey:record.clientKey,t:when,w:record.weeklyUsed,s:record.shortUsed,r,
+    weeklyReset:rolling,note:event?(rolling?'廠家每週額度歸零（新七日週期）':'重置歸零（到期日不變）'):'AI 協作',
+    ...(event?{vendorFullResetAt:event}:{})});
   target.logs.sort((a,b)=>a.t-b.t);
   let cur=null;for(const l of target.logs){if(l.r!=null)cur=l.r;else if(l.s!=null&&cur!=null&&l.t>=cur)cur=null;}
   target.sessionResetAt=cur;return true;
@@ -259,7 +278,7 @@ async function status(id){
   if(id&&!r)fail('搵唔到本輪收據');
   return {...C.status(r),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
 }
-async function process(d,write){
+async function ordinary(d,write){
   C.envelope(d);await ready;const s=scope,n=identity;
   if(!s||s.startsWith('unavailable:')||s.startsWith('offline:'))fail('未核實儲存身份');
   const results=await tx(['meta','runs'],write?'readwrite':'readonly',q=>q.get('meta',s,id=>{
@@ -297,10 +316,102 @@ async function process(d,write){
   }
   return {runId:d.runId,results};
 }
+// Owner-confirmed vendor events never enter the offline outbox. A failed check
+// cannot create a "pending" receipt or silently degrade into a normal zero.
+async function vendorRecord(d,input,write,gesture){
+  const s=scope,n=identity,id=d.runId,fb=cloud;
+  const cached=await read('runs',[s,id]);assertCurrent(n);
+  if(!cached)fail('本機未有此輪；先同步');
+  const pre=C.evaluate(input,cached);
+  if(pre.status!=='ready')return pre;
+  if(write&&!gesture)fail('廠家歸零必須先預覽再由批量提交掣確認');
+  function apply(run,current,body,syncState){
+    assertCurrent(n);
+    if(!run||!body)fail('未核實原有追蹤資料，未寫入');
+    const check=C.evaluate(input,run);
+    if(check.status!=='ready')return {result:check,changed:false};
+    if(current!==id)fail('只可記低今輪嘅歸零事件');
+    const {status:_,...record}=check;
+    const changed=appendLog(body,record); // In-memory copy, including in preview.
+    if(!write)return {result:check,changed:false};
+    const receipt={...record,syncState}, result={trackerId:record.trackerId,status:'submitted',receipt};
+    return {result,changed,record};
+  }
+  if(fb){
+    if(navigator.onLine===false)fail('記錄廠家歸零要連線確認；不會排隊補寫');
+    const ref=fb.doc(PREFIX+id),master=fb.doc(DOC),meta=fb.doc(META);
+    const outcome=await timeout(ref.firestore.runTransaction(async tr=>{
+      assertCurrent(n);
+      const [a,b,m]=await Promise.all([tr.get(ref),tr.get(master),tr.get(meta)]);
+      if(!a.exists||!b.exists||!m.exists)fail('雲端尚未確認本輪或原始資料');
+      const run=a.data(),body=JSON.parse(b.data().json);
+      const out=apply(run,m.data().active,body,'synced');
+      if(write&&out.record){
+        // Include meta in the read set: opening another run invalidates a stale transaction.
+        if(out.changed)tr.set(master,{json:JSON.stringify(body),updatedAt:window.QuotaRuntime.firebase().firestore.FieldValue.serverTimestamp()},{merge:true});
+        tr.set(ref,{receipts:{[out.record.trackerId]:out.record}},{merge:true});
+        run.receipts={...run.receipts,[out.record.trackerId]:out.record};
+      }
+      return {result:out.result,run};
+    }));
+    assertCurrent(n);if(write){await mergeCloud(s,n,outcome.run);ping();}
+    return outcome.result;
+  }
+  if(!s?.startsWith('local:')||!navigator.locks)fail('未能核實可安全寫入嘅本機環境');
+  const out=await navigator.locks.request(key('quota-tracker-v2-local-v1'),()=>tx(['runs','meta'],write?'readwrite':'readonly',q=>q.get('meta',s,current=>
+    q.get('runs',[s,id],run=>{
+      const raw=localStorage.getItem(key('quota-tracker-v1'));
+      const body=raw&&JSON.parse(raw),v=apply(run,current,body,'local');
+      if(write&&v.record){
+        // Stable event key recovers a crash between localStorage and IDB without appending twice.
+        if(v.changed)localStorage.setItem(key('quota-tracker-v1'),JSON.stringify(body));
+        run.receipts[v.record.trackerId]=v.result.receipt;q.put('runs',[s,id],run);
+      }
+      q.result(v.result);
+    }))));
+  if(write){await refresh(s,n);ping();window.dispatchEvent(new Event('quota:local-write'));}
+  return out;
+}
+async function process(d,write,allowed=null){
+  C.envelope(d);
+  const hasEvent=r=>r&&typeof r==='object'&&Object.hasOwn(r,'vendorFullReset');
+  if(!d.records.some(hasEvent))return ordinary(d,write);
+  await ready;
+  const results=[];
+  // Isolate misconfigured/unconfirmed event rows. Successful independent rows
+  // can be safely replayed even if one provider's reset was rejected.
+  for(const r of d.records){
+    try{
+      const out=hasEvent(r)?await vendorRecord(d,r,write,Boolean(allowed?.has(r.trackerId))):(await ordinary({...d,records:[r]},write)).results[0];
+      results.push(out);
+    }catch(e){results.push({trackerId:typeof r?.trackerId==='string'?r.trackerId:null,status:'invalid',error:cleanErr(e)});}
+  }
+  return {runId:d.runId,results};
+}
+let reviewedVendorBatch=null;
+const clicked=(e,id)=>isAgent&&e instanceof Event&&e.isTrusted&&e.type==='click'&&e.currentTarget===document.getElementById(id);
+async function previewBatch(d,e){
+  const authorised=clicked(e,'agent-json-preview'),n=identity;
+  if(!authorised)return process(d,false);
+  reviewedVendorBatch=null;
+  const copy=structuredClone(d),text=JSON.stringify(copy),out=await process(copy,false);
+  if(isCurrent(n)&&out.results.some(r=>r.status==='ready'&&r.vendorFullResetAt))
+    reviewedVendorBatch={text,n,at:Date.now(),ids:new Set(out.results.filter(r=>r.status==='ready'&&r.vendorFullResetAt).map(r=>r.trackerId))};
+  return out;
+}
+function submitBatch(d,e){
+  const copy=structuredClone(d);
+  let allowed=null;
+  if(clicked(e,'agent-json-submit')){
+    const p=reviewedVendorBatch;reviewedVendorBatch=null;
+    if(p&&p.n===identity&&Date.now()-p.at<600000&&p.text===JSON.stringify(copy))allowed=p.ids;
+  }
+  return process(copy,true,allowed);
+}
 window.quota=Object.freeze({
   listTrackers:async()=>{const st=await status();return st.runId?st.trackers:C.trackers(listSource());},
   getStatus:()=>status(),getReceipt:id=>status(id),getPending:async id=>(await status(id)).pending,
-  validate:d=>process(d,false),preview:d=>process(d,false),submit:d=>process(d,true)
+  validate:d=>process(d,false),preview:previewBatch,submit:submitBatch
 });
 if(isOwner||isAgent)window.addEventListener('DOMContentLoaded',()=>{
   if(isAgent)window.mountQuotaAgent();
