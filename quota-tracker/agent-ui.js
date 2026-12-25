@@ -173,11 +173,16 @@
   }
   const scale = [['used','已用 %'],['remaining','剩餘 %']];
   const duetPair=v=>String(v.weeklyUsedUsd??'null')+'/'+String(v.dayUsedUsd??'null');
+  const duetPct=(amount,cap)=>Number.isFinite(amount)&&Number.isFinite(cap)&&cap>0?amount/cap*100:null;
+  const duetPctText=(amount,cap)=>{const n=duetPct(amount,cap);return n===null?'—':String(Number(n.toFixed(1)))+'%';};
+  const duetUSD=(n)=>Number.isFinite(n)?'$'+n.toFixed(2):'—';
   const formatResult = ({trackerId, status, error, receipt, ...item}) => {
     const names = {submitted:'已記錄',replay:'DUPLICATE_SKIPPED（已有收據，冇新增）',conflict:'有衝突・冇覆蓋',invalid:'未提交',ready:'可提交'};
     const val = receipt || item;
     const units = [
       val.currency==='USD'&&['ready','submitted','replay'].includes(status)?'DUET_USD: '+duetPair(val):null,
+      val.currency==='USD'&&val.weekLimitUsd!=null?'每週已用 '+duetPctText(val.weeklyUsedUsd,val.weekLimitUsd):null,
+      val.currency==='USD'&&val.dayLimitUsd!=null?'24 小時已用 '+duetPctText(val.dayUsedUsd,val.dayLimitUsd):null,
       val.currency==='USD'&&val.dayResetAt?'24 小時重設 '+val.dayResetAt:null,
       val.weeklyUsed != null ? '每週已用 ' + percentage(val.weeklyUsed) : null,
       val.shortUsed != null ? '短期已用 ' + percentage(val.shortUsed) : null,
@@ -418,7 +423,26 @@
     const mode=identify(tag('span','','DUET_RUN_OPTIONAL'),'agent-duet-run-mode');
     const state=identify(tag('span','','DUET_UNAVAILABLE'),'agent-duet-pending');
     modes.append(mode,document.createTextNode(' · '),state);
-    block.append(modes,section);block.hidden=true;
+    const glance=tag('div','qa-duet-glance');glance.setAttribute('aria-label','Duet 百分比及美元使用量');
+    const makeMetric=(kind,label)=>{
+      const box=tag('div','qa-duet-metric');
+      const number=identify(tag('b','qa-duet-percent','—'),'agent-duet-'+kind+'-percent');
+      const money=identify(tag('small','qa-duet-money','— / — USD'),'agent-duet-'+kind+'-money');
+      box.append(tag('span','qa-round-caption',label),number,money);glance.append(box);
+      return {number,money};
+    };
+    const week=makeMetric('weekly','每週已用'),day=makeMetric('daily','24 小時已用');
+    const subtitle=tag('p','qa-help','未有今輪 Duet 讀數');
+    const display=(r,preview=false)=>{
+      function show(m,amount,cap){
+        m.number.textContent=duetPctText(amount,cap);
+        m.money.textContent=duetUSD(amount)+' / '+duetUSD(cap)+' USD';
+        m.number.classList.toggle('qa-duet-hot',duetPct(amount,cap)!==null&&duetPct(amount,cap)>=80);
+      }
+      show(week,r?.weeklyUsedUsd,r?.weekLimitUsd);show(day,r?.dayUsedUsd,r?.dayLimitUsd);
+      subtitle.textContent=r?(preview?'預覽 · 未提交':'本輪已記錄'):'未有今輪 Duet 讀數';
+    };
+    block.append(modes,glance,subtitle,section);block.hidden=true;
     const fields={};
     for(const [k,label] of [['weeklyUsedUsd','每週已用（USD）'],['dayUsedUsd','24 小時已用（USD）'],['weekLimitUsd','來源每週上限（USD，可留空）'],['dayLimitUsd','來源 24 小時上限（USD，可留空）'],['observedAt','採集時間（ISO，如 2026-12-25T12:30:00-05:00）'],['dayResetAt','24 小時重設時間（ISO，可留空）']]){
       const input=bound('duet-ai-'+k,k.endsWith('Usd')?'number':'text',label);if(k.endsWith('Usd')){input.min='0';input.max='1000000';input.step='0.01';input.inputMode='decimal';}
@@ -431,7 +455,7 @@
     const controls=tag('div');controls.append(...Array.from(content.children).slice(1));content.append(controls,feedback,receipt);
     let active=null,required=false,done=false,pending=false,busy=false,reviewed=null;
     const lock=()=>{for(const input of Object.values(fields))input.disabled=busy||!pending;preview.disabled=!pending||busy;submit.disabled=!pending||busy||!reviewed;};
-    const clear=()=>{reviewed=null;feedback.textContent='';lock();};
+    const clear=()=>{reviewed=null;feedback.textContent='';if(!done)display(null);lock();};
     for(const input of Object.values(fields))input.addEventListener('input',clear);
     function data(){
       const value=k=>fields[k].value.trim()===''?null:Number(fields[k].value);
@@ -442,7 +466,7 @@
     preview.addEventListener('click',async e=>{
       if(!pending||busy)return;
       busy=true;reviewed=null;lock();
-      try{const payload=data(),result=extractResults(await hooks.quota.preview(payload,e))[0];output(feedback,result?formatResult(result):'預覽未核實',result?.status==='invalid'?'error':'');if(result?.status==='ready')reviewed=JSON.stringify(payload);}
+      try{const payload=data(),result=extractResults(await hooks.quota.preview(payload,e))[0];output(feedback,result?formatResult(result):'預覽未核實',result?.status==='invalid'?'error':'');if(result?.status==='ready'){reviewed=JSON.stringify(payload);display(result,true);}else if(!done)display(null);}
       catch(e){output(feedback,getMessage(e),'error');}
       finally{busy=false;lock();}
     });
@@ -458,6 +482,7 @@
       required=need;done=Boolean(r);pending=Boolean(run&&can&&!done);
       block.hidden=!run;mode.textContent=required?'DUET_RUN_REQUIRED':'DUET_RUN_OPTIONAL';state.textContent=done?'DUET_RECORDED':pending?'DUET_PENDING':'DUET_UNAVAILABLE';head.textContent='Claude Duet · USD · '+(done?'已鎖定':required?'今輪必須記錄':'選擇性附加');
       receipt.hidden=!r;receipt.textContent=r?describeReceipt(r,'Claude Duet'):'';
+      if(r)display(r);else if(!reviewed)display(null);
       controls.hidden=done;lock();
     }};
   }

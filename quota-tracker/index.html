@@ -292,13 +292,14 @@ svg .pacelbl{fill:var(--pace);font-weight:700}
 .day.today .dl{color:var(--ink);font-weight:700}
 .day.future .col{opacity:.55}
 
-/* Claude Duet: the same page, counted in dollars */
+/* Claude Duet: the same percentage presentation; underlying records are USD. */
 .model-title .swatch{align-self:center;width:26px;height:26px;border-radius:7px;background:#FF5A36;flex:none}
 #duetPage .model-title{align-items:center}
-#uHero .big{font-size:clamp(66px,19vw,124px)}
-#uHero .big .pct{font-size:.46em;vertical-align:.72em;margin-left:0}
 .usedline{margin:12px 0 0;font-size:16px;color:var(--muted)}
 .usedline b{color:var(--ink);font-family:var(--num);font-stretch:80%;font-size:20px;font-variant-numeric:tabular-nums}
+#uHero .usedline{font-size:14px}#uHero .usedline b{font-size:14px;font-weight:600}
+.duet-money-fact{font-size:13px!important;color:var(--muted);font-variant-numeric:tabular-nums}
+.duet-money-caption{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .usedline+.status{margin-top:2px}
 .zero{display:block;margin:10px 0 0 auto;min-height:32px;font-size:14px}
 #duetPage .numrow{flex-wrap:nowrap}
@@ -1707,7 +1708,8 @@ function trackerLine(t,now){
 function duetLine(now){
   const v=duetView(now),d=v.d,s=duetSnap(now);
   return {duet:true,name:'Claude Duet',label:'24 小時',week:leftOf(v.weekPct),short:leftOf(v.dayPct),end:v.we,shortAt:v.dayResetAt,out:s.has&&s.cur<100&&s.hitAt&&s.hitAt>now&&s.hitAt<s.we?s.hitAt:null,last:v.last,
-    money:v.week===null?'每週上限 '+money(d.weekLimit)+' USD':(v.week>d.weekLimit?'超咗 ':'剩 ')+money(Math.abs(Math.round((d.weekLimit-v.week)*100)/100))+' / '+money(d.weekLimit)+' USD'};
+    money:'每週已用 '+duetMoneyPair(v.week,d.weekLimit),
+    dayMoney:'24 小時已用 '+duetMoneyPair(v.day,d.dayLimit)};
 }
 // Usable now = whichever limit is tighter. An almost empty short window counts, however much of the week is left.
 const usable=x=>x.t&&x.t.stopped?-2:x.week===null?-1:Math.min(x.week,x.short===null?100:x.short);
@@ -1752,12 +1754,13 @@ function lineRow(x,now,colour){
   if(!none&&x.week<=0)track+=label(0,'每週用晒',' up bad');
   track+='<i class="stn" style="left:max(18px,'+end+'%)"></i>'+label(end,whenTxt(x.end,now)+' 重置');
   let facts='';
-  if(x.money)facts+='<p class="fact">'+x.money+'</p>';
+  if(x.money)facts+='<p class="fact duet-money-fact">'+esc(x.money)+'</p>';
   if(off)facts+='<p class="fact">已停訂</p>';
   else{
     if(none)facts+='<p class="fact">每週未有記錄</p>';
     if(x.short!==null)facts+='<p class="fact'+(x.short<=20?' bad':'')+'">'+esc(x.label)+(x.short<=0?'用晒':'剩 '+f1(x.short)+'%')+(x.shortAt&&!shortSaid?'，'+esc(whenTxt(x.shortAt,now))+' 重置':'')+'</p>';
-    else if(!x.money)facts+='<p class="fact">'+esc(x.label)+'未有記錄</p>';
+    else facts+='<p class="fact">'+esc(x.label)+'未有記錄</p>';
+    if(x.dayMoney)facts+='<p class="fact duet-money-fact">'+esc(x.dayMoney)+'</p>';
   }
   return '<article class="line'+(off?' off':'')+'" '+(x.duet?'data-duet tabindex="0"':'data-go="'+esc(x.t.id)+'" tabindex="0" role="button" aria-label="'+esc(x.name)+'，'+(none?'未有記錄':'每週剩 '+f1(x.week)+'%')+'，撳睇詳細"')+' style="--c:'+colour[0]+';--ci:'+colour[1]+'">'+
     '<div class="lid"><div class="sq'+(!none&&x.week%1&&x.week>=1?' dec':'')+'">'+(none?'<span>—</span>':'<em>剩低</em><span>'+f1(x.week)+'<small>%</small></span>')+'</div>'+
@@ -1860,6 +1863,8 @@ $('glance').addEventListener('keydown',e=>{
 /* ---------- Claude Duet ---------- */
 const money=v=>'$'+(Number.isInteger(v)?String(v):v.toFixed(2));
 const cents=v=>money(Math.round(v*100)/100),dollars=v=>money(Math.round(v));
+const duetMoneyPair=(used,cap)=>(used==null?'—':money(used))+' / '+(Number.isFinite(cap)&&cap>0?money(cap):'—')+' USD';
+const duetPercent=(value,limit)=>Number.isFinite(value)&&Number.isFinite(limit)&&limit>0?value/limit*100:null;
 const DUET_WARN=80;
 // Duet's day turns over late in the evening, so a cell is named after the date that most of it falls on.
 const duetDate=(ws,i)=>addDays(ws,i)+D/2;
@@ -2016,16 +2021,16 @@ function duetTop(v,s,now){
   const n=s.dayN-1,fillW=clamp(s.cur,0,100),daysLeft=s.left/D;
   let cells='',labels='';
   for(let i=0;i<7;i++){const at=duetDate(s.ws,i);cells+='<div class="cell'+(i===n?' today':'')+'"></div>';labels+='<div class="'+(i===n?'on':'')+'">'+fmtDay(at).slice(1)+'<br>'+fmtDate(at)+'</div>';}
-  const [whole,frac]=cents(Math.abs(left)).split('.');
+  const weeklyPct=duetPercent(v.week,L);
   const perDay=left<=0?'<b>$0</b><small>已經用晒</small>':daysLeft<1?'<b>'+cents(left)+'</b><small>最後 '+fmtDur(s.left)+' 可以用</small>':'<b>'+cents(left/daysLeft)+'</b><small>平均每日（剩 '+f1(daysLeft)+' 日）</small>';
   let proj='';
   if(s.rate&&s.cur<100)proj=s.proj<=100?'照而家個速度，到重置前大約會用到 <b>'+dollars(of(s.proj))+'</b>，應該夠用。'
     :'<span class="c-danger">照而家個速度，大約喺 <b>'+fmtDT(s.hitAt)+'</b> 就會用爆，比重置早咗 '+fmtDur(s.we-s.hitAt)+'。</span>';
   $('uHero').innerHTML=
-    '<div class="hero-top"><div><div class="kicker">'+(!s.has?'每週上限':over?'今個星期超咗':'今個星期剩低')+'</div>'+
-    '<div class="big '+(s.cur>=DUET_WARN?'c-danger':'')+'">'+whole+(frac?'<span class="pct">.'+frac+'</span>':'')+'</div></div>'+
+    '<div class="hero-top"><div><div class="kicker">今個星期用咗</div>'+
+    '<div class="big '+(weeklyPct!==null&&weeklyPct>=DUET_WARN?'c-danger':'')+'">'+(weeklyPct===null?'—':f1(weeklyPct)+'<span class="pct">%</span>')+'</div></div>'+
     '<div class="hero-day"><b>第 '+s.dayN+' 日</b><span>一個星期 7 日</span></div></div>'+
-    (s.has?'<p class="usedline">用咗 <b>'+money(v.week)+'</b> / '+money(L)+'（'+f1(s.cur)+'%）</p>':'')+
+    '<p class="usedline duet-money-caption">每週已用 '+esc(duetMoneyPair(v.week,L))+'</p>'+
     '<p class="status '+cls+'">'+esc(status)+'</p>'+
     '<div class="track" role="img" aria-label="每週用咗 '+f1(s.cur)+'%，平均進度 '+f1(s.pace)+'%">'+
       '<div class="cells" style="grid-template-columns:repeat(7,1fr)">'+cells+'</div>'+
@@ -2042,11 +2047,13 @@ function duetTop(v,s,now){
     (v.week>0||v.day>0?zeroBtn:'');
   // A rolling dollar amount, not a window that fills hour by hour: no hour cells and no pace here.
   let body;
-  if(v.day===null)body='<div class="session-top"><div class="mid">—</div><div class="session-msg c-muted">'+(v.dayOver?'上一個 24 小時額度已經重置咗，更新一次就見到而家嘅數。':'未有記錄。Duet 頁面有顯示先使填。')+'</div></div>';
+  if(v.day===null)body='<div class="session-top"><div class="mid">—</div><div class="session-msg c-muted"><div class="duet-money-caption">24 小時已用 '+esc(duetMoneyPair(null,d.dayLimit))+'</div>'+(v.dayOver?'上一個 24 小時額度已經重置咗，更新一次就見到而家嘅數。':'未有記錄。Duet 頁面有顯示先使填。')+'</div></div>';
   else{
     const dl=Math.round((d.dayLimit-v.day)*100)/100,hot=v.dayPct>=DUET_WARN;
-    body='<div class="session-top"><div class="mid '+(hot?'c-danger':'')+'">'+money(Math.abs(dl))+'</div><div class="session-msg">'+
-      '<div class="'+(hot?'c-danger':'')+'" style="font-weight:500">'+(dl<0?'超咗上限':'剩低')+'，用咗 '+money(v.day)+'（'+f1(v.dayPct)+'%）</div>'+
+    const dayPct=duetPercent(v.day,d.dayLimit);
+    body='<div class="session-top"><div class="mid '+(hot?'c-danger':'')+'">'+(dayPct===null?'—':f1(dayPct)+'<span class="pct">%</span>')+'</div><div class="session-msg">'+
+      '<div class="duet-money-caption">24 小時已用 '+esc(duetMoneyPair(v.day,d.dayLimit))+'</div>'+
+      '<div class="'+(hot?'c-danger':'')+'" style="font-weight:500">'+(dl<0?'超咗上限':'已用比例')+'</div>'+
       '<div class="c-muted">'+(v.dayResetAt?'仲有 '+fmtDur(v.dayResetAt-now)+' 重置（'+whenTxt(v.dayResetAt,now)+'）':'未填幾點重置，呢個數會顯示到 '+whenTxt(d.dayAt+D,now))+'</div></div></div>'+
       '<div class="track thin" style="margin-top:20px" role="img" aria-label="24 小時用咗 '+f1(v.dayPct)+'%"><div class="fill'+(v.dayPct>=99.5?' full':'')+(hot?' hot':'')+'" style="width:'+clamp(v.dayPct,0,100)+'%"></div></div>';
   }
