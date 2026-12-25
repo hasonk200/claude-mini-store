@@ -773,7 +773,7 @@ function toLocalInput(t){const d=new Date(t);return d.getFullYear()+'-'+pad(d.ge
 /* ---------- state ---------- */
 function newTracker(name){const d=new Date();return {id:uid(),name:name||'我的 AI',weekDay:d.getDay(),weekTime:'00:00',sessionHours:5,warnAt:80,sessionResetAt:null,modeW:'used',modeS:'used',autoReset:false,icon:'auto',iconData:'',stopped:false,logs:[]};}
 function defaultState(){const t=newTracker('Claude');return {version:1,active:t.id,trackers:[t]};}
-/* Claude Duet is counted in dollars, so it sits beside the trackers and never enters their percentages or the AI rounds.
+/* Claude Duet is counted in dollars, so it sits beside the percentage trackers. AI rounds may explicitly include it as a separate monetary item.
    A saved file without it stays exactly as it was.
    duetLogs is its history. duet keeps the limits and, for an older copy of this page, the latest reading; "logged" is the time of
    the reading that duetLogs already holds, so one saved by an older copy is noticed and joins the history. */
@@ -830,7 +830,8 @@ const tr=()=>state.trackers.find(t=>t.id===state.active)||state.trackers[0];
 function recomputeReset(t){
   let cur=null;
   for(const l of t.logs){
-    if(l.r!==null)cur=l.r;
+    if(l.weeklyReset&&l.vendorFullResetAt)cur=null;
+    else if(l.r!==null)cur=l.r;
     else if(l.s!==null&&cur!==null&&l.t>=cur)cur=null;
   }
   t.sessionResetAt=cur;

@@ -16,6 +16,14 @@ def rows():
              'observedAt':t.isoformat(),**({} if i==4 else {'resetAt':reset})}
             for i,(tid,(w,s)) in enumerate(zip(PUBLIC,amounts))]
 async def wait(p,js,arg=None,timeout=8000):
+    if js.lstrip().startswith('async'):
+        # Playwright wait_for_function(async()=>false) resolves a false-valued
+        # Promise immediately on the tested browser. Explicitly await and poll.
+        end=time.monotonic()+timeout/1000
+        while time.monotonic()<end:
+            if await p.evaluate(js,arg):return
+            await asyncio.sleep(.05)
+        raise AssertionError('asynchronous condition timed out: '+js)
     await p.wait_for_function(js,arg=arg,timeout=timeout)
 async def api(p,method,arg=None):
     return await p.evaluate('async ([m,a])=> a === null ? window.quota[m]() : window.quota[m](a)',[method,arg])
