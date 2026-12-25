@@ -4,7 +4,7 @@ import asyncio,json,os,shutil
 from datetime import datetime,timezone,timedelta
 from playwright.async_api import async_playwright,expect
 from browser_checks import create_context,fixture,state,serve
-from agent_checks import owner_run,status,api,wrap,rows,open_batch,get_done
+from agent_checks import owner_run,status,api,wrap,rows,open_batch,get_done,wait
 from vendor_reset_checks import actionable
 from firestore_fixture import FakeCloud
 
@@ -17,7 +17,7 @@ async def launch6(ctx,url,cloud):
     await p.get_by_test_id('owner-include-duet').check()
     await p.get_by_test_id('agent-open-round').click()
     await p.wait_for_url('**mode=agent**')
-    await p.wait_for_function('async()=>!!(window.quota&&(await quota.getStatus()).runId)')
+    await wait(p,'async()=>!!(window.quota&&(await quota.getStatus()).runId)')
     s=await status(p);assert s['includeDuet'] and s['total']==6 and 'claude-duet'in s['pending']
     return p,s['runId']
 async def suite(browser,url,cloud):
@@ -61,7 +61,7 @@ async def suite(browser,url,cloud):
         owner=await ctx.new_page();await owner.goto(url+'/?mode=owner'+('&quotaEnv=test' if cloud else ''))
         await expect(owner.get_by_test_id('owner-include-duet')).to_be_enabled();assert await owner.get_by_test_id('owner-include-duet').is_checked()
         await owner.get_by_test_id('owner-include-duet').uncheck();await owner.get_by_test_id('agent-new-round').click();await owner.wait_for_url('**mode=agent**')
-        await owner.wait_for_function('async old=>window.quota&&(await quota.getStatus()).runId!==old&&!!(await quota.getStatus()).runId',arg=r)
+        await wait(owner,'async old=>window.quota&&(await quota.getStatus()).runId!==old&&!!(await quota.getStatus()).runId',r)
         s=(await status(owner));r2=s['runId'];assert not s['includeDuet'] and s['total']==5
         await actionable(owner,wrap(r2,rows()),'both');await get_done(owner,5)
         assert (await status(owner))['duetPending']
@@ -74,7 +74,7 @@ async def suite(browser,url,cloud):
                 await backend.install(peer_ctx,url,'second');peer=await peer_ctx.new_page()
             else:peer=await ctx.new_page();peer_issues=[]
             await peer.goto(url+'/?mode=agent'+('&quotaEnv=test' if cloud else ''))
-            await peer.wait_for_function('async id=>window.quota&&(await quota.getStatus()).runId===id',arg=r2)
+            await wait(peer,'async id=>window.quota&&(await quota.getStatus()).runId===id',r2)
             for page in [owner,peer]:assert 'DUET_USD: 90/null' in await actionable(page,wrap(r2,[weekly]))
             from vendor_reset_checks import commit
             result=await asyncio.gather(commit(owner),commit(peer))

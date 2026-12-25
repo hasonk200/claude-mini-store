@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright, expect
 from browser_checks import fixture,create_context,serve,state,unchanged,count
-from agent_checks import owner_run,open_batch,wrap,rows,get_done,status,api
+from agent_checks import owner_run,open_batch,wrap,rows,get_done,status,api,wait
 from firestore_fixture import FakeCloud
 
 def stamp(d):return d.isoformat(timespec='milliseconds').replace('+00:00','Z')
@@ -62,7 +62,7 @@ async def suite(browser,url,online):
             peer=await ctx2.new_page()
         else:peer=await ctx.new_page();errs2=[]
         await peer.goto(url+'/?mode=agent'+('&quotaEnv=test' if online else ''))
-        await peer.wait_for_function('async id=>window.quota&&(await quota.getStatus()).runId===id',arg=run)
+        await wait(peer,'async id=>window.quota&&(await quota.getStatus()).runId===id',run)
         for p in (pg,peer):assert marker in await actionable(p,payload)
         texts=await asyncio.gather(commit(pg),commit(peer))
         assert all(marker in t for t in texts),texts
