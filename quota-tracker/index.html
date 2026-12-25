@@ -300,6 +300,7 @@ svg .pacelbl{fill:var(--pace);font-weight:700}
 .usedline{margin:12px 0 0;font-size:16px;color:var(--muted)}
 .usedline b{color:var(--ink);font-family:var(--num);font-stretch:80%;font-size:20px;font-variant-numeric:tabular-nums}
 .usedline+.status{margin-top:2px}
+.zero{display:block;margin:10px 0 0 auto;min-height:32px;font-size:14px}
 #duetPage .numrow{flex-wrap:nowrap}
 #duetPage .numrow input[type=number]{flex:0 1 132px;width:0}
 #duetPage .numrow span{white-space:nowrap}
@@ -1202,7 +1203,8 @@ function renderHero(t,s,now){
       '<div><span>仲可以用</span>'+perDay+'</div>'+
       '<div><span>重置倒數</span><b>'+fmtDur(s.left)+'</b><small>'+fmtDay(s.we)+' '+fmtDate(s.we)+' '+fmtTime(s.we)+'</small></div>'+
     '</div>'+
-    (proj?'<p class="proj">'+proj+'</p>':'')+setup;
+    (proj?'<p class="proj">'+proj+'</p>':'')+setup+
+    (s.cur>0||s.sCur>0?zeroBtn:'');
 }
 function renderSession(t,s,now){
   const n=t.sessionHours;
@@ -1495,6 +1497,28 @@ $('addBtn').addEventListener('click',addRecord);
 $('moreT').addEventListener('toggle',()=>{if($('moreT').open&&!$('inT').value)$('inT').value=toLocalInput(Date.now());});
 
 /* ---------- interactions ---------- */
+/* A provider's "full reset": usage goes back to 0 as an ordinary record, so the weekly reset day and time stay.
+   Deleting that record undoes it. */
+const ZERO_NOTE='重置歸零（到期日不變）';
+const zeroBtn='<button class="linkbtn zero" type="button" data-zero>↺ 重置歸零（到期日不變）</button>';
+$('hero').addEventListener('click',e=>{
+  const b=e.target.closest('[data-zero]');if(!b)return;
+  twoTap(b,'再撳一下確認歸零',()=>{
+    const t=tr(),now=Date.now(),s=snapshot(t,now);
+    t.logs.push({id:uid(),t:now,s:s.sKnown&&s.sCur>0?0:null,w:0,r:null,weeklyReset:false,note:ZERO_NOTE});
+    t.logs.sort((a,b)=>a.t-b.t);recomputeReset(t);
+    viewOffset=0;selDot=null;persist();render();prefill();toast('歸零咗 ✓ 到期日照舊。撳錯可以喺下面刪除嗰條記錄');
+  });
+});
+$('uHero').addEventListener('click',e=>{
+  const b=e.target.closest('[data-zero]');if(!b)return;
+  twoTap(b,'再撳一下確認歸零',()=>{
+    const t=Date.now(),v=duetView(t),day=v.day===null?null:0;
+    duetOffset=0;duetDot=null;
+    duetKeep(duetAdd({id:uid(),t,w:0,d:day,dt:day===null?null:t,r:day===null?null:v.dayResetAt,wl:v.d.weekLimit,note:ZERO_NOTE}));
+    toast('歸零咗 ✓ 到期日照舊。撳錯可以喺下面刪除嗰條記錄');
+  });
+});
 $('log').addEventListener('click',e=>{
   const b=e.target.closest('[data-del]');if(!b)return;
   twoTap(b,'確認刪除',()=>{
@@ -2013,7 +2037,8 @@ function duetTop(v,s,now){
       '<div><span>今日完結前上限</span><b>'+dollars(of(s.todayBudget))+'</b><small>第 '+s.dayN+' 日 × '+cents(L/7)+'</small></div>'+
       '<div><span>仲可以用</span>'+perDay+'</div>'+
       '<div><span>重置倒數</span><b>'+fmtDur(s.left)+'</b><small>'+fmtDay(s.we)+' '+fmtDate(s.we)+' '+fmtTime(s.we)+'</small></div></div>'+
-    (proj?'<p class="proj">'+proj+'</p>':'');
+    (proj?'<p class="proj">'+proj+'</p>':'')+
+    (v.week>0||v.day>0?zeroBtn:'');
   // A rolling dollar amount, not a window that fills hour by hour: no hour cells and no pace here.
   let body;
   if(v.day===null)body='<div class="session-top"><div class="mid">—</div><div class="session-msg c-muted">'+(v.dayOver?'上一個 24 小時額度已經重置咗，更新一次就見到而家嘅數。':'未有記錄。Duet 頁面有顯示先使填。')+'</div></div>';
