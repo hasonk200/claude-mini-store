@@ -8,6 +8,12 @@ test('winter island, weather controls and three ducks leave the journal alone', 
   await open(page, 'island');
   await expect(page.locator('#island-world')).toHaveClass(/is-3d/);
   const before = await saved(page);
+  await page.locator('#island-detail').click();
+  await expect(page.locator('#tour-place')).toBeVisible();
+  await page.locator('[data-tour="1"]').click();
+  await expect(page.locator('#tour-place')).toHaveText('觀星書屋');
+  await page.locator('[data-tour="-1"]').click();
+  await page.locator('#island-detail').click();
   const find = (id) => page.locator('[data-duck="' + id + '"]');
   const lights = page.locator('[data-weather=aurora]');
   await expect(page.locator('[data-world-time=cycle]')).toBeHidden();
@@ -84,6 +90,12 @@ test('the standalone postcard viewer renders offline and downloads a clean PNG',
   await page.goto(url);
   await expect(page.locator('#help')).toBeHidden();
   await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('#island-detail')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.duck-hit').first()).toBeHidden();
+  await page.locator('[data-tour="1"]').click();
+  await expect(page.locator('#tour-place')).toHaveText('觀星書屋');
+  await page.locator('#island-detail').click();
+  await page.locator('[data-world-time=night]').click();
   await page.locator('#island-pins').click();
   await page.locator('[data-duck="0"]').click();
   await expect(page.locator('#flock-note')).toContainText('1 / 3');

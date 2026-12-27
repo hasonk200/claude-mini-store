@@ -212,17 +212,36 @@ function frost(material, amount) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.powder = amount;
     shader.vertexShader =
-      'varying float up;\n' +
+      'varying float up;varying vec3 grainPos;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n up=normalize(mat3(modelMatrix)*normal).y;',
+        '#include <begin_vertex>\n grainPos=position;up=normalize(mat3(modelMatrix)*normal).y;',
       );
     shader.fragmentShader =
-      'varying float up; uniform float powder;\n' +
+      `varying float up; varying vec3 grainPos;uniform float powder;
+       float mottling(vec3 cell){
+        vec3 p=fract(cell*.1031);
+        p+=dot(p,p.zyx+31.32);
+        return fract((p.x+p.y)*p.z);
+       }
+       float fleck(vec3 p){
+        vec3 i=floor(p),t=fract(p); t=t*t*(3.-2.*t);
+        vec3 u=vec3(1,0,0),v=vec3(0,1,0),w=vec3(0,0,1);
+        return mix(mix(mix(mottling(i),mottling(i+u),t.x),mix(mottling(i+v),mottling(i+u+v),t.x),t.y),
+          mix(mix(mottling(i+w),mottling(i+u+w),t.x),mix(mottling(i+v+w),mottling(i+u+v+w),t.x),t.y),t.z);
+       }
+      ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.89,1.),powder*smoothstep(.49,.92,up));`,
+ float pores=fleck(grainPos*28.);
+ float blot=fleck(grainPos*5.);
+ vec3 dye=diffuseColor.rgb;
+ float wood=smoothstep(.08,.31,dye.r-dye.g)*smoothstep(.0,.14,dye.g-dye.b);
+ float fibres=sin(160.*grainPos.x+124.*grainPos.y+7.*blot+pores*2.);
+ dye*=.68+.31*blot+.28*pores+.091*wood*fibres;
+ float cover=smoothstep(.54,.9,up+.39*(blot-.5)+.19*(pores-.5));
+ diffuseColor.rgb=mix(dye,vec3(.72,.82,.96)*(.87+.16*pores),powder*cover);`,
       );
   };
 }
@@ -263,7 +282,7 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
   lake.position.y = -0.34;
   const snow = snowfall(THREE, uniforms);
   const tones = (a, b, c) => [a, b, c].map((v) => new THREE.Color(v));
-  const air = tones('#fff9eb', '#ffd2bf', '#95b8ff'),
+  const air = tones('#eff3ff', '#ffd2bf', '#95b8ff'),
     bounce = tones('#89bf9f', '#be9687', '#384468'),
     beam = tones('#ffe9c2', '#ff995a', '#adbaff');
   let mode, start, level, actual, lastPhase;
@@ -297,9 +316,9 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     colour(hemisphere.color, air);
     colour(hemisphere.groundColor, bounce);
     colour(sun.color, beam);
-    hemisphere.intensity = 1.53 - night * 0.81;
-    sun.intensity = 2.1 - dusk * 0.53 - night * 1.54;
-    sun.position.set(6 - 10 * night, 9 - 5 * dusk, 6);
+    hemisphere.intensity = 1.18 - night * 0.31;
+    sun.intensity = 2.59 - dusk * 0.76 - night * 1.83;
+    sun.position.set(7 - 12 * night, 9 - 5 * dusk, 3);
     for (const [i, light] of lamps.entries()) {
       const strength = Math.max(0, Math.min(1, lit * 1.42 - (i % 5) * 0.1));
       if (light.isLight) light.intensity = strength * light.userData.power;

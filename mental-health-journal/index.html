@@ -61,8 +61,14 @@
               <div role="group" aria-label="小島風景">
                 <button data-weather="snow" aria-pressed="false">❄ 飄雪</button>
                 <button data-weather="aurora" aria-pressed="false">✧ 極光</button>
+                <button id="island-detail" aria-pressed="false" aria-controls="island-world">近看</button>
                 <button id="island-pins" aria-pressed="true">⌖ 地標</button>
                 <button id="island-photo" title="下載冇地標嘅風景相">影相</button>
+              </div>
+              <div id="island-tour" role="group" aria-label="近看地點">
+                <button data-tour="-1" aria-label="上一個地點">‹</button>
+                <span id="tour-place" aria-live="polite">暖暖屋</span>
+                <button data-tour="1" aria-label="下一個地點">›</button>
               </div>
               <span id="flock-note" role="status">搵吓湖上嘅鴨仔 · 0/3</span>
             </div>

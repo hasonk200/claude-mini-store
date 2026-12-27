@@ -55,3 +55,12 @@
  #flock-note {font-size:11px}
 }
 @media(prefers-reduced-motion:reduce) {.world-time [data-world-time=cycle] {display:none}}
+
+.sky-controls [role=group]{flex-wrap:wrap;justify-content:center}
+.sky-controls #island-tour{display:none}
+.world.is-3d.inspect .map-stop,.world.is-3d.inspect .duck-hit,
+.world.is-3d.inspect + .sky-controls :is(#island-pins,#flock-note){display:none}
+.world.is-3d.inspect + .sky-controls #island-tour{display:flex;align-items:center;gap:12px;font-size:13px}
+#island-tour button{font:22px/1 system-ui;min-width:38px;padding:4px 10px}
+#tour-place{min-width:5em;text-align:center;color:var(--ink-2)}
+@media(max-width:440px){.sky-controls [role=group]{gap:5px}.sky-controls button{padding-inline:7px}}

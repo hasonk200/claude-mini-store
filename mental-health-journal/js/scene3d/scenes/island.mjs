@@ -1,26 +1,37 @@
 // 心晴小島 map in 3D: a wooded, rocky island in a teal lake, after the painted map it
 // replaces. The five places stand where DESTINATIONS (js/data/island.mjs) puts them, and the
 // garden grows from the same progress level, decoration and watering state as gardenSVG().
-import { createBuilder, createMaterials, disposeTree, leafClump, leafyTree } from '../props.mjs';
+import { createBuilder, createMaterials, disposeTree, leafyTree } from '../props.mjs';
 import { createTextureCache } from '../textures.mjs';
 import { createPet3D, petSignature } from '../pet3d.mjs';
 import { ISLAND_CAMERA, destinationPosition, orbitPosition } from '../layout.mjs';
 import { createTerrain } from './island-terrain.mjs';
 import { EXTENT, paintGround } from './island-paint.mjs';
 import { createSky, frost } from './island-sky.mjs';
+import {
+  stairway,
+  workshop,
+  cottage,
+  observatory,
+  stone,
+  pier,
+  basin,
+  conservatory,
+} from './island-craft.mjs';
+import { fir, canopy, meadow } from './island-landscape.mjs';
 import { createDucks } from './island-ducks.mjs';
 import { rng } from '../../art/math.mjs';
 
 const ORDER = ['home', 'library', 'garden', 'lake', 'plaza'];
 // How far above the ground each map stop floats, so its label clears the building.
-const PIN_LIFT = { home: 3.3, library: 3.7, garden: 2.2, lake: 2.2, plaza: 2.5 };
+const PIN_LIFT = { home: 3.7, library: 3.7, garden: 2.2, lake: 2.2, plaza: 2.5 };
 // Where the companion waits at each place: beside it, on the side facing the plaza.
 const VISIT = {
-  home: [1.5, 1.0],
-  library: [-1.55, 1.05],
+  home: [1.72, 0.85],
+  library: [-1.35, 1.35],
   garden: [1.9, -0.1],
   lake: [-0.8, 0.3],
-  plaza: [-0.2, 1.95],
+  plaza: [-0.89, 1.86],
 };
 const FLOWERS = ['#ff9fb2', '#ffe27a', '#c9a6f0', '#ffffff', '#ffb36b'];
 const ease = (t) => t * t * (3 - 2 * t);
@@ -28,13 +39,13 @@ const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const now = () => performance.now();
 
 const c = {
-  pine: ['#2f7257', '#3b8766', '#4c9c74'],
+  pine: ['#174d43', '#276047', '#438561'],
   round: [
-    ['#ee8f3e', '#d9772f'],
-    ['#8fc45a', '#6fa848'],
+    ['#d6793f', '#ae4430'],
+    ['#61984b', '#286759'],
     ['#f2b749', '#e09a32'],
-    ['#f6b9c9', '#ea9fb5'],
-    ['#a6cf63', '#86b54d'],
+    ['#fdc0bc', '#d66c74'],
+    ['#8db352', '#4c7d35'],
   ],
   trunk: '#8a5a33',
   bark: '#6b4a3a',
@@ -68,18 +79,42 @@ function createScene(ctx) {
   camera.position.set(...orbitPosition(setup));
   camera.lookAt(...setup.target);
   const materials = createMaterials(THREE);
+  const textures = createTextureCache(THREE, requestRender);
+  materials.leaf.dispose();
+  materials.leaf = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    alphaTest: 0.36,
+  });
   const powder = { value: 0 };
   frost(materials.leaf, powder);
-  const scenery = materials.lit.clone();
+  const scenery = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
   frost(scenery, powder);
   const lamps = [];
   let sky, ducks;
   let lastTap = 0;
   let lampCount = 0;
   const shared = new Set([scenery, materials.lit, materials.glow, materials.soft, materials.leaf]);
-  const textures = createTextureCache(THREE, requestRender);
   const hemisphere = new THREE.HemisphereLight();
   const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9, near: 0.2, far: 32 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.00036;
+  sun.shadow.normalBias = 0.022;
+  sun.shadow.radius = 2;
+  sun.shadow.autoUpdate = false;
+  const lastOrigin = new THREE.Vector3();
+  const lastSun = new THREE.Vector3(Infinity, Infinity, Infinity);
+  function prepareShadows(root) {
+    root.traverse((o) => {
+      if (!o.isMesh || o.material.transparent || o.material.isShaderMaterial) return;
+      o.receiveShadow = !o.material.isMeshBasicMaterial;
+      o.castShadow = o.receiveShadow && !o.material.isMeshLambertMaterial;
+    });
+    sun.shadow.needsUpdate = true;
+  }
   // Sliding `world` is how the view glides towards the chosen place.
   const world = new THREE.Group();
   scene.add(hemisphere, sun, world);
@@ -115,9 +150,9 @@ function createScene(ctx) {
 
   // Builds one self-contained piece (a building) so it can be picked as a unit.
   function piece(at, make) {
-    const B = createBuilder(THREE),
-      G = createBuilder(THREE),
-      S = createBuilder(THREE);
+    const B = workshop(THREE, createBuilder(THREE)),
+      G = workshop(THREE, createBuilder(THREE)),
+      S = workshop(THREE, createBuilder(THREE));
     B.shade = 0.16;
     B.bevel = 1;
     const group = new THREE.Group();
@@ -136,24 +171,6 @@ function createScene(ctx) {
     return group;
   }
 
-  const pine = (B, c, x, z, s, turn = 0) => {
-    const y = H(x, z);
-    B.cylinder(0.06 * s, 0.09 * s, 0.4 * s, c.trunk, { x, y: y + 0.2 * s, z, shade: 0 }, 5);
-    [
-      [0.54, 0.62, 0.56, 0],
-      [0.44, 0.6, 0.94, 0],
-      [0.33, 0.56, 1.32, 1],
-      [0.21, 0.52, 1.7, 2],
-    ].forEach(([r, h, up, tone], i) =>
-      B.cone(
-        r * s,
-        h * s,
-        c.pine[tone],
-        { x, y: y + up * s, z, ry: turn + i * 0.5, shade: 0.34 },
-        7,
-      ),
-    );
-  };
   // Which of the leafy colours are blossom trees (pink) rather than plain foliage.
   const BLOSSOM = 3;
   const roundTree = (B, c, x, z, s, tint, seed = tint) => {
@@ -172,28 +189,57 @@ function createScene(ctx) {
       blossom ? c.petal : null,
     );
   };
-  const boulder = (B, c, x, y, z, s, i) =>
-    B.ball(
-      1,
-      c.rock[i % 3],
-      {
-        x,
-        y,
-        z,
-        sx: s * (0.85 + (i % 5) * 0.08),
-        sy: s * (0.6 + (i % 3) * 0.12),
-        sz: s * (0.8 + (i % 4) * 0.09),
-        ry: i * 1.3,
-        rz: (i % 7) * 0.12,
-        shade: 0.3,
-        flat: true,
-      },
-      5,
-    );
+  function boulder(B, c, x, y, z, s, i) {
+    const a = Math.atan2(places.lake.z, places.lake.x);
+    if (z > -0.9 && z < 0.02 && Math.abs(x) > 1.6 && Math.abs(x) < 4) return;
+    if (z > 4.6 && Math.abs(x - 0.35) < 1.05) return;
+    if (x > 3.25 && Math.abs(z * Math.cos(a) - x * Math.sin(a)) < 0.54 + s) return;
+    stone(THREE, B, x, y, z, s, i);
+    if (i % 2 === 0) stone(THREE, B, x + 0.29, y - 0.042, z - 0.14, 0.51 * s, i + 3);
+  }
+  function bloom() {
+    const pt = [];
+    const at = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)];
+    for (let j = 0; j < 5; j++) {
+      const a = j * Math.PI * 0.4,
+        tip = at(a, 0.104, 0.033),
+        base = at(a, 0.01, 0);
+      for (const sign of [-1, 1]) {
+        const edge = at(a + 0.45 * sign, 0.074, 0.019);
+        pt.push(...base, ...(sign > 0 ? tip : edge), ...(sign > 0 ? edge : tip));
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pt, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
   const flower = (B, x, y, z, colour, s = 1) => {
-    B.cylinder(0.012 * s, 0.012 * s, 0.18 * s, '#52795a', { x, y: y + 0.09 * s, z, shade: 0 }, 3);
-    B.ball(0.075 * s, colour, { x, y: y + 0.21 * s, z, sy: 0.75 }, 5);
-    B.ball(0.035 * s, '#fff0b0', { x, y: y + 0.24 * s, z: z + 0.045 * s }, 4);
+    B.cylinder(0.009 * s, 0.012 * s, 0.23 * s, '#52795a', { x, y: y + 0.09 * s, z, shade: 0 }, 3);
+    B.add(bloom(), colour, {
+      x,
+      y: y + 0.22 * s,
+      z,
+      rx: 0.49,
+      ry: Math.sin(x * 40 + z),
+      sx: s,
+      sy: s,
+      sz: s,
+    });
+    for (const side of [-1, 1])
+      B.add(new THREE.OctahedronGeometry(0.031 * s), '#458455', {
+        x: x + 0.045 * side * s,
+        y: y + 0.114 * s,
+        z,
+        rz: -side * 0.96,
+        sy: 2.3,
+        sz: 0.43,
+      });
+    B.add(new THREE.IcosahedronGeometry(0.034 * s), '#ffcb58', {
+      x,
+      y: y + 0.237 * s,
+      z: z + 0.009 * s,
+    });
   };
   const lantern = (B, G, group, x, y, z, height = 1.1, glow = 1.3) => {
     B.cylinder(0.04, 0.06, height, '#5e5a4a', { x, y: y + height / 2, z, shade: 0 }, 6);
@@ -203,7 +249,18 @@ function createScene(ctx) {
       z,
       shade: 0,
     });
-    B.cone(0.16, 0.1, '#5e5a4a', { x, y: y + height + 0.26, z, shade: 0 }, 6);
+    for (const sign of [-1, 1]) {
+      B.box(0.216, 0.032, 0.216, '#293c43', { x, y: y + height + 0.104 + sign * 0.111, z });
+      for (const k of [-1, 1])
+        B.box(0.018, 0.218, 0.018, '#374549', {
+          x: x + sign * 0.083,
+          y: y + height + 0.102,
+          z: z + 0.084 * k,
+        });
+    }
+    B.cylinder(0.078, 0.085, 0.066, '#c99042', { x, y: y + height - 0.046, z }, 6);
+    B.cylinder(0.016, 0.038, 0.086, '#d8a657', { x, y: y + height + 0.321, z }, 6);
+    B.cone(0.17, 0.105, '#284253', { x, y: y + height + 0.26, z, shade: 0 }, 6);
     sprite(
       group,
       textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
@@ -215,10 +272,11 @@ function createScene(ctx) {
   };
 
   function buildLand() {
+    materials.leaf.map = textures.canvasTexture('island:leaf', 128, 128, canopy);
     const group = new THREE.Group();
-    const B = createBuilder(THREE),
-      G = createBuilder(THREE),
-      S = createBuilder(THREE);
+    const B = workshop(THREE, createBuilder(THREE)),
+      G = workshop(THREE, createBuilder(THREE)),
+      S = workshop(THREE, createBuilder(THREE));
     B.shade = 0.16;
     B.bevel = 1;
     animated = [];
@@ -282,7 +340,16 @@ function createScene(ctx) {
       const size = (0.72 + random() * 0.36) * (z > 2 ? 0.8 : 1);
       // Keep the foreground canopy below a visiting companion's face.
       const inFront = waiting.some((w) => z > w.z && z < w.z + 2.6 && Math.abs(x - w.x) < 0.96);
-      trees.push({ x, z, s: inFront ? size * 0.52 : size, evergreen, tint: trees.length });
+      const facade =
+        (x > 1.04 && x < 3.94 && z > -0.3 && z < 2.41) ||
+        (x < -1.35 && x > -4.35 && z > -0.66 && z < 1.25);
+      trees.push({
+        x,
+        z,
+        s: size * (facade ? 0.39 : inFront ? 0.52 : 1),
+        evergreen,
+        tint: trees.length,
+      });
     }
     const lights = [
       [places.home.x + 0.3, places.home.z + 1.2, 2.2],
@@ -296,7 +363,8 @@ function createScene(ctx) {
     /* ---- lake ---- */
     sky = createSky(ctx, textures, terrain, lamps, hemisphere, sun);
     group.add(sky.lake, sky.snow);
-    ducks = createDucks(THREE, group, materials.glow);
+    const plumage = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.73 });
+    ducks = createDucks(THREE, group, plumage);
     // A band of foam the shape of the coast drifts slowly outwards.
     const foam = [0, 1].map((n) => {
       const positions = [],
@@ -342,7 +410,7 @@ function createScene(ctx) {
     );
 
     /* ---- the ground: one sculpted, painted surface ---- */
-    const N = 52,
+    const N = 42,
       step = EXTENT / N,
       positions = [],
       uvs = [],
@@ -374,7 +442,7 @@ function createScene(ctx) {
       }),
     );
     frost(lawn.material, powder);
-    group.add(lawn);
+    group.add(lawn, meadow(THREE, textures, terrain, places, nearPath, powder, frost));
 
     /* ---- rocks: a tumbled shoreline, and outcrops on the terrace faces ---- */
     for (let i = 0; i < 46; i++) {
@@ -401,29 +469,9 @@ function createScene(ctx) {
       boulder(B, c, x, terrain.height(x, z) + 0.02, z, 0.2 + random() * 0.22, i);
       outcrops++;
     }
-    /* stone steps where a path climbs a terrace */
-    for (const path of paths.slice(0, 2))
-      for (let i = 1; i < path.length; i++) {
-        const [x0, z0p] = path[i - 1],
-          [x1, z1] = path[i];
-        for (let n = 0; n < 4; n++) {
-          const t = n / 4,
-            x = x0 + (x1 - x0) * t,
-            z = z0p + (z1 - z0p) * t;
-          if (terrain.slope(x, z) < 0.5) continue;
-          B.rbox(0.74, 0.1, 0.24, 0.03, c.stone, {
-            x,
-            y: terrain.height(x, z) + 0.02,
-            z,
-            ry: -Math.atan2(z1 - z0p, x1 - x0) + Math.PI / 2,
-            shade: 0.2,
-          });
-        }
-      }
-
     /* ---- trees ---- */
     for (const t of trees) {
-      if (t.evergreen) pine(B, c, t.x, t.z, t.s, t.tint);
+      if (t.evergreen) fir(THREE, B, t.x, H(t.x, t.z), t.z, t.s, t.tint, c.pine);
       else roundTree(B, c, t.x, t.z, t.s * 1.05, t.tint);
     }
     /* bushes and flowers that stand up out of the painted meadows */
@@ -527,8 +575,8 @@ function createScene(ctx) {
 
     /* lamp posts beside the plaza and along the paths */
     for (const [x, z] of [
-      [plaza.x - 1.75, plaza.z - 0.9],
-      [plaza.x + 1.8, plaza.z - 0.75],
+      [plaza.x - 0.997, plaza.z - 1.22],
+      [plaza.x + 1.19, plaza.z - 1.21],
       [plaza.x - 1.7, plaza.z + 1.1],
       [plaza.x + 1.75, plaza.z + 1.15],
     ])
@@ -544,90 +592,9 @@ function createScene(ctx) {
     }
 
     /* ================= the five places ================= */
-    const arched = (b, g, x, y, z, w, h, ry = 0) => {
-      b.rbox(w + 0.12, h + 0.12, 0.07, Math.min(w, h) * 0.4, c.timber, { x, y, z, ry, shade: 0 });
-      g.rbox(w, h, 0.08, Math.min(w, h) * 0.38, c.glass, { x, y, z, ry, shade: 0 });
-      b.box(0.03, h, 0.09, c.timber, { x, y, z, ry, shade: 0 });
-      b.box(w, 0.03, 0.09, c.timber, { x, y: y + h * 0.1, z, ry, shade: 0 });
-    };
-
-    // 暖暖屋: a stone-and-timber cottage under a thick mossy roof, chimney smoking.
-    buildings.home = piece({ ...places.home, ry: 0.42, s: 1.12 }, (b, g, s, grp) => {
-      b.rbox(2.2, 0.26, 1.8, 0.08, c.rock[1], { y: 0.1, shade: 0.2 });
-      b.rbox(1.95, 1.0, 1.55, 0.08, c.wall, { y: 0.74 });
-      for (const x of [-0.95, 0.95])
-        b.box(0.09, 1.0, 0.09, c.timber, { x, y: 0.74, z: 0.76, shade: 0 });
-      b.box(1.95, 0.08, 0.09, c.timber, { y: 1.2, z: 0.77, shade: 0 });
-      b.box(0.08, 0.5, 0.09, c.timber, { x: -0.48, y: 0.95, z: 0.77, rz: 0.5, shade: 0 });
-      b.box(0.08, 0.5, 0.09, c.timber, { x: 0.48, y: 0.95, z: 0.77, rz: -0.5, shade: 0 });
-      /* roof: thatch laid in three overlapping layers, each shorter and paler than the one
-         beneath, with a straw ridge and a few clumps of moss */
-      const layer = (r, length, colour, y, cover) =>
-        b.add(
-          new THREE.CylinderGeometry(
-            r,
-            r,
-            length,
-            12,
-            1,
-            false,
-            (Math.PI * (1 - cover)) / 2,
-            Math.PI * cover,
-          ),
-          colour,
-          { y, rz: Math.PI / 2, sx: 0.88, shade: 0.2 },
-        );
-      layer(1.1, 2.4, c.thatch[1], 1.18, 1);
-      layer(1.16, 2.28, c.thatch[0], 1.18, 0.7);
-      layer(1.22, 2.16, c.thatch[2], 1.18, 0.38);
-      b.rbox(2.3, 0.1, 0.2, 0.04, c.straw, { y: 2.27, shade: 0.1 });
-      // Gable ends under the thatch.
-      for (const x of [-1.0, 1.0])
-        b.add(new THREE.CylinderGeometry(0.94, 0.94, 0.06, 12, 1, false, 0, Math.PI), c.wall, {
-          x,
-          y: 1.2,
-          rz: Math.PI / 2,
-          sx: 0.84,
-          shade: 0,
-        });
-      [
-        [-0.8, 0.95, 0.2],
-        [0.15, 0.62, 0.16],
-        [-0.2, -0.9, 0.18],
-        [0.9, 1.02, 0.14],
-      ].forEach(([x, angle, r], n) =>
-        b.add(leafClump(THREE, r, n + 2, 0), c.moss, {
-          x,
-          y: 1.18 + Math.cos(angle) * 1.1 * 0.88,
-          z: Math.sin(angle) * 1.12,
-          sy: 0.55,
-          flat: true,
-          shade: 0.1,
-        }),
-      );
-      /* stone chimney */
-      b.rbox(0.38, 1.0, 0.38, 0.06, c.rock[1], { x: 0.62, y: 2.05, z: -0.3, shade: 0.2 });
-      b.rbox(0.48, 0.1, 0.48, 0.03, c.rock[0], { x: 0.62, y: 2.57, z: -0.3, shade: 0 });
-      /* door, lantern, windows, flower boxes */
-      b.rbox(0.62, 0.9, 0.08, 0.26, c.rock[0], { y: 0.66, z: 0.78, shade: 0 });
-      b.rbox(0.48, 0.8, 0.1, 0.2, '#8a5a33', { y: 0.63, z: 0.79, shade: 0.1 });
-      b.ball(0.035, c.brass, { x: 0.14, y: 0.6, z: 0.86 }, 5);
-      g.rbox(0.12, 0.16, 0.1, 0.03, '#ffe4a2', {
-        x: 0.42,
-        y: 1.02,
-        z: 0.84,
-        shade: 0,
-      });
-      arched(b, g, -0.62, 0.84, 0.78, 0.36, 0.46);
-      arched(b, g, 0.72, 0.84, 0.78, 0.3, 0.46);
-      arched(b, g, 0.98, 0.84, 0.1, 0.36, 0.46, Math.PI / 2);
-      for (const x of [-0.62, 0.72]) {
-        b.rbox(0.5, 0.1, 0.14, 0.03, '#8a5a33', { x, y: 0.52, z: 0.85, shade: 0 });
-        for (let i = -1; i <= 1; i++)
-          b.ball(0.055, FLOWERS[(i + 5) % 5], { x: x + i * 0.14, y: 0.6, z: 0.86 }, 5);
-      }
-      b.rbox(0.8, 0.1, 0.36, 0.03, c.stone, { y: 0.05, z: 1.02, shade: 0.1 });
-      b.rbox(0.62, 0.1, 0.3, 0.03, c.stone, { y: -0.05, z: 1.28, shade: 0.1 });
+    // The tiled cottage faces the lower garden.
+    buildings.home = piece({ ...places.home, ry: 0.33, s: 1.12 }, (b, g, s, grp) => {
+      cottage(THREE, b, g);
       /* fence, barrel, flowering bushes */
       for (let i = 0; i < 4; i++) {
         b.box(0.06, 0.36, 0.06, '#f6efe0', {
@@ -681,7 +648,7 @@ function createScene(ctx) {
         );
         animated.push((t) => {
           const rise = (t * 0.12 + i / 3) % 1;
-          puff.position.y = 2.72 + rise * 1.1;
+          puff.position.y = 2.96 + rise * 1.1;
           puff.position.x = 0.62 + rise * 0.3 + Math.sin(t * 0.6 + i) * 0.04;
           puff.scale.setScalar(0.26 + rise * 0.36);
           puff.material.opacity = 0.6 * Math.sin(rise * Math.PI);
@@ -691,75 +658,15 @@ function createScene(ctx) {
 
     // 觀星書屋: a stone tower under a copper dome, a brass telescope watching the sky.
     buildings.library = piece({ ...places.library, ry: -0.3, s: 1.1 }, (b, g, s, grp) => {
-      b.cylinder(1.22, 1.3, 0.3, c.rock[1], { y: 0.12, flat: true, shade: 0.2 }, 12);
-      b.cylinder(0.98, 1.0, 1.5, c.wall, { y: 1.0 }, 16);
-      b.torus(1.0, 0.07, c.rock[0], { y: 0.72, rx: Math.PI / 2, shade: 0 });
-      b.torus(1.02, 0.09, c.rock[1], { y: 1.74, rx: Math.PI / 2, shade: 0 });
-      b.add(new THREE.SphereGeometry(1.02, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), c.dome, {
-        y: 1.78,
-        shade: 0.14,
-      });
-      b.torus(1.03, 0.045, c.brass, { y: 1.8, rx: Math.PI / 2, shade: 0 });
-      for (let i = 0; i < 4; i++)
-        b.torus(1.035, 0.03, c.brass, { y: 1.78, ry: (i / 4) * Math.PI + 0.4, shade: 0 }, Math.PI);
-      b.ball(0.11, c.brass, { y: 2.84 }, 8);
-      b.cone(0.05, 0.3, c.brass, { y: 3.02, shade: 0 }, 6);
-      /* the slit and the telescope poking out of it */
-      b.box(0.34, 0.8, 0.6, '#1f3b4a', {
-        x: 0.42,
-        y: 2.38,
-        z: 0.42,
-        rz: -0.55,
-        ry: 0.78,
-        shade: 0,
-      });
-      b.cylinder(
-        0.13,
-        0.19,
-        1.25,
-        c.brass,
-        { x: 0.78, y: 2.72, z: 0.74, rz: -0.95, ry: -0.78, shade: 0.1 },
-        12,
-      );
-      b.torus(0.2, 0.03, '#a97c2f', {
-        x: 1.14,
-        y: 2.97,
-        z: 1.09,
-        rz: -0.95 + Math.PI / 2,
-        ry: -0.78,
-        rx: 0,
-        shade: 0,
-      });
-      g.cylinder(
-        0.14,
-        0.14,
-        0.03,
-        '#bff6ff',
-        { x: 1.3, y: 3.08, z: 1.25, rz: -0.95, ry: -0.78 },
-        12,
-      );
+      observatory(THREE, b, g);
       /* door with steps, round windows */
       b.rbox(0.6, 0.96, 0.1, 0.26, c.rock[0], { y: 0.73, z: 0.97, shade: 0 });
       b.rbox(0.46, 0.84, 0.12, 0.2, '#6b4a2e', { y: 0.7, z: 0.99, shade: 0.1 });
       b.ball(0.035, c.brass, { x: 0.13, y: 0.68, z: 1.06 }, 5);
-      b.rbox(0.9, 0.12, 0.34, 0.03, c.stone, { y: 0.2, z: 1.3, shade: 0.1 });
-      b.rbox(0.74, 0.12, 0.3, 0.03, c.stone, { y: 0.08, z: 1.56, shade: 0.1 });
-      for (const a of [-0.95, 0.95, 2.2]) {
-        const x = Math.sin(a) * 0.99,
-          z = Math.cos(a) * 0.99;
-        g.cylinder(
-          0.19,
-          0.19,
-          0.05,
-          c.glass,
-          { x, y: 1.22, z, ry: a, rx: Math.PI / 2, shade: 0 },
-          14,
-        );
-        b.torus(0.2, 0.035, c.brass, { x, y: 1.22, z, ry: a, shade: 0 });
-      }
-      /* balcony rail, a reading bench, a stack of books and a lantern */
-      for (let i = 0; i < 7; i++) {
-        const a = -0.9 + i * 0.3;
+      // Each riser carries through to the ground below the cliff.
+      stairway(b, 1.26, 0.28, 0.136, 9, 0.94);
+      /* balcony rail and lantern */
+      for (const a of [-1.24, -0.91, -0.58, -0.32, 0.32, 0.58, 0.91, 1.24]) {
         b.cylinder(
           0.03,
           0.03,
@@ -769,21 +676,12 @@ function createScene(ctx) {
           4,
         );
       }
-      b.torus(1.2, 0.025, c.timber, { y: 0.57, rx: Math.PI / 2, ry: 0, shade: 0 }, 1.9);
-      [
-        ['#c64b3a', 0],
-        ['#3f6f93', 0.09],
-        ['#e2b84a', 0.18],
-      ].forEach(([colour, y], i) =>
-        b.box(0.38, 0.09, 0.27, colour, {
-          x: -1.25,
-          y: 0.05 + y,
-          z: 1.05,
-          ry: i * 0.3,
-          shade: 0,
-        }),
-      );
-      lantern(b, g, grp, 1.35, 0, 0.95, 0.9, 1.5);
+      for (const a of [0.32, -1.24]) {
+        b.add(new THREE.CylinderGeometry(1.21, 1.21, 0.059, 12, 1, true, a, 0.92), c.timber, {
+          y: 0.57,
+        });
+      }
+      lantern(b, g, grp, 1.21, -0.09, 0.72, 1.03, 1.5);
       sprite(
         grp,
         textures.radial('window', 'rgba(255,217,138,.5)', 'rgba(255,217,138,0)'),
@@ -799,30 +697,7 @@ function createScene(ctx) {
     const shoreAt = terrain.coast(out) - Math.hypot(places.lake.x, places.lake.z);
     buildings.lake = piece({ ...places.lake, y: 0, ry: -out }, (b, g, s, grp) => {
       const start = shoreAt - 0.5;
-      for (let i = 0; i < 4; i++)
-        b.box(0.36, 0.08, 0.9, c.wood[i % 2], {
-          x: start + 0.1 + i * 0.38,
-          y: -0.02,
-          shade: 0,
-        });
-      for (let i = 0; i < 6; i++)
-        b.box(0.3, 0.08, 1.7, c.wood[i % 2], {
-          x: start + 1.7 + i * 0.32,
-          y: -0.02,
-          shade: 0,
-        });
-      for (const [x, z] of [
-        [1.62, -0.82],
-        [1.62, 0.82],
-        [3.4, -0.82],
-        [3.4, 0.82],
-        [2.5, -0.82],
-        [2.5, 0.82],
-      ]) {
-        b.cylinder(0.08, 0.08, 1.0, c.timber, { x: start + x, y: -0.1, z, shade: 0.3 }, 6);
-        b.ball(0.1, c.timber, { x: start + x, y: 0.42, z }, 5);
-      }
-      b.box(1.8, 0.03, 0.03, '#d9c79f', { x: start + 2.5, y: 0.3, z: -0.82, shade: 0 });
+      pier(THREE, b, start);
       /* bench facing the water, potted plants */
       b.within({ x: start + 2.2, z: -0.4, ry: 0 }, (k) => {
         for (const z of [-0.08, 0.08]) k.box(1.0, 0.05, 0.13, '#8a5a33', { y: 0.36, z });
@@ -856,9 +731,9 @@ function createScene(ctx) {
     });
     const boat = piece(
       {
-        x: places.lake.x + Math.cos(out) * (shoreAt + 2.2) + Math.sin(out) * 1.5,
+        x: places.lake.x + Math.cos(out) * (shoreAt + 1.51) + Math.sin(out) * 1.92,
         y: 0,
-        z: places.lake.z + Math.sin(out) * (shoreAt + 2.2) - Math.cos(out) * 1.5,
+        z: places.lake.z + Math.sin(out) * (shoreAt + 1.51) - Math.cos(out) * 1.92,
         ry: 0.5,
       },
       (b) => {
@@ -879,12 +754,7 @@ function createScene(ctx) {
 
     // 小遊戲廣場: a tiered fountain ringed with flowers, benches and a striped game stall.
     buildings.plaza = piece(places.plaza, (b, g, s, grp) => {
-      b.cylinder(0.86, 0.92, 0.26, c.stone, { y: 0.13, shade: 0.2 }, 18);
-      b.torus(0.87, 0.06, c.rock[0], { y: 0.27, rx: Math.PI / 2, shade: 0 });
-      b.cylinder(0.13, 0.2, 0.62, c.stone, { y: 0.56 }, 8);
-      b.cylinder(0.44, 0.2, 0.12, c.stone, { y: 0.9 }, 14);
-      b.cylinder(0.08, 0.1, 0.36, c.stone, { y: 1.1 }, 8);
-      b.cylinder(0.22, 0.1, 0.08, c.stone, { y: 1.3 }, 12);
+      basin(THREE, b, s);
       for (const [r, y] of [
         [0.78, 0.28],
         [0.38, 0.955],
@@ -892,34 +762,17 @@ function createScene(ctx) {
       ]) {
         const pool = new THREE.Mesh(
           new THREE.CircleGeometry(r, 18),
-          new THREE.MeshBasicMaterial({ color: '#9fe2ee' }),
+          new THREE.MeshStandardMaterial({
+            color: '#48bbc8',
+            emissive: '#16424a',
+            roughness: 0.23,
+          }),
         );
         pool.rotation.x = -Math.PI / 2;
         pool.position.y = y;
         grp.add(pool);
       }
-      s.ball(0.16, '#e8fbff', { y: 1.46, sy: 1.4 }, 8);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        for (let k = 1; k <= 3; k++)
-          s.ball(
-            0.045,
-            '#e8fbff',
-            { x: Math.cos(a) * 0.11 * k, y: 1.4 - k * k * 0.045, z: Math.sin(a) * 0.11 * k },
-            4,
-          );
-        for (let k = 1; k <= 3; k++)
-          s.ball(
-            0.045,
-            '#e8fbff',
-            {
-              x: Math.cos(a + 0.4) * (0.42 + 0.1 * k),
-              y: 0.96 - k * k * 0.07,
-              z: Math.sin(a + 0.4) * (0.42 + 0.1 * k),
-            },
-            4,
-          );
-      }
+      s.ball(0.096, '#ddffff', { y: 1.395, sy: 1.27 }, 7);
       /* a ring of flowers around the basin */
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2;
@@ -943,11 +796,24 @@ function createScene(ctx) {
             k.box(0.05, 0.48, 0.26, '#3a3a40', { x: dx, y: 0.25, z: -0.03 });
         });
       /* game stall with a striped awning, and a big die */
-      b.within({ x: 0.95, z: -1.3, ry: -0.3 }, (k) => {
-        k.rbox(0.9, 0.5, 0.5, 0.05, '#3f6f93', { y: 0.27 });
+      b.within({ x: 0.37, z: -1.52, ry: -0.3 }, (k) => {
+        k.rbox(0.9, 0.5, 0.5, 0.05, '#204e62', { y: 0.27 });
+        for (let i = -3; i <= 3; i++)
+          k.box(0.035, 0.434, 0.043, '#be8241', { x: i * 0.124, y: 0.265, z: 0.258 });
+        for (const y of [0.08, 0.494]) k.box(0.973, 0.048, 0.072, '#85462e', { y, z: 0.265 });
+        for (let i = 0; i < 6; i++) {
+          k.cylinder(
+            0.093,
+            0.093,
+            0.038,
+            i % 2 ? '#fce0ab' : '#af4734',
+            { x: -0.47 + i * 0.19, y: 1.374, z: 0.469, rx: Math.PI / 2 },
+            10,
+          );
+        }
         k.box(1.0, 0.06, 0.6, c.wood[0], { y: 0.55, shade: 0 });
         for (const x of [-0.45, 0.45])
-          k.cylinder(0.03, 0.03, 1.0, c.timber, { x, y: 1.0, z: 0.22, shade: 0 }, 5);
+          k.cylinder(0.03, 0.03, 0.88, c.timber, { x, y: 1.0, z: 0.22, shade: 0 }, 5);
         for (let i = 0; i < 6; i++)
           k.box(0.19, 0.05, 0.75, i % 2 ? '#fbf3e3' : '#e2674f', {
             x: -0.47 + i * 0.19,
@@ -1042,49 +908,11 @@ function createScene(ctx) {
           }
       }
       if (level >= 2) {
-        // An arched glasshouse: white ribs over a barrel of glass.
+        // Pitched glasshouse with planters, glazed panels and bronze ridge.
         const glow = level >= 3,
           gx = 0.95,
           gz = 0.25;
-        b.rbox(1.2, 0.16, 1.0, 0.04, c.rock[0], { x: gx, y: 0.06, z: gz, shade: 0.2 });
-        for (let i = 0; i < 5; i++)
-          b.torus(
-            0.46,
-            0.022,
-            '#f6f1e3',
-            { x: gx - 0.5 + i * 0.25, y: 0.14, z: gz, ry: Math.PI / 2, shade: 0 },
-            Math.PI,
-          );
-        b.box(1.04, 0.03, 0.03, '#f6f1e3', { x: gx, y: 0.6, z: gz, shade: 0 });
-        for (const z of [-0.46, 0.46])
-          b.box(1.04, 0.03, 0.03, '#f6f1e3', { x: gx, y: 0.16, z: gz + z, shade: 0 });
-        const glass = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.45, 0.45, 1.0, 14, 1, false, 0, Math.PI),
-          new THREE.MeshBasicMaterial({
-            color: glow ? '#ffe9ad' : '#d9f3ea',
-            transparent: true,
-            opacity: glow ? 0.8 : 0.42,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          }),
-        );
-        glass.rotation.z = Math.PI / 2;
-        glass.rotation.y = Math.PI / 2;
-        glass.position.set(gx, 0.14, gz);
-        glass.renderOrder = 2;
-        grp.add(glass);
-        b.box(0.04, 0.4, 0.26, glow ? '#f5d99d' : '#cfe3d6', {
-          x: gx + 0.51,
-          y: 0.32,
-          z: gz,
-          shade: 0,
-        });
-        for (const [x, colour] of [
-          [-0.3, '#ff9fb2'],
-          [0, '#ffe27a'],
-          [0.3, '#c9a6f0'],
-        ])
-          b.ball(0.08, colour, { x: gx + x, y: 0.26, z: gz, flat: true }, 4);
+        conservatory(THREE, b, s, gx, gz, glow);
         if (glow)
           sprite(
             grp,
@@ -1204,13 +1032,14 @@ function createScene(ctx) {
 
   function update(snap) {
     const previous = snapshot;
-    snapshot = snap;
+    snapshot = { ...snap };
     if (!places) {
       places = Object.fromEntries(ORDER.map((k) => [k, destinationPosition(snap.destinations[k])]));
       terrain = createTerrain(places);
     }
     if (!land) {
       land = buildLand();
+      prepareShadows(land);
       world.add(land);
       lampCount = lamps.length;
     }
@@ -1224,6 +1053,7 @@ function createScene(ctx) {
       lamps.length = lampCount;
       garden = buildGarden(snap);
       buildings.garden = garden;
+      prepareShadows(garden);
       world.add(garden);
     }
     if (!companion || companion.signature !== petSignature(snap.pet)) {
@@ -1233,10 +1063,11 @@ function createScene(ctx) {
         companion.dispose();
       }
       companion = createPet3D(THREE, snap.pet, { materials, textures, reducedMotion });
-      companion.group.scale.setScalar(1.04);
+
       world.add(companion.group);
       if (at) companion.group.position.copy(at);
     }
+    companion.group.scale.setScalar(snap.inspect ? 0.71 : 1.04);
     companion.setExpr(snap.pet.expr);
     if (!previous) lastTap = snap.tap.serial;
     if (lastTap !== snap.tap.serial) {
@@ -1245,7 +1076,7 @@ function createScene(ctx) {
       if (snap.tap.complete) sky.wish(clock);
     }
     landKey = sky.update(snapshot, clock, 0);
-    if (previous && previous.destination !== snap.destination && !reducedMotion) {
+    if (previous && previous.destination !== snap.destination && !reducedMotion && !snap.inspect) {
       // Stroll to the newly chosen place while the view glides after it (about 0.8s).
       const from = { x: companion.group.position.x, z: companion.group.position.z },
         to = visitSpot(snap.destination),
@@ -1258,7 +1089,7 @@ function createScene(ctx) {
         hops: Math.max(2, Math.round(length * 1.3)),
       };
       glide = { from: { x: world.position.x, z: world.position.z }, start: now(), ms: 800 };
-    } else if (!previous || previous.destination !== snap.destination) {
+    } else if (snap.inspect || !previous || previous.destination !== snap.destination) {
       walk = null;
       glide = null;
     }
@@ -1266,6 +1097,38 @@ function createScene(ctx) {
     for (const animate of gardenAnimated) animate(clock);
     layout();
     requestRender();
+  }
+
+  // A second lens keeps the overview's camera, picking and orbit intact.
+  const lens = camera.clone();
+  const subject = new THREE.Vector3();
+  const shots = {
+    home: [0, 1.41, 0, 8.38, -0.247, 0.398],
+    library: [0, 1.6, 0, 8.8, 0.071, 0.428],
+    garden: [0, 0.52, 0.15, 6.33, -0.28, 0.635],
+    lake: [2.24, 0.38, 1.49, 7.05, 0.25, 0.465],
+    plaza: [0, 0.68, 0, 7.81, 0.19, 0.51],
+  };
+  function closeCamera(yaw) {
+    const k = snapshot.destination,
+      p = places[k];
+    const [x, y, z, distance, offset, angle] = shots[k];
+    subject.set(p.x + x, H(p.x, p.z) + y, p.z + z).add(world.position);
+    const tilt = Math.atan2(
+      camera.position.y - setup.target[1],
+      Math.hypot(camera.position.x - setup.target[0], camera.position.z - setup.target[2]),
+    );
+    const pitch = angle + tilt - THREE.MathUtils.degToRad(90 - setup.polar);
+    const az = yaw + offset;
+    const dist = distance * Math.max(1, 1.14 / camera.aspect);
+    lens.position
+      .set(Math.sin(az) * Math.cos(pitch), Math.sin(pitch), Math.cos(az) * Math.cos(pitch))
+      .multiplyScalar(dist)
+      .add(subject);
+    lens.aspect = camera.aspect;
+    lens.updateProjectionMatrix();
+    lens.lookAt(subject);
+    return lens;
   }
 
   const raycaster = new THREE.Raycaster();
@@ -1303,7 +1166,24 @@ function createScene(ctx) {
       sky.view(camera.aspect, yaw);
       powder.value = sky.cover() * 0.84;
       ducks.move(clock, yaw, sky.shadows);
-      renderer.render(scene, camera);
+      // Bake once per angle. The borrowed renderer must keep its normal settings
+      // when we leave the map or export a photo.
+      if (lastSun.distanceToSquared(sun.position) > 0.018 || !lastOrigin.equals(world.position)) {
+        lastSun.copy(sun.position);
+        lastOrigin.copy(world.position);
+        sun.shadow.needsUpdate = true;
+      }
+      const map = renderer.shadowMap;
+      const enabled = map.enabled,
+        type = map.type;
+      try {
+        map.enabled = true;
+        map.type = THREE.PCFSoftShadowMap;
+        renderer.render(scene, snapshot.inspect ? closeCamera(yaw) : camera);
+      } finally {
+        map.enabled = enabled;
+        map.type = type;
+      }
     },
     // The DOM buttons are separate from the artwork. Render once just before
     // export because the shared WebGL drawing buffer is not preserved.
@@ -1333,6 +1213,7 @@ function createScene(ctx) {
     ambient: () => true,
     // A click on a building counts as a click on its map stop.
     pick(ndc) {
+      if (snapshot.inspect) return null;
       raycaster.setFromCamera(ndc, camera);
       let best = null,
         distance = Infinity;
@@ -1361,6 +1242,7 @@ function createScene(ctx) {
         : [],
     describe: () => ({
       time: landKey,
+      inspect: !!snapshot?.inspect,
       sky: sky?.info(),
       destination: snapshot ? snapshot.destination : null,
       garden: snapshot ? snapshot.garden : null,
@@ -1390,8 +1272,9 @@ function createScene(ctx) {
       if (garden) disposeTree(garden, shared);
       if (land) disposeTree(land, shared);
       for (const material of shared) material.dispose();
+      sun.shadow.dispose();
       materials.ramp.dispose();
-      if (materials.leaf.map) materials.leaf.map.dispose();
+
       new THREE.Sprite().geometry.dispose();
       textures.dispose();
       scene.fog = null;

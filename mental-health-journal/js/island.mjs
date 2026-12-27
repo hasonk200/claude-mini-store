@@ -50,6 +50,7 @@ function world3D() {
       j = state.journey;
     return {
       mode: worldTime,
+      inspect: $('#island-world').classList.contains('inspect'),
       ...weather,
       tap,
       onPhase: showPhase,
@@ -91,6 +92,7 @@ function chooseDestination(k) {
   if (!DESTINATIONS[k]) return;
   destination = k;
   const d = DESTINATIONS[k];
+  $('#tour-place').textContent = d.name;
   $$('[data-destination]').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.destination === k)),
   );
@@ -324,6 +326,21 @@ function renderPostcards() {
 }
 
 function initializeIsland() {
+  $('#island-detail').addEventListener('click', (e) => {
+    const inspect = $('#island-world').classList.toggle('inspect');
+    e.currentTarget.setAttribute('aria-pressed', String(inspect));
+    e.currentTarget.textContent = inspect ? '全島' : '近看';
+    $('#tour-place').textContent = DESTINATIONS[destination].name;
+    world3D();
+  });
+  $('#island-tour').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-tour]');
+    if (!step) return;
+    const order = Object.keys(DESTINATIONS);
+    chooseDestination(
+      order[(order.indexOf(destination) + Number(step.dataset.tour) + order.length) % order.length],
+    );
+  });
   $('#island-photo').addEventListener('click', () => {
     const scene = scene3D('island');
     if (!scene) return;
