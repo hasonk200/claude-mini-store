@@ -144,9 +144,10 @@ function create(kind, container, reducedMotion, makeSnapshot) {
     requestRender: () => loop && loop.requestRender(),
   });
   // Some browsers deliver a media-query change after their next animation frame.
-  // Check the same query before advancing the lake as well, so no wave or camera
+  // Check the same query before advancing the lake or island, so no wave or camera
   // motion slips through when the user has already asked for a still picture.
-  const motion = kind === 'haven' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const watchMotion = kind === 'haven' || kind === 'island';
+  const motion = watchMotion ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function syncMotion() {
     if (motion.matches === reducedMotion || current?.scene !== scene) return false;
     const view = scene.describe().view;

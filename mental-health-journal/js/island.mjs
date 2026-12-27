@@ -41,6 +41,11 @@ function showPhase(value) {
 function world3D() {
   if (!$('#page-island').classList.contains('on')) return false;
   return mount3D('island', $('#island-world'), () => {
+    // A system preference change can remount the scene without a toolbar click.
+    if (worldTime === 'cycle' && prefersReducedMotion()) {
+      worldTime = 'auto';
+      updateTimeButtons();
+    }
     const p = JC.progress(state),
       j = state.journey;
     return {
@@ -58,10 +63,15 @@ function world3D() {
   });
 }
 
+function updateTimeButtons() {
+  $$('[data-world-time]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.worldTime === worldTime)),
+  );
+}
+
 function renderWorldTime() {
   const flat = !use3D();
-  if ((worldTime === 'cycle' && (flat || prefersReducedMotion())) || (flat && worldTime === 'dusk'))
-    worldTime = 'auto';
+  if (flat && (worldTime === 'cycle' || worldTime === 'dusk')) worldTime = 'auto';
   const hour = worldHour();
   const night = hour >= 19 || hour < 6;
   showPhase(flat ? (night ? 'night' : 'day') : phase(hour));
@@ -73,9 +83,7 @@ function renderWorldTime() {
     if (art.getAttribute('src') !== source) art.src = source;
   }
   world3D();
-  $$('[data-world-time]').forEach((b) =>
-    b.setAttribute('aria-pressed', String(b.dataset.worldTime === worldTime)),
-  );
+  updateTimeButtons();
   $('[data-weather="snow"]').setAttribute('aria-pressed', String(weather.snow));
 }
 
@@ -329,9 +337,6 @@ function initializeIsland() {
     }
   });
 
-  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
-    if ($('#page-island').classList.contains('on')) renderWorldTime();
-  });
   $('#island-pins').addEventListener('click', (e) => {
     const off = $('#island-world').classList.toggle('no-pins');
     e.currentTarget.setAttribute('aria-pressed', String(!off));

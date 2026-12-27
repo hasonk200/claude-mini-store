@@ -38,6 +38,7 @@ test('winter island, weather controls and three ducks leave the journal alone', 
 test('the accelerated clock changes the light on the same canvas and respects reduced motion', async ({
   page,
 }) => {
+  test.slow();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 420, height: 740 });
   await open(page, 'island');
@@ -51,7 +52,12 @@ test('the accelerated clock changes the light on the same canvas and respects re
   expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('[data-world-time=cycle]')).toBeHidden();
-  await expect.poll(async () => (await sky(page)).light).toBe(2);
+  // Rebuilding the still scene can take several seconds on software WebGL.
+  await expect.poll(async () => (await sky(page)).light, { timeout: 20000 }).toBe(2);
+  const stage = page.locator('#island-world canvas');
+  const first = await stage.screenshot();
+  await page.waitForTimeout(800);
+  expect(first.equals(await stage.screenshot())).toBe(true);
 });
 
 test('the standalone postcard viewer renders offline and downloads a clean PNG', async ({
