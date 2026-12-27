@@ -285,7 +285,7 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
   const air = tones('#eff3ff', '#ffd2bf', '#95b8ff'),
     bounce = tones('#89bf9f', '#be9687', '#384468'),
     beam = tones('#ffe9c2', '#ff995a', '#adbaff');
-  let mode, start, level, actual, lastPhase;
+  let mode, start, startLevel, level, actual, lastPhase;
   let snowCover;
   let checked = -Infinity;
   let wishAt = -Infinity;
@@ -295,16 +295,24 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     if (mode !== snap.mode) {
       mode = snap.mode;
       start = now;
+      startLevel = level;
       checked = -Infinity;
     }
     if (mode === 'auto' && (t - checked >= 1 || dt === 0)) {
       actual = localSky().hour;
       checked = t;
     }
-    const hour = skyHour(mode, actual, (now - start) / 1000);
+    // Use the same wall clock as the sky. The animation loop caps physics dt on
+    // slow devices, so accumulating it here can leave a preset half applied.
+    const elapsed = (now - start) / 1000;
+    const hour = skyHour(mode, actual, elapsed);
     const target = shade(hour);
-    if (level === undefined || reducedMotion) level = target;
-    else level += (target - level) * (1 - Math.exp(-dt * 2.5));
+    const duration = 1.25;
+    if (startLevel === undefined || reducedMotion || elapsed >= duration) level = target;
+    else {
+      const p = Math.max(0, elapsed / duration);
+      level = startLevel + (target - startLevel) * p * p * (3 - 2 * p);
+    }
     const night = Math.max(0, level - 1),
       dusk = 1 - Math.abs(level - 1);
     const lit = Math.min(1, Math.max(0, (level - 0.36) * 0.88));

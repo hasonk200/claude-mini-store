@@ -59,3 +59,28 @@ test('duck targets stay inside the map at the limits of the orbit', async () => 
   }
   scene.dispose();
 });
+
+test('manual lighting reaches its exact preset after a dropped frame or an interrupted fade', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { createSky } = await import('../js/scene3d/scenes/island-sky.mjs');
+  const sky = createSky(
+    { THREE, reducedMotion: false, renderer: { getPixelRatio: () => 1 } },
+    { canvasTexture: () => new THREE.Texture() },
+    {},
+    [],
+    new THREE.HemisphereLight(),
+    new THREE.DirectionalLight(),
+  );
+  function sample(mode, ms) {
+    sky.update({ mode, cycleTime: () => ms, onPhase() {} }, ms / 1000, 0.01);
+    return sky.info().light;
+  }
+  assert.equal(sample('day', 0), 0);
+  assert.equal(sample('night', 100), 0);
+  const mid = sample('night', 600);
+  assert.ok(mid > 0 && mid < 2);
+  assert.equal(sample('day', 600), mid);
+  assert.equal(sample('day', 2100), 0);
+  sample('night', 2500);
+  assert.equal(sample('night', 4000), 2);
+});
