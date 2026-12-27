@@ -10,7 +10,7 @@ import { toast } from './shared/controls.mjs';
 import { prefersReducedMotion, applyTheme } from './shared/preferences.mjs';
 import { go } from './navigation.mjs';
 import { petO } from './pet/model.mjs';
-import { mount3D, use3D } from './scene3d/mount.mjs';
+import { mount3D, use3D, scene3D } from './scene3d/mount.mjs';
 import { localSky, phase, skyHour } from './scene3d/island-clock.mjs';
 import { DESTINATIONS } from './data/island.mjs';
 
@@ -316,6 +316,19 @@ function renderPostcards() {
 }
 
 function initializeIsland() {
+  $('#island-photo').addEventListener('click', () => {
+    const scene = scene3D('island');
+    if (!scene) return;
+    try {
+      const link = document.createElement('a');
+      link.href = scene.postcard();
+      link.download = 'Heartland-' + scene.describe().time + '.png';
+      link.click();
+    } catch {
+      toast('今次影唔到相，請再試一次。');
+    }
+  });
+
   window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
     if ($('#page-island').classList.contains('on')) renderWorldTime();
   });

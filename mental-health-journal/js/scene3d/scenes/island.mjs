@@ -53,6 +53,12 @@ const c = {
   glass: '#ffe7b0',
 };
 
+// Leave room for a full 44 px hit target around each visitor on narrow screens.
+function focusOffset(place, aspect) {
+  const compact = aspect < 1.32;
+  return { x: -place.x * (compact ? 0.075 : 0.3), z: -place.z * (compact ? 0.09 : 0.28) };
+}
+
 function createScene(ctx) {
   const { THREE, reducedMotion } = ctx;
   const requestRender = ctx.requestRender || (() => {});
@@ -1153,7 +1159,7 @@ function createScene(ctx) {
     return { x, y: H(x, z), z };
   };
   // The view leans a little towards the chosen place without losing the rest of the island.
-  const focusOf = (k) => ({ x: -places[k].x * 0.3, z: -places[k].z * 0.28 });
+  const focusOf = (k) => focusOffset(places[k], camera.aspect);
 
   function layout() {
     if (!snapshot) return;
@@ -1268,6 +1274,7 @@ function createScene(ctx) {
     frame(width, height) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      if (snapshot) layout();
       const spread = 2 * Math.tan((setup.fov * Math.PI) / 360);
       return {
         distance: Math.max(
@@ -1294,6 +1301,27 @@ function createScene(ctx) {
       powder.value = sky.cover() * 0.84;
       ducks.move(clock, yaw);
       renderer.render(scene, camera);
+    },
+    // The DOM buttons are separate from the artwork. Render once just before
+    // export because the shared WebGL drawing buffer is not preserved.
+    postcard() {
+      const renderer = ctx.renderer;
+      const size = renderer.getSize(new THREE.Vector2());
+      const ratio = renderer.getPixelRatio();
+      try {
+        const width = 1800;
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, Math.round(width / camera.aspect), false);
+        this.render(renderer);
+        const image = renderer.domElement.toDataURL('image/png');
+        if (!image.startsWith('data:image/png')) throw new Error('No image');
+        return image;
+      } finally {
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(size.x, size.y, false);
+        this.render(renderer);
+        requestRender();
+      }
     },
     busy() {
       const t = now();
@@ -1369,4 +1397,4 @@ function createScene(ctx) {
   };
 }
 
-export { createScene };
+export { createScene, focusOffset };

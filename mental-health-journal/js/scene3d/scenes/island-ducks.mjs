@@ -3,8 +3,8 @@ import { createBuilder } from '../props.mjs';
 // A single batched mesh and wake per bird. Stay on the near side when orbiting.
 function createDucks(THREE, land, material) {
   const birds = [
-    [-8.08, -1.6, '#fff6df', '#fff6df', '#dfd1be'],
-    [8.12, -2.8, '#b87b47', '#278579', '#665952'],
+    [-8.19, -1.6, '#fff6df', '#fff6df', '#dfd1be'],
+    [8.55, -2.45, '#b87b47', '#278579', '#665952'],
     [-6.72, 4.35, '#ffba32', '#ffda4e', '#f49621'],
   ].map(([x, z, body, head, wing], i) => {
     const b = createBuilder(THREE);

@@ -53,3 +53,34 @@ test('the accelerated clock changes the light on the same canvas and respects re
   await expect(page.locator('[data-world-time=cycle]')).toBeHidden();
   await expect.poll(async () => (await sky(page)).light).toBe(2);
 });
+
+test('the standalone postcard viewer renders offline and downloads a clean PNG', async ({
+  page,
+}) => {
+  const { buildPreview } = require('../../scripts/island-preview.cjs');
+  const fs = require('node:fs');
+  const url = 'http://127.0.0.1:4173/Heartland-Island.html';
+  const requests = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith('http')) requests.push(r.url());
+  });
+  await page.route(url, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: buildPreview() }),
+  );
+  await page.goto(url);
+  await expect(page.locator('#help')).toBeHidden();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.locator('#island-pins').click();
+  await page.locator('[data-duck="0"]').click();
+  await expect(page.locator('#flock-note')).toContainText('1 / 3');
+  const pending = page.waitForEvent('download', { timeout: 15000 });
+  await page.locator('#photo').click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('Heartland-night.png');
+  const data = fs.readFileSync(await download.path());
+  expect(data.readUInt32BE(16)).toBe(1800);
+  expect(data.length).toBeGreaterThan(100000);
+  await page.locator('[data-world-time=day]').click();
+  await expect(page.locator('#island-season')).toContainText('日光');
+  expect(requests).toEqual([url]);
+});

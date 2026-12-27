@@ -15,3 +15,44 @@ test('the loop wraps without snapping and passes both twilights', async () => {
   const level = (t) => shade(skyHour('cycle', 0, t / 10));
   for (let i = 0; i < 960; i++) assert.ok(Math.abs(level(i + 1) - level(i)) < 0.031);
 });
+
+test('duck targets stay inside the map at the limits of the orbit', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { createScene, focusOffset } = await import('../js/scene3d/scenes/island.mjs');
+  const { createDucks } = await import('../js/scene3d/scenes/island-ducks.mjs');
+  const { destinationPosition, orbitPosition } = await import('../js/scene3d/layout.mjs');
+  const { DESTINATIONS } = await import('../js/data/island.mjs');
+  const { projectPoint } = await import('../js/scene3d/overlay.mjs');
+  const scene = createScene({ THREE, reducedMotion: true });
+  const birds = createDucks(THREE, new THREE.Group(), new THREE.MeshBasicMaterial());
+  const { camera, cameraSetup } = scene;
+  for (const [width, height] of [
+    [288, 288],
+    [343, 343],
+    [560, 373],
+    [720, 480],
+    [1080, 720],
+  ]) {
+    const { distance } = scene.frame(width, height);
+    const setup = { ...cameraSetup, distance };
+    const margin = Math.max(22, width * 0.035);
+    for (const yaw of [-25, -15, 0, 15, 25]) {
+      for (const polar of [47, 55, 62]) {
+        camera.position.set(...orbitPosition(setup, yaw, polar));
+        camera.lookAt(...setup.target);
+        camera.updateMatrixWorld();
+        for (const place of Object.values(DESTINATIONS)) {
+          const offset = focusOffset(destinationPosition(place), camera.aspect);
+          for (let t = 0; t < 27; t += 0.5) {
+            birds.move(t, (yaw * Math.PI) / 180);
+            for (const point of birds.anchors(offset)) {
+              const { x, y } = projectPoint(THREE, camera, point, width, height);
+              assert.ok(Math.min(x, width - x, y, height - y) >= margin, point.selector);
+            }
+          }
+        }
+      }
+    }
+  }
+  scene.dispose();
+});
