@@ -11,6 +11,7 @@ import { prefersReducedMotion, applyTheme } from './shared/preferences.mjs';
 import { go } from './navigation.mjs';
 import { petO } from './pet/model.mjs';
 import { mount3D, use3D } from './scene3d/mount.mjs';
+import { localSky, phase, skyHour } from './scene3d/island-clock.mjs';
 import { DESTINATIONS } from './data/island.mjs';
 
 const JC = window.JournalCore;
@@ -19,8 +20,20 @@ let destination = 'home';
 
 let worldTime = 'auto';
 
+const weather = { snow: localSky().winter, aurora: true };
+const found = new Set();
+let tap = { serial: 0 };
 function worldHour() {
-  return worldTime === 'night' ? 22 : worldTime === 'day' ? 13 : new Date().getHours();
+  return skyHour(worldTime, localSky().hour, 0);
+}
+function showPhase(value) {
+  const label = { day: '日光小島', dusk: '霞光小島', night: '月光小島' };
+  $('#island-world').dataset.time = value;
+  const aurora = $('[data-weather="aurora"]');
+  aurora.setAttribute('aria-pressed', String(value === 'night' && weather.aurora));
+  aurora.title = value === 'night' ? '開關極光' : '轉到夜色睇極光';
+  $('#island-season').textContent =
+    label[value] + (worldTime === 'cycle' ? ' · 96 秒一日' : ' · 多倫多');
 }
 
 // Shows the island map in 3D when that is available. The scene is drawn from the same
@@ -28,13 +41,13 @@ function worldHour() {
 function world3D() {
   if (!$('#page-island').classList.contains('on')) return false;
   return mount3D('island', $('#island-world'), () => {
-    const hour = worldHour(),
-      night = hour >= 19 || hour < 6,
-      p = JC.progress(state),
+    const p = JC.progress(state),
       j = state.journey;
     return {
-      // The map calls 7pm onwards night; before that the 3D sky may still be at dusk.
-      hour: night ? 22 : hour,
+      mode: worldTime,
+      ...weather,
+      tap,
+      onPhase: showPhase,
       destination,
       destinations: DESTINATIONS,
       garden: { level: p.level, decor: j.decor || '', watered: !!j.watered[defaultDay()] },
@@ -46,12 +59,14 @@ function world3D() {
 }
 
 function renderWorldTime() {
+  const flat = !use3D();
+  if ((worldTime === 'cycle' && (flat || prefersReducedMotion())) || (flat && worldTime === 'dusk'))
+    worldTime = 'auto';
   const hour = worldHour();
   const night = hour >= 19 || hour < 6;
-  $('#island-world').dataset.time = night ? 'night' : 'day';
+  showPhase(flat ? (night ? 'night' : 'day') : phase(hour));
   // The painted map is only fetched when the flat version is what will be shown.
-  const art = $('#island-world .world-art'),
-    flat = !use3D();
+  const art = $('#island-world .world-art');
   art.hidden = !flat;
   if (flat) {
     const source = 'assets/island-' + (night ? 'night' : 'day') + '.webp';
@@ -61,8 +76,7 @@ function renderWorldTime() {
   $$('[data-world-time]').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.worldTime === worldTime)),
   );
-  $('#island-season').textContent =
-    (hour >= 19 || hour < 6 ? '月光小島' : '日光小島') + ' · 隨時歡迎你';
+  $('[data-weather="snow"]').setAttribute('aria-pressed', String(weather.snow));
 }
 
 function chooseDestination(k) {
@@ -302,6 +316,13 @@ function renderPostcards() {
 }
 
 function initializeIsland() {
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if ($('#page-island').classList.contains('on')) renderWorldTime();
+  });
+  $('#island-pins').addEventListener('click', (e) => {
+    const off = $('#island-world').classList.toggle('no-pins');
+    e.currentTarget.setAttribute('aria-pressed', String(!off));
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-postcard]');
     if (!b) return;
@@ -327,6 +348,28 @@ function initializeIsland() {
     if (t) {
       worldTime = t.dataset.worldTime;
       renderWorldTime();
+    }
+    const effect = e.target.closest('[data-weather]');
+    if (effect) {
+      const key = effect.dataset.weather;
+      if (key === 'aurora' && $('#island-world').dataset.time !== 'night') {
+        weather.aurora = true;
+        worldTime = 'night';
+      } else weather[key] = !weather[key];
+      renderWorldTime();
+    }
+    const duck = e.target.closest('[data-duck]');
+    if (duck) {
+      const id = Number(duck.dataset.duck);
+      found.add(id);
+      duck.dataset.found = 'true';
+      const complete = found.size === 3;
+      tap = { serial: tap.serial + 1, id, complete };
+      const replies = ['白鴨話你好呀', '綠頭鴨收到喇', '小黃鴨想食粟米'];
+      $('#flock-note').textContent = complete
+        ? '三隻都到齊喇！抬頭許個願 ✦'
+        : replies[id] + ' · ' + found.size + '/3';
+      world3D();
     }
     if (e.target.closest('#destination-enter')) {
       const x = DESTINATIONS[destination];

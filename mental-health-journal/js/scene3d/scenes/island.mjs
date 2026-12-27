@@ -6,15 +6,9 @@ import { createTextureCache } from '../textures.mjs';
 import { createPet3D, petSignature } from '../pet3d.mjs';
 import { ISLAND_CAMERA, destinationPosition, orbitPosition } from '../layout.mjs';
 import { createTerrain } from './island-terrain.mjs';
-import {
-  EXTENT,
-  LAKE_EXTENT,
-  HAZE,
-  lakeDeep,
-  paintGround,
-  paintLake,
-  paintIslandSky,
-} from './island-paint.mjs';
+import { EXTENT, paintGround } from './island-paint.mjs';
+import { createSky, frost } from './island-sky.mjs';
+import { createDucks } from './island-ducks.mjs';
 import { rng } from '../../art/math.mjs';
 
 const ORDER = ['home', 'library', 'garden', 'lake', 'plaza'];
@@ -33,94 +27,50 @@ const ease = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const now = () => performance.now();
 
-const TONES = {
-  day: {
-    pine: ['#2f7257', '#3b8766', '#4c9c74'],
-    round: [
-      ['#ee8f3e', '#d9772f'],
-      ['#8fc45a', '#6fa848'],
-      ['#f2b749', '#e09a32'],
-      ['#f6b9c9', '#ea9fb5'],
-      ['#a6cf63', '#86b54d'],
-    ],
-    trunk: '#8a5a33',
-    bark: '#6b4a3a',
-    petal: '#fff3f6',
-    rock: ['#cfc2ad', '#b9aa93', '#ddd2bf'],
-    stone: '#e4d8c0',
-    wall: '#f4e4c5',
-    timber: '#7a5638',
-    thatch: ['#6f9f55', '#5c8a4a', '#8fbd66'],
-    straw: '#e2c98a',
-    moss: '#b5d67c',
-    dome: '#3f9c98',
-    brass: '#d9a441',
-    wood: ['#b58860', '#a2764f'],
-    pad: '#5fae6a',
-    glass: '#ffe7b0',
-  },
-  dusk: {
-    pine: ['#3d6f55', '#4b8262', '#5f946d'],
-    round: [
-      ['#f08a45', '#d86f33'],
-      ['#a3b45a', '#869848'],
-      ['#f6b352', '#e2933a'],
-      ['#f3a9b6', '#e38ea2'],
-      ['#b9c267', '#9aa651'],
-    ],
-    trunk: '#8a5a33',
-    bark: '#6b4a3a',
-    petal: '#fff3f6',
-    rock: ['#d9bfa6', '#c0a38a', '#e6cfb8'],
-    stone: '#ecd3b2',
-    wall: '#f6d9b6',
-    timber: '#7a5638',
-    thatch: ['#84a058', '#6f8a4b', '#a3ba68'],
-    straw: '#e9bf7c',
-    moss: '#c2cf7a',
-    dome: '#4f9a96',
-    brass: '#e2a84a',
-    wood: ['#b9865c', '#a5734b'],
-    pad: '#7aa868',
-    glass: '#ffd98a',
-  },
-  night: {
-    pine: ['#1f4a44', '#28584f', '#32675a'],
-    round: [
-      ['#8a6a62', '#75584f'],
-      ['#3f7260', '#346253'],
-      ['#8d7c5c', '#77684c'],
-      ['#8a6f92', '#75607f'],
-      ['#487a62', '#3b6853'],
-    ],
-    trunk: '#5a463c',
-    bark: '#4a3b3c',
-    petal: '#c9b3cf',
-    rock: ['#7e7f95', '#6a6b81', '#8d8ea4'],
-    stone: '#9495aa',
-    wall: '#b6abbd',
-    timber: '#5a463c',
-    thatch: ['#3f6f5a', '#345f4d', '#4b7d66'],
-    straw: '#7f8f86',
-    moss: '#5f957a',
-    dome: '#2f7f86',
-    brass: '#c79a4a',
-    wood: ['#7d624e', '#6c5342'],
-    pad: '#2f6a58',
-    glass: '#ffd98a',
-  },
+const c = {
+  pine: ['#2f7257', '#3b8766', '#4c9c74'],
+  round: [
+    ['#ee8f3e', '#d9772f'],
+    ['#8fc45a', '#6fa848'],
+    ['#f2b749', '#e09a32'],
+    ['#f6b9c9', '#ea9fb5'],
+    ['#a6cf63', '#86b54d'],
+  ],
+  trunk: '#8a5a33',
+  bark: '#6b4a3a',
+  petal: '#fff3f6',
+  rock: ['#cfc2ad', '#b9aa93', '#ddd2bf'],
+  stone: '#e4d8c0',
+  wall: '#f4e4c5',
+  timber: '#7a5638',
+  thatch: ['#6f9f55', '#5c8a4a', '#8fbd66'],
+  straw: '#e2c98a',
+  moss: '#b5d67c',
+  dome: '#3f9c98',
+  brass: '#d9a441',
+  wood: ['#b58860', '#a2764f'],
+  pad: '#5fae6a',
+  glass: '#ffe7b0',
 };
 
 function createScene(ctx) {
   const { THREE, reducedMotion } = ctx;
   const requestRender = ctx.requestRender || (() => {});
-  const setup = ISLAND_CAMERA;
+  const setup = { ...ISLAND_CAMERA, target: [0, 1.88, 0.5], needHeight: 14.35, needWidth: 20.4 };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(setup.fov, 3 / 2, 0.5, 220);
   camera.position.set(...orbitPosition(setup));
   camera.lookAt(...setup.target);
   const materials = createMaterials(THREE);
-  const shared = new Set([materials.lit, materials.glow, materials.soft, materials.leaf]);
+  const powder = { value: 0 };
+  frost(materials.leaf, powder);
+  const scenery = materials.lit.clone();
+  frost(scenery, powder);
+  const lamps = [];
+  let sky, ducks;
+  let lastTap = 0;
+  let lampCount = 0;
+  const shared = new Set([scenery, materials.lit, materials.glow, materials.soft, materials.leaf]);
   const textures = createTextureCache(THREE, requestRender);
   const hemisphere = new THREE.HemisphereLight();
   const sun = new THREE.DirectionalLight();
@@ -152,6 +102,7 @@ function createScene(ctx) {
     s.position.set(x, y, z);
     s.scale.setScalar(size);
     s.renderOrder = 4;
+    if (opacity === 1) lamps.push(s);
     group.add(s);
     return s;
   };
@@ -165,7 +116,7 @@ function createScene(ctx) {
     B.bevel = 1;
     const group = new THREE.Group();
     make(B, G, S, group);
-    group.add(B.build(materials.lit));
+    group.add(B.build(scenery));
     if (B.leaves) group.add(B.leaves.build(materials));
     if (!G.empty) group.add(G.build(materials.glow));
     if (!S.empty) {
@@ -233,37 +184,31 @@ function createScene(ctx) {
       },
       5,
     );
-  const flower = (B, G, night, x, y, z, colour, s = 1) => {
+  const flower = (B, x, y, z, colour, s = 1) => {
     B.cylinder(0.012 * s, 0.012 * s, 0.18 * s, '#52795a', { x, y: y + 0.09 * s, z, shade: 0 }, 3);
-    (night ? B : G).ball(0.075 * s, colour, { x, y: y + 0.21 * s, z, sy: 0.75 }, 5);
-    (night ? B : G).ball(0.035 * s, '#fff0b0', { x, y: y + 0.24 * s, z: z + 0.045 * s }, 4);
+    B.ball(0.075 * s, colour, { x, y: y + 0.21 * s, z, sy: 0.75 }, 5);
+    B.ball(0.035 * s, '#fff0b0', { x, y: y + 0.24 * s, z: z + 0.045 * s }, 4);
   };
-  const lantern = (B, G, group, lit, x, y, z, height = 1.1, glow = 1.3) => {
+  const lantern = (B, G, group, x, y, z, height = 1.1, glow = 1.3) => {
     B.cylinder(0.04, 0.06, height, '#5e5a4a', { x, y: y + height / 2, z, shade: 0 }, 6);
-    (lit ? G : B).rbox(0.17, 0.22, 0.17, 0.04, lit ? '#ffe4a2' : '#f4ecd2', {
+    G.rbox(0.17, 0.22, 0.17, 0.04, '#ffe4a2', {
       x,
       y: y + height + 0.1,
       z,
       shade: 0,
     });
     B.cone(0.16, 0.1, '#5e5a4a', { x, y: y + height + 0.26, z, shade: 0 }, 6);
-    if (lit)
-      sprite(
-        group,
-        textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
-        x,
-        y + height + 0.1,
-        z,
-        glow,
-      );
+    sprite(
+      group,
+      textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
+      x,
+      y + height + 0.1,
+      z,
+      glow,
+    );
   };
 
-  function buildLand(snap) {
-    const pal = ctx.palette(snap.hour),
-      time = pal.time,
-      night = pal.night,
-      lit = time !== 'day',
-      c = TONES[time];
+  function buildLand() {
     const group = new THREE.Group();
     const B = createBuilder(THREE),
       G = createBuilder(THREE),
@@ -272,17 +217,6 @@ function createScene(ctx) {
     B.bevel = 1;
     animated = [];
     buildings = {};
-    scene.background = textures.canvasTexture('island:sky:' + time, 512, 320, (g, w, h) =>
-      paintIslandSky(g, w, h, time),
-    );
-    // Distance haze melts the far water and islets into the sky, as in the painted map.
-    scene.fog = new THREE.Fog(HAZE[time], 26, 82);
-    hemisphere.color.set(pal.hemiSky);
-    hemisphere.groundColor.set(night ? '#3a4a66' : '#86b39a');
-    hemisphere.intensity = pal.hemi * 0.95;
-    sun.color.set(time === 'day' ? '#ffe9c2' : pal.sun);
-    sun.intensity = pal.sunPower * (time === 'day' ? 1.12 : 1);
-    sun.position.set(-6, 9, 7);
     const random = rng(52);
 
     /* ---- where things go (decided first: the ground is painted around them) ---- */
@@ -352,24 +286,10 @@ function createScene(ctx) {
     ];
 
     /* ---- lake ---- */
-    const lake = new THREE.Mesh(
-      new THREE.PlaneGeometry(LAKE_EXTENT, LAKE_EXTENT),
-      new THREE.MeshBasicMaterial({
-        map: textures.canvasTexture('island:lake:' + time, 1024, 1024, (g, w, h) =>
-          paintLake(g, w, h, { terrain, time }),
-        ),
-      }),
-    );
-    lake.rotation.x = -Math.PI / 2;
-    lake.position.y = -0.34;
-    const deep = new THREE.Mesh(
-      new THREE.CircleGeometry(140, 40),
-      new THREE.MeshBasicMaterial({ color: lakeDeep(time) }),
-    );
-    deep.rotation.x = -Math.PI / 2;
-    deep.position.y = -0.36;
-    group.add(deep, lake);
-    // A band of foam the shape of the coast drifts slowly outwards: the lake's only motion.
+    sky = createSky(ctx, textures, terrain, lamps, hemisphere, sun);
+    group.add(sky.lake, sky.snow);
+    ducks = createDucks(THREE, group, materials.glow);
+    // A band of foam the shape of the coast drifts slowly outwards.
     const foam = [0, 1].map((n) => {
       const positions = [],
         index = [];
@@ -409,7 +329,7 @@ function createScene(ctx) {
         const k = (t * 0.045 + n / 2) % 1;
         const s = 1.01 + k * 0.2;
         ring.scale.set(s, 1, s);
-        ring.material.opacity = (night ? 0.22 : 0.42) * Math.sin(k * Math.PI);
+        ring.material.opacity = 0.22 * Math.sin(k * Math.PI);
       }),
     );
 
@@ -437,16 +357,16 @@ function createScene(ctx) {
     groundGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     groundGeometry.setIndex(index);
     groundGeometry.computeVertexNormals();
-    group.add(
-      new THREE.Mesh(
-        groundGeometry,
-        new THREE.MeshLambertMaterial({
-          map: textures.canvasTexture('island:ground:' + time, 1024, 1024, (g, w, h) =>
-            paintGround(g, w, h, { terrain, places, paths, trees, lights, time }),
-          ),
-        }),
-      ),
+    const lawn = new THREE.Mesh(
+      groundGeometry,
+      new THREE.MeshLambertMaterial({
+        map: textures.canvasTexture('island:ground', 1024, 1024, (g, w, h) =>
+          paintGround(g, w, h, { terrain, places, paths, trees, lights, time: 'day' }),
+        ),
+      }),
     );
+    frost(lawn.material, powder);
+    group.add(lawn);
 
     /* ---- rocks: a tumbled shoreline, and outcrops on the terrace faces ---- */
     for (let i = 0; i < 46; i++) {
@@ -508,9 +428,9 @@ function createScene(ctx) {
       const y = terrain.height(x, z);
       if (i % 3 === 0) {
         B.ball(0.2, c.round[1][1], { x, y: y + 0.1, z, sy: 0.75, flat: true }, 5);
-        (night ? B : G).ball(0.05, FLOWERS[i % 5], { x: x + 0.08, y: y + 0.24, z: z + 0.08 }, 4);
-        (night ? B : G).ball(0.05, FLOWERS[(i + 2) % 5], { x: x - 0.1, y: y + 0.2, z: z + 0.1 }, 4);
-      } else flower(B, G, night, x, y, z, FLOWERS[i % 5], 0.9);
+        B.ball(0.05, FLOWERS[i % 5], { x: x + 0.08, y: y + 0.24, z: z + 0.08 }, 4);
+        B.ball(0.05, FLOWERS[(i + 2) % 5], { x: x - 0.1, y: y + 0.2, z: z + 0.1 }, 4);
+      } else flower(B, x, y, z, FLOWERS[i % 5], 0.9);
     }
 
     /* ---- water's edge: stone landing with lanterns, stepping stones, lilies, reeds ---- */
@@ -523,22 +443,21 @@ function createScene(ctx) {
         });
       for (const side of [-1, 1]) {
         b.rbox(0.3, 0.6, 0.3, 0.05, c.rock[0], { x: side * 0.78, y: 0.2, z: 0.15, shade: 0.25 });
-        (lit ? G : b).rbox(0.18, 0.2, 0.18, 0.04, lit ? '#ffe4a2' : '#f4ecd2', {
+        G.rbox(0.18, 0.2, 0.18, 0.04, '#ffe4a2', {
           x: side * 0.78,
           y: 0.6,
           z: 0.15,
           shade: 0,
         });
         b.cone(0.18, 0.12, '#5e5a4a', { x: side * 0.78, y: 0.76, z: 0.15, shade: 0 }, 6);
-        if (lit)
-          sprite(
-            group,
-            textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
-            landing.x + side * 0.78,
-            0.6,
-            landing.z + 0.15,
-            1.3,
-          );
+        sprite(
+          group,
+          textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
+          landing.x + side * 0.78,
+          0.6,
+          landing.z + 0.15,
+          1.3,
+        );
       }
     });
     for (let i = 0; i < 6; i++) {
@@ -580,8 +499,8 @@ function createScene(ctx) {
         shade: 0,
       });
       if (i % 2 === 0) {
-        (night ? B : G).ball(0.07, i % 4 ? '#ffffff' : '#ffc0d2', { x, y: -0.27, z, sy: 0.7 }, 5);
-        (night ? B : G).ball(0.03, '#ffe27a', { x, y: -0.23, z }, 4);
+        B.ball(0.07, i % 4 ? '#ffffff' : '#ffc0d2', { x, y: -0.27, z, sy: 0.7 }, 5);
+        B.ball(0.03, '#ffe27a', { x, y: -0.23, z }, 4);
       }
     });
     for (const a0 of [1.35, 0.6, 2.35, 3.3]) {
@@ -591,58 +510,12 @@ function createScene(ctx) {
         B.cone(
           0.035,
           0.55 + (i % 3) * 0.12,
-          night ? '#3f7a5c' : '#7fae5c',
+          '#7fae5c',
           { x: Math.cos(a) * r, y: -0.05, z: Math.sin(a) * r, rz: (i - 3) * 0.05, shade: 0.3 },
           4,
         );
       }
     }
-
-    /* ---- far islets with pines, fading into the haze ---- */
-    [
-      [-15, -14, 1.7],
-      [15, -19, 2.2],
-      [-22, 2, 1.4],
-      [24, -5, 1.6],
-      [3, -30, 2.6],
-    ].forEach(([x, z, s], n) => {
-      for (let i = 0; i < 5; i++)
-        boulder(
-          B,
-          c,
-          x + Math.cos(i * 1.3) * s,
-          -0.3,
-          z + Math.sin(i * 1.3) * s * 0.8,
-          0.5 * s,
-          i + n,
-        );
-      B.ball(
-        1,
-        night ? '#3f7566' : '#8fc866',
-        { x, y: -0.1, z, sx: 1.1 * s, sy: 0.3 * s, sz: 0.9 * s, shade: 0 },
-        7,
-      );
-      for (let i = 0; i < 4; i++) {
-        const tx = x + (i - 1.5) * 0.45 * s,
-          tz = z + (i % 2) * 0.3 * s;
-        B.cylinder(
-          0.05 * s,
-          0.07 * s,
-          0.3 * s,
-          c.trunk,
-          { x: tx, y: 0.25 * s, z: tz, shade: 0 },
-          4,
-        );
-        B.cone(0.36 * s, 0.7 * s, c.pine[i % 3], { x: tx, y: 0.75 * s, z: tz, shade: 0.3 }, 6);
-        B.cone(
-          0.24 * s,
-          0.55 * s,
-          c.pine[(i + 1) % 3],
-          { x: tx, y: 1.15 * s, z: tz, shade: 0.3 },
-          6,
-        );
-      }
-    });
 
     /* lamp posts beside the plaza and along the paths */
     for (const [x, z] of [
@@ -651,9 +524,9 @@ function createScene(ctx) {
       [plaza.x - 1.7, plaza.z + 1.1],
       [plaza.x + 1.75, plaza.z + 1.15],
     ])
-      lantern(B, G, group, lit, x, H(x, z), z, 1.0, night ? 1.5 : 1.0);
+      lantern(B, G, group, x, H(x, z), z, 1.0, 1.5);
 
-    group.add(B.build(materials.lit));
+    group.add(B.build(scenery));
     if (B.leaves) group.add(B.leaves.build(materials));
     if (!G.empty) group.add(G.build(materials.glow));
     if (!S.empty) {
@@ -731,7 +604,7 @@ function createScene(ctx) {
       b.rbox(0.62, 0.9, 0.08, 0.26, c.rock[0], { y: 0.66, z: 0.78, shade: 0 });
       b.rbox(0.48, 0.8, 0.1, 0.2, '#8a5a33', { y: 0.63, z: 0.79, shade: 0.1 });
       b.ball(0.035, c.brass, { x: 0.14, y: 0.6, z: 0.86 }, 5);
-      (lit ? g : b).rbox(0.12, 0.16, 0.1, 0.03, lit ? '#ffe4a2' : '#f4ecd2', {
+      g.rbox(0.12, 0.16, 0.1, 0.03, '#ffe4a2', {
         x: 0.42,
         y: 1.02,
         z: 0.84,
@@ -743,12 +616,7 @@ function createScene(ctx) {
       for (const x of [-0.62, 0.72]) {
         b.rbox(0.5, 0.1, 0.14, 0.03, '#8a5a33', { x, y: 0.52, z: 0.85, shade: 0 });
         for (let i = -1; i <= 1; i++)
-          (night ? b : g).ball(
-            0.055,
-            FLOWERS[(i + 5) % 5],
-            { x: x + i * 0.14, y: 0.6, z: 0.86 },
-            5,
-          );
+          b.ball(0.055, FLOWERS[(i + 5) % 5], { x: x + i * 0.14, y: 0.6, z: 0.86 }, 5);
       }
       b.rbox(0.8, 0.1, 0.36, 0.03, c.stone, { y: 0.05, z: 1.02, shade: 0.1 });
       b.rbox(0.62, 0.1, 0.3, 0.03, c.stone, { y: -0.05, z: 1.28, shade: 0.1 });
@@ -778,22 +646,21 @@ function createScene(ctx) {
       ]) {
         b.ball(0.22, c.round[1][1], { x, y: 0.2, z, sy: 0.8, flat: true }, 5);
         for (let i = 0; i < 3; i++)
-          (night ? b : g).ball(
+          b.ball(
             0.05,
             FLOWERS[i],
             { x: x + Math.cos(i * 2.1) * 0.14, y: 0.36, z: z + Math.sin(i * 2.1) * 0.12 },
             4,
           );
       }
-      if (lit)
-        sprite(
-          grp,
-          textures.radial('window', 'rgba(255,217,138,.5)', 'rgba(255,217,138,0)'),
-          0,
-          0.84,
-          1.0,
-          2.5,
-        );
+      sprite(
+        grp,
+        textures.radial('window', 'rgba(255,217,138,.5)', 'rgba(255,217,138,0)'),
+        0,
+        0.84,
+        1.0,
+        2.5,
+      );
       [0, 1, 2].forEach((i) => {
         const puff = sprite(
           grp,
@@ -908,16 +775,15 @@ function createScene(ctx) {
           shade: 0,
         }),
       );
-      lantern(b, g, grp, lit, 1.35, 0, 0.95, 0.9, night ? 1.5 : 1.0);
-      if (lit)
-        sprite(
-          grp,
-          textures.radial('window', 'rgba(255,217,138,.5)', 'rgba(255,217,138,0)'),
-          0,
-          1.1,
-          1.2,
-          2.6,
-        );
+      lantern(b, g, grp, 1.35, 0, 0.95, 0.9, 1.5);
+      sprite(
+        grp,
+        textures.radial('window', 'rgba(255,217,138,.5)', 'rgba(255,217,138,0)'),
+        0,
+        1.1,
+        1.2,
+        2.6,
+      );
     });
 
     // 靜靜湖畔: a wooden deck over the water with a bench, a lantern and a rowing boat.
@@ -964,22 +830,21 @@ function createScene(ctx) {
         lz = 0.2;
       b.cylinder(0.05, 0.06, 1.5, c.timber, { x: lx, y: 0.75, z: lz, shade: 0 }, 6);
       b.box(0.5, 0.05, 0.05, c.timber, { x: lx + 0.2, y: 1.45, z: lz, shade: 0 });
-      (lit ? g : b).rbox(0.18, 0.24, 0.18, 0.04, lit ? '#ffe4a2' : '#f4ecd2', {
+      g.rbox(0.18, 0.24, 0.18, 0.04, '#ffe4a2', {
         x: lx + 0.42,
         y: 1.22,
         z: lz,
         shade: 0,
       });
       b.cone(0.16, 0.1, c.timber, { x: lx + 0.42, y: 1.39, z: lz, shade: 0 }, 6);
-      if (lit)
-        sprite(
-          grp,
-          textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
-          lx + 0.42,
-          1.22,
-          lz,
-          night ? 1.7 : 1.1,
-        );
+      sprite(
+        grp,
+        textures.radial('lantern', 'rgba(255,228,162,.65)', 'rgba(255,228,162,0)'),
+        lx + 0.42,
+        1.22,
+        lz,
+        1.7,
+      );
     });
     const boat = piece(
       {
@@ -1019,7 +884,7 @@ function createScene(ctx) {
       ]) {
         const pool = new THREE.Mesh(
           new THREE.CircleGeometry(r, 18),
-          new THREE.MeshBasicMaterial({ color: night ? '#5f8fc8' : '#9fe2ee' }),
+          new THREE.MeshBasicMaterial({ color: '#9fe2ee' }),
         );
         pool.rotation.x = -Math.PI / 2;
         pool.position.y = y;
@@ -1056,12 +921,7 @@ function createScene(ctx) {
           { x: Math.cos(a) * 1.12, y: 0.07, z: Math.sin(a) * 1.12, sy: 0.7, flat: true },
           4,
         );
-        (night ? b : g).ball(
-          0.06,
-          FLOWERS[i % 5],
-          { x: Math.cos(a) * 1.12, y: 0.17, z: Math.sin(a) * 1.12 },
-          4,
-        );
+        b.ball(0.06, FLOWERS[i % 5], { x: Math.cos(a) * 1.12, y: 0.17, z: Math.sin(a) * 1.12 }, 4);
       }
       /* two benches */
       for (const [x, z, ry] of [
@@ -1093,7 +953,7 @@ function createScene(ctx) {
           [0, '#ff9fb2'],
           [0.25, '#9ff0ff'],
         ])
-          (night ? k : g).ball(0.09, colour, { x, y: 0.68, z: 0.05 }, 6);
+          k.ball(0.09, colour, { x, y: 0.68, z: 0.05 }, 6);
       });
       b.rbox(0.34, 0.34, 0.34, 0.07, '#fffdf6', { x: -1.0, y: 0.19, z: -1.25, ry: 0.5 });
       for (const [dx, dy] of [
@@ -1107,16 +967,16 @@ function createScene(ctx) {
     for (const k of ['home', 'library', 'lake', 'plaza']) group.add(buildings[k]);
     group.add(boat);
 
-    if (night) {
-      for (const [p, colour, power, lift] of [
-        [places.home, '#ffd98a', 3, 0.8],
-        [places.plaza, '#ffe4a2', 3.5, 0],
-        [places.library, '#ffd98a', 3, 0.9],
-      ]) {
-        const light = new THREE.PointLight(colour, power, 7, 1.6);
-        light.position.set(p.x, 1.3 + lift, p.z + 1.8);
-        group.add(light);
-      }
+    for (const [p, colour, power, lift] of [
+      [places.home, '#ffd98a', 3, 0.8],
+      [places.plaza, '#ffe4a2', 3.5, 0],
+      [places.library, '#ffd98a', 3, 0.9],
+    ]) {
+      const light = new THREE.PointLight(colour, power, 7, 1.6);
+      light.position.set(p.x, 1.3 + lift, p.z + 1.8);
+      light.userData.power = power;
+      lamps.push(light);
+      group.add(light);
     }
     return group;
   }
@@ -1124,11 +984,6 @@ function createScene(ctx) {
   // 成長花園 grows with the journey: more flowers each stage, a second tree, then the
   // glasshouse, which glows from 微光花房 onwards. Decoration and watering show too.
   function buildGarden(snap) {
-    const pal = ctx.palette(snap.hour),
-      time = pal.time,
-      night = pal.night,
-      lit = time !== 'day',
-      c = TONES[time];
     const { level, decor, watered } = snap.garden;
     gardenAnimated = [];
     return piece({ ...places.garden, ry: 0.28 }, (b, g, s, grp) => {
@@ -1138,7 +993,7 @@ function createScene(ctx) {
         [-0.75, -0.3, 1.5, 0.62],
       ]) {
         b.rbox(w + 0.14, 0.2, d + 0.14, 0.05, c.rock[0], { x, y: 0.08, z, shade: 0.2 });
-        b.box(w, 0.06, d, night ? '#5b4a48' : '#8f6a48', { x, y: 0.2, z, shade: 0 });
+        b.box(w, 0.06, d, '#8f6a48', { x, y: 0.2, z, shade: 0 });
         for (let i = 0; i < 5; i++) {
           b.cone(0.05, 0.16, '#6c9a56', { x: x - 0.56 + i * 0.28, y: 0.3, z, rz: 0.3 }, 4);
           b.cone(0.05, 0.16, '#7fb06a', { x: x - 0.5 + i * 0.28, y: 0.3, z, rz: -0.3 }, 4);
@@ -1166,7 +1021,7 @@ function createScene(ctx) {
             const a = (k / 3) * Math.PI * 2 + i;
             b.ball(
               0.06,
-              night ? '#3f7a5c' : '#74b85f',
+              '#74b85f',
               {
                 x: -1.3 + i * 0.26 + Math.cos(a) * 0.055,
                 y: 0.035,
@@ -1197,9 +1052,9 @@ function createScene(ctx) {
         const glass = new THREE.Mesh(
           new THREE.CylinderGeometry(0.45, 0.45, 1.0, 14, 1, false, 0, Math.PI),
           new THREE.MeshBasicMaterial({
-            color: glow && lit ? '#ffe9ad' : '#d9f3ea',
+            color: glow ? '#ffe9ad' : '#d9f3ea',
             transparent: true,
-            opacity: glow && lit ? 0.8 : 0.42,
+            opacity: glow ? 0.8 : 0.42,
             depthWrite: false,
             side: THREE.DoubleSide,
           }),
@@ -1228,7 +1083,7 @@ function createScene(ctx) {
             gx,
             0.4,
             gz + 0.2,
-            lit ? 2.2 : 1.2,
+            2.2,
           );
       }
       if (level >= 4) {
@@ -1236,7 +1091,7 @@ function createScene(ctx) {
         b.torus(0.42, 0.045, c.round[1][1], { x: 0.28, y: 0.04, z: 0.95, shade: 0 }, Math.PI);
         for (let i = 0; i < 7; i++) {
           const a = (i / 6) * Math.PI;
-          (night ? b : g).ball(
+          b.ball(
             0.065,
             i % 2 ? '#ff9fb2' : '#ffffff',
             { x: 0.28 + Math.cos(a) * 0.42, y: 0.04 + Math.sin(a) * 0.42, z: 0.99 },
@@ -1253,9 +1108,9 @@ function createScene(ctx) {
           row = Math.floor(i / 12);
         const x = -1.38 + col * 0.25 + (row % 2) * 0.1,
           z = (bed ? -0.3 : 0.55) + (row - 0.5) * 0.24 + (i % 3) * 0.03;
-        flower(b, g, night, x, 0.2, z, FLOWERS[i % 5], 1.1);
+        flower(b, x, 0.2, z, FLOWERS[i % 5], 1.1);
       }
-      if (decor === 'lantern') lantern(b, g, grp, true, 0.3, 0, -0.55, 1.0, night ? 1.6 : 1.1);
+      if (decor === 'lantern') lantern(b, g, grp, 0.3, 0, -0.55, 1.0, 1.6);
       if (decor === 'stars')
         [
           [-1.0, 1.75, 0.2],
@@ -1287,7 +1142,7 @@ function createScene(ctx) {
           [-0.25, 0.55],
         ]) {
           s.cylinder(0.17, 0.17, 0.01, '#bfe7f2', { x, y: 0.235, z, sz: 0.7 }, 10);
-          (night ? b : g).ball(0.04, '#7fc4d8', { x, y: 0.46, z, sy: 1.5 }, 5);
+          b.ball(0.04, '#7fc4d8', { x, y: 0.46, z, sy: 1.5 }, 5);
         }
     });
   }
@@ -1339,32 +1194,25 @@ function createScene(ctx) {
   }
 
   function update(snap) {
-    const pal = ctx.palette(snap.hour);
-    const key = pal.time;
     const previous = snapshot;
     snapshot = snap;
     if (!places) {
       places = Object.fromEntries(ORDER.map((k) => [k, destinationPosition(snap.destinations[k])]));
       terrain = createTerrain(places);
     }
-    if (key !== landKey) {
-      if (land) {
-        world.remove(land);
-        disposeTree(land, shared);
-        textures.release('island:');
-      }
-      landKey = key;
-      gardenKey = '';
-      land = buildLand(snap);
+    if (!land) {
+      land = buildLand();
       world.add(land);
+      lampCount = lamps.length;
     }
-    const wanted = JSON.stringify([key, snap.garden]);
+    const wanted = JSON.stringify(snap.garden);
     if (wanted !== gardenKey) {
       if (garden) {
         world.remove(garden);
         disposeTree(garden, shared);
       }
       gardenKey = wanted;
+      lamps.length = lampCount;
       garden = buildGarden(snap);
       buildings.garden = garden;
       world.add(garden);
@@ -1381,6 +1229,14 @@ function createScene(ctx) {
       if (at) companion.group.position.copy(at);
     }
     companion.setExpr(snap.pet.expr);
+    powder.value = snap.snow ? 0.84 : 0;
+    if (!previous) lastTap = snap.tap.serial;
+    if (lastTap !== snap.tap.serial) {
+      lastTap = snap.tap.serial;
+      ducks.tap(snap.tap.id, clock);
+      if (snap.tap.complete) sky.wish(clock);
+    }
+    landKey = sky.update(snapshot, camera, clock, 0);
     if (previous && previous.destination !== snap.destination && !reducedMotion) {
       // Stroll to the newly chosen place while the view glides after it (about 0.8s).
       const from = { x: companion.group.position.x, z: companion.group.position.z },
@@ -1425,10 +1281,18 @@ function createScene(ctx) {
     update,
     tick(dt) {
       clock += dt;
+      landKey = sky.update(snapshot, camera, clock, dt);
       for (const animate of animated) animate(clock);
       for (const animate of gardenAnimated) animate(clock);
       if (companion) companion.tick(clock);
       layout();
+    },
+    render(renderer) {
+      if (!snapshot) return;
+      const dx = camera.position.x - setup.target[0];
+      const yaw = Math.atan2(dx, camera.position.z - setup.target[2]);
+      ducks.move(clock, yaw);
+      renderer.render(scene, camera);
     },
     busy() {
       const t = now();
@@ -1461,10 +1325,11 @@ function createScene(ctx) {
             y: H(places[k].x, places[k].z) + PIN_LIFT[k],
             z: places[k].z + world.position.z,
             size: 1,
-          }))
+          })).concat(ducks.anchors(world.position))
         : [],
     describe: () => ({
       time: landKey,
+      sky: sky?.info(),
       destination: snapshot ? snapshot.destination : null,
       garden: snapshot ? snapshot.garden : null,
       flowers: snapshot

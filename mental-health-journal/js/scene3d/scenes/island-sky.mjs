@@ -1,0 +1,295 @@
+import { rng } from '../../art/math.mjs';
+import { localSky, phase, shade, skyHour } from '../island-clock.mjs';
+import { LAKE_EXTENT, paintLake } from './island-paint.mjs';
+
+// A shared mask for the waterfront and its reflection. Red is distance haze,
+// green is window light. The skyline has two layers, the CN Tower and the dome.
+function waterfront(g, width, height) {
+  const random = rng(906);
+  g.scale(width / 1600, height / 200);
+  const ellipse = (x, y, w, h) => {
+    g.beginPath();
+    g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  for (let layer = 0; layer < 2; layer++) {
+    const colour = layer ? '#360000' : '#ac0000';
+    for (let x = 0; x < 1600; ) {
+      const w = 9 + Math.floor(24 * random());
+      const peak =
+        Math.exp(-(((x - 412) / 133) ** 2)) + 0.64 * Math.exp(-(((x - 1175) / 140) ** 2));
+      const h = (14 + peak * 104) * (0.34 + random() * 0.66) * (layer ? 0.72 : 1);
+      g.fillStyle = colour;
+      g.fillRect(x, 200 - h, w, h);
+      g.fillRect(x + 4, 195 - h, w * 0.45, 6);
+      if (random() < 0.23) g.fillRect(x + 6, 187 - h, 1.4, 10);
+      g.fillStyle = '#f0ff00';
+      for (let y = 196; y > 204 - h; y -= 5)
+        for (let i = x + 3; i < x + w - 2; i += 5) if (random() < 0.32) g.fillRect(i, y, 2.3, 2);
+      x += w + random() * 4;
+    }
+  }
+  g.fillStyle = '#210000';
+  g.fill(new Path2D('M235 200L245 72L248 18L251 72L261 200Z'));
+  ellipse(248, 70, 17, 8);
+  ellipse(248, 40, 5, 3);
+  ellipse(177, 194, 52, 24);
+  g.fillStyle = '#fffa00';
+  g.fillRect(232, 68, 32, 3);
+  ellipse(248, 18, 2, 2);
+  g.fillStyle = '#0b0000';
+  for (let x = 0; x < 1600; x += 6) ellipse(x, 200, 10, 3 + random() * 8);
+  g.fillRect(0, 197, 1600, 3);
+}
+
+const lakeVertex = `
+ varying vec4 clip;
+ varying vec2 shore;
+ void main(){
+   gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+   clip = gl_Position;
+   shore = uv;
+ }
+`;
+
+// Both halves of the panorama use the same sky function. Animated wavelets
+// distort its reflection, which fades into the hand-painted shallows.
+const lakeFragment = `
+ varying vec4 clip;
+ varying vec2 shore;
+ uniform sampler2D daylight,midnight,city;
+ uniform float time,night,dusk,aspect,aurora,yaw,wish;
+ float hash(vec2 p){
+   vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+   q+=dot(q,q.yzx+33.33);
+   return fract((q.x+q.y)*q.z);
+ }
+ float noise(vec2 p){
+   vec2 f=fract(p); f=f*f*(3.-2.*f);
+   vec2 i=floor(p);
+   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+              mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+ }
+ vec3 tone(vec3 day,vec3 sunset,vec3 dark){
+   return day*(1.-dusk-night)+sunset*dusk+dark*night;
+ }
+ vec3 curtain(float x,float y,float offset){
+   float t=time*.16+offset;
+   float a=x*9.+t;
+   float ridge=.42+.13*sin(a)+.086*sin(1.7*a-t*1.6)+.063*sin(a*3.+t);
+   float h=y-ridge-offset*.12;
+   float beam=noise(vec2(x*157.+sin(a)*3.,t))*.42+.46;
+   beam+=.17*noise(vec2(x*495.+t,t));
+   float veil=exp(-abs(h)*3.9)*smoothstep(-.07,.012,h)*beam;
+   vec3 c=mix(vec3(.06,1.,.69),vec3(.51,.21,.99),smoothstep(.0,.36,h+offset*.12));
+   return c*veil*(.73+.27*cos(13.*x+t));
+ }
+ vec3 sky(vec2 p){
+   float x=p.x;
+   float h=p.y;
+   vec3 air=tone(vec3(.99,.94,.81),vec3(1.,.77,.48),vec3(.23,.42,.58));
+   vec3 top=tone(vec3(.25,.69,.94),vec3(.31,.27,.61),vec3(.035,.064,.21));
+   vec3 c=mix(air,top,pow(clamp(h,0.,1.),.68));
+   float wisps=noise(vec2(x*6.-time*.009,h*4.))*.75+noise(vec2(x*19.,h*10.))*.25;
+   c+=(1.-night)*smoothstep(.54,.78,wisps)*.24;
+   vec2 grid=vec2(x*65.,h*11.);
+   float seed=hash(floor(grid));
+   vec2 star=fract(grid)-.5;
+   c+=night*step(.75,seed)*(.73+.23*sin(time*1.8+seed*96.))
+      *(1.-smoothstep(.0,.105,length(star)))*vec3(.85,.95,1.);
+   if(aurora>.001) c+=aurora*(curtain(x,h,0.)*.95+curtain(1.-x,h,2.4)*.75);
+   vec2 sun=vec2((x-.812)*aspect/(.21*.86),h-(.65-.37*dusk));
+   float r=length(sun);
+   vec3 shine=tone(vec3(1.,.8,.42),vec3(1.,.39,.09),vec3(.67,.82,1.));
+   c+=shine*(.4*exp(-r*5.)+.13*exp(-r*1.6));
+   float disc=1.-smoothstep(.124,.137,r);
+   disc*=1.-night*(1.-smoothstep(.105,.12,length(sun-vec2(.053,.052))));
+   c=mix(c,vec3(1.,.98,.82),disc);
+   if(wish>=0. && wish<1.){
+     vec2 d=vec2(x-.86+wish*.71,h-.94+wish*.66);
+     float tail=d.y-d.x*.93;
+     c+=vec3(1.,.83,.49)*exp(-abs(tail)*65.-abs(d.x)*14.)*smoothstep(-.012,.0,d.x);
+     c+=vec3(1.,.95,.72)*exp(-length(d*vec2(5.,1.))*18.);
+   }
+   vec4 mask=texture2D(city,vec2(x,h));
+   vec3 silhouette=tone(vec3(.22,.47,.56),vec3(.31,.23,.42),vec3(.055,.10,.24));
+   vec3 buildings=mix(silhouette,air,mask.r*.54);
+   buildings+=mask.g*vec3(1.,.67,.24)*(.12+.73*night+.5*dusk);
+   return mix(c,buildings,mask.a);
+ }
+ void main(){
+   vec2 uv=clip.xy/clip.w*.5+.5;
+   float x=(uv.x-.5)*.86+.5+yaw;
+   float depth=.79-uv.y;
+   if(depth<0.){
+     gl_FragColor=vec4(sky(vec2(x,-depth/.21)),1.);
+     return;
+   }
+   float ripple=noise(vec2(x*21.+time*.23,depth*210.-time*.64))-.5;
+   float chop=noise(vec2(x*48.-time*.3,depth*416.+time*.62))-.5;
+   vec2 reflected=vec2(x+ripple*(.023+.09*depth),abs(depth*5.5+chop*.084));
+   vec3 reflection=depth<.37?sky(reflected):vec3(.0);
+   vec3 water=mix(texture2D(daylight,shore).rgb,texture2D(midnight,shore).rgb,night);
+   water=pow(max(water,vec3(.0)),vec3(.4545));
+   water=mix(water,vec3(.38,.29,.53),dusk*.55);
+   float falloff=exp(-depth*6.8)*(1.-smoothstep(.22,.37,depth));
+   vec3 col=mix(water,reflection,falloff*(.81+.21*ripple));
+   float path=exp(-abs(x-.812+ripple*.06)*30.);
+   col+=vec3(1.,.81,.54)*path*(.14+smoothstep(.03,.46,chop)*.65)*exp(-depth*3.7);
+   col+=vec3(.53,.93,1.)*smoothstep(.34,.52,chop)*(.13+.14*falloff);
+   gl_FragColor=vec4(col,1.);
+ }
+`;
+
+function snowfall(THREE, uniforms) {
+  const random = rng(1226),
+    flakes = [];
+  for (let i = 0; i < 960; i++) flakes.push(random() * 24 - 12, random() * 15, random() * 21 - 12);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(flakes, 3));
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+   uniform float time,pixel;
+   varying float alpha;
+   void main(){
+     float seed=fract(position.x*6.17+position.z*.87);
+     vec3 p=position;
+     p.y=mod(p.y-time*(.64+seed*.94),15.)-.32;
+     p.x+=.72*sin(time*.64+seed*9.)+.38*sin(p.y*1.3+time*.35);
+     p.z+=.38*sin(1.4*time+position.y);
+     vec4 view=modelViewMatrix*vec4(p,1.);
+     gl_Position=projectionMatrix*view;
+     gl_PointSize=pixel*clamp((22.+seed*58.)/max(1.,-view.z),1.2,6.);
+     alpha=(.52+.43*seed)*smoothstep(-.3,.28,p.y);
+   }`,
+    fragmentShader: `
+   varying float alpha;
+   void main(){
+     float r=length(gl_PointCoord-.5);
+     gl_FragColor=vec4(.94,.99,1.,alpha*(1.-smoothstep(.13,.5,r)));
+   }`,
+  });
+  const snow = new THREE.Points(geometry, material);
+  snow.frustumCulled = false;
+  snow.renderOrder = 6;
+  return snow;
+}
+
+// Add snow only on upward-facing surfaces, without per-tree meshes.
+function frost(material, amount) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.powder = amount;
+    shader.vertexShader =
+      'varying float up;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n up=normalize(mat3(modelMatrix)*normal).y;',
+      );
+    shader.fragmentShader =
+      'varying float up; uniform float powder;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.89,1.),powder*smoothstep(.49,.92,up));`,
+      );
+  };
+}
+
+function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
+  const { THREE, reducedMotion } = ctx;
+  const map = (time) =>
+    textures.canvasTexture('island:lake:' + time, 1024, 1024, (g, w, h) =>
+      paintLake(g, w, h, { terrain, time }),
+    );
+  const city = textures.canvasTexture('island:city', 2048, 256, waterfront);
+  city.colorSpace = THREE.NoColorSpace;
+  const uniforms = {
+    daylight: { value: map('day') },
+    midnight: { value: map('night') },
+    city: { value: city },
+    aspect: { value: 1.5 },
+    pixel: { value: ctx.renderer.getPixelRatio() },
+    time: { value: 0 },
+    night: { value: 0 },
+    dusk: { value: 0 },
+    aurora: { value: 0 },
+    yaw: { value: 0 },
+    wish: { value: -1 },
+  };
+  const geometry = new THREE.PlaneGeometry(280, 280);
+  const uv = geometry.attributes.uv;
+  const remap = (v) => ((v - 0.5) * 280) / LAKE_EXTENT + 0.5;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, remap(uv.getX(i)), remap(uv.getY(i)));
+  const lake = new THREE.Mesh(
+    geometry,
+    new THREE.ShaderMaterial({ uniforms, vertexShader: lakeVertex, fragmentShader: lakeFragment }),
+  );
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.y = -0.34;
+  const snow = snowfall(THREE, uniforms);
+  const tones = (a, b, c) => [a, b, c].map((v) => new THREE.Color(v));
+  const air = tones('#fff9eb', '#ffd2bf', '#95b8ff'),
+    bounce = tones('#89bf9f', '#be9687', '#384468'),
+    beam = tones('#ffe9c2', '#ff995a', '#adbaff');
+  let mode, start, level, actual, lastPhase;
+  let checked = -Infinity;
+  let wishAt = -Infinity;
+  function update(snap, camera, t, dt) {
+    if (mode !== snap.mode) {
+      mode = snap.mode;
+      start = performance.now();
+      checked = -Infinity;
+    }
+    if (mode === 'auto' && (t - checked >= 1 || dt === 0)) {
+      actual = localSky().hour;
+      checked = t;
+    }
+    const hour = skyHour(mode, actual, (performance.now() - start) / 1000);
+    const target = shade(hour);
+    if (level === undefined || reducedMotion) level = target;
+    else level += (target - level) * (1 - Math.exp(-dt * 2.5));
+    const night = Math.max(0, level - 1),
+      dusk = 1 - Math.abs(level - 1);
+    const lit = Math.min(1, Math.max(0, (level - 0.36) * 0.88));
+    const colour = (dest, [a, b, c]) => dest.copy(a).lerp(b, Math.min(1, level)).lerp(c, night);
+    colour(hemisphere.color, air);
+    colour(hemisphere.groundColor, bounce);
+    colour(sun.color, beam);
+    hemisphere.intensity = 1.53 - night * 0.81;
+    sun.intensity = 2.1 - dusk * 0.53 - night * 1.54;
+    sun.position.set(6 - 10 * night, 9 - 5 * dusk, 6);
+    for (const [i, light] of lamps.entries()) {
+      const strength = Math.max(0, Math.min(1, lit * 1.42 - (i % 5) * 0.1));
+      if (light.isLight) light.intensity = strength * light.userData.power;
+      else light.material.opacity = strength;
+    }
+    uniforms.night.value = night;
+    uniforms.dusk.value = dusk;
+    uniforms.aurora.value = snap.aurora ? night : 0;
+    uniforms.aspect.value = camera.aspect;
+    uniforms.yaw.value = camera.rotation.y * 0.125;
+    uniforms.time.value = t;
+    uniforms.wish.value = t - wishAt < 3 ? (reducedMotion ? 0.5 : (t - wishAt) / 3) : -1;
+    snow.visible = snap.snow;
+    const current = phase(hour);
+    if (lastPhase !== current || dt === 0) snap.onPhase(current);
+    lastPhase = current;
+    return current;
+  }
+  return {
+    lake,
+    snow,
+    update,
+    wish: (t) => (wishAt = t),
+    info: () => ({
+      light: level,
+      snow: snow.visible,
+      aurora: uniforms.aurora.value,
+      wish: uniforms.wish.value,
+    }),
+  };
+}
+export { createSky, frost };

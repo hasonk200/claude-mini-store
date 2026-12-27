@@ -1,0 +1,61 @@
+import { createBuilder } from '../props.mjs';
+
+// A single batched mesh and wake per bird. Stay on the near side when orbiting.
+function createDucks(THREE, land, material) {
+  const birds = [
+    [-8.08, -1.6, '#fff6df', '#fff6df', '#dfd1be'],
+    [8.12, -2.8, '#b87b47', '#278579', '#665952'],
+    [-6.72, 4.35, '#ffba32', '#ffda4e', '#f49621'],
+  ].map(([x, z, body, head, wing], i) => {
+    const b = createBuilder(THREE);
+    b.ball(0.42, body, { y: 0.16, sy: 0.75, sz: 1.36 }, 9);
+    b.ball(0.32, head, { y: 0.56, z: 0.25 }, 9);
+    b.ball(0.19, '#ff8421', { y: 0.51, z: 0.56, sy: 0.42, sz: 0.92 }, 6);
+    b.cone(0.19, 0.4, body, { y: 0.32, z: -0.49, rx: -1 }, 6);
+    for (const side of [-1, 1]) {
+      b.ball(0.054, '#1c182a', { x: side * 0.21, y: 0.63, z: 0.479 }, 5);
+      b.ball(0.21, wing, { x: side * 0.34, y: 0.2, sy: 0.79, sz: 1.62, rx: 0.24 }, 6);
+    }
+    const duck = b.build(material);
+    const wake = new THREE.Mesh(
+      new THREE.RingGeometry(0.66, 0.693, 26),
+      new THREE.MeshBasicMaterial({ color: '#cafbff', transparent: true, depthWrite: false }),
+    );
+    wake.rotation.x = -Math.PI / 2;
+    land.add(duck, wake);
+    return { x, z, duck, wake, side: i === 1 ? -1 : 1, tapped: -Infinity };
+  });
+  function move(t, yaw) {
+    const a = Math.cos(yaw),
+      b = Math.sin(yaw);
+    birds.forEach(({ x, z, duck, wake, side, tapped }, i) => {
+      const u = x + 0.32 * Math.sin(t * 0.45 + i),
+        v = z + 0.23 * Math.cos(t * 0.74 + i);
+      const jump = Math.max(0, 1 - (t - tapped) / 1.1),
+        arc = Math.sin(Math.PI * jump);
+      const h = -0.29 + arc * 0.58 + 0.028 * Math.sin(3 * t + i);
+      duck.position.set(u * a + v * b, h, v * a - u * b);
+      const turn = 0.84 + 0.32 * Math.sin(t * 0.79 + i) + jump * 2 * Math.PI;
+      duck.rotation.set(-0.24 * arc, yaw + side * turn, 0.05 * Math.sin(t * 2 + i));
+      wake.position.copy(duck.position);
+      wake.position.y = -0.326;
+      const spread = jump > 0 ? 1 - jump : (0.3 * t + i * 0.4) % 1;
+      wake.scale.setScalar(0.83 + spread * 0.88);
+      wake.material.opacity = (1 - spread) * 0.76;
+    });
+  }
+  return {
+    move,
+    tap: (id, t) => (birds[id].tapped = t),
+    anchors: (offset) =>
+      birds.map(({ duck }, i) => ({
+        selector: '[data-duck="' + i + '"]',
+        kind: 'pin',
+        x: duck.position.x + offset.x,
+        y: duck.position.y + 0.35,
+        z: duck.position.z + offset.z,
+        size: 1,
+      })),
+  };
+}
+export { createDucks };
