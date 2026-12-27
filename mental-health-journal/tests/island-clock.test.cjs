@@ -25,6 +25,7 @@ test('duck targets stay inside the map at the limits of the orbit', async () => 
   const { projectPoint } = await import('../js/scene3d/overlay.mjs');
   const scene = createScene({ THREE, reducedMotion: true });
   const birds = createDucks(THREE, new THREE.Group(), new THREE.MeshBasicMaterial());
+  const shadows = Array.from({ length: 3 }, () => new THREE.Vector3());
   const { camera, cameraSetup } = scene;
   for (const [width, height] of [
     [288, 288],
@@ -44,8 +45,10 @@ test('duck targets stay inside the map at the limits of the orbit', async () => 
         for (const place of Object.values(DESTINATIONS)) {
           const offset = focusOffset(destinationPosition(place), camera.aspect);
           for (let t = 0; t < 27; t += 0.5) {
-            birds.move(t, (yaw * Math.PI) / 180);
-            for (const point of birds.anchors(offset)) {
+            birds.move(t, (yaw * Math.PI) / 180, shadows);
+            for (const [id, point] of birds.anchors(offset).entries()) {
+              assert.equal(shadows[id].x + offset.x, point.x);
+              assert.equal(shadows[id].y + offset.z, point.z);
               const { x, y } = projectPoint(THREE, camera, point, width, height);
               assert.ok(Math.min(x, width - x, y, height - y) >= margin, point.selector);
             }

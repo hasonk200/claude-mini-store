@@ -280,7 +280,9 @@ function createScene(ctx) {
       const evergreen = random() < (z < -1 ? 0.78 : 0.45);
       // Trees nearer the viewer are kept small so they do not hide what is behind them.
       const size = (0.72 + random() * 0.36) * (z > 2 ? 0.8 : 1);
-      trees.push({ x, z, s: size, evergreen, tint: trees.length });
+      // Keep the foreground canopy below a visiting companion's face.
+      const inFront = waiting.some((w) => z > w.z && z < w.z + 2.6 && Math.abs(x - w.x) < 0.96);
+      trees.push({ x, z, s: inFront ? size * 0.52 : size, evergreen, tint: trees.length });
     }
     const lights = [
       [places.home.x + 0.3, places.home.z + 1.2, 2.2],
@@ -1020,7 +1022,8 @@ function createScene(ctx) {
         );
       tree(-1.75, -0.75, 1.0, c.round[1]);
       if (level >= 1) {
-        tree(1.55, -0.95, 1.1, c.round[0], 2);
+        // Keep the cottage path visible as the garden fills in.
+        tree(1.23, -0.8, 0.54, c.round[0], 2);
         // 三葉草小徑: clover along the little path.
         for (let i = 0; i < 7; i++)
           for (let k = 0; k < 3; k++) {
@@ -1230,7 +1233,7 @@ function createScene(ctx) {
         companion.dispose();
       }
       companion = createPet3D(THREE, snap.pet, { materials, textures, reducedMotion });
-      companion.group.scale.setScalar(0.8);
+      companion.group.scale.setScalar(1.04);
       world.add(companion.group);
       if (at) companion.group.position.copy(at);
     }
@@ -1299,7 +1302,7 @@ function createScene(ctx) {
       const yaw = Math.atan2(dx, camera.position.z - setup.target[2]);
       sky.view(camera.aspect, yaw);
       powder.value = sky.cover() * 0.84;
-      ducks.move(clock, yaw);
+      ducks.move(clock, yaw, sky.shadows);
       renderer.render(scene, camera);
     },
     // The DOM buttons are separate from the artwork. Render once just before

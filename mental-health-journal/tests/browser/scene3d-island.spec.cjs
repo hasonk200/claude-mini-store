@@ -50,11 +50,19 @@ test('the accelerated clock changes the light on the same canvas and respects re
   await page.locator('[data-world-time=night]').click();
   await expect.poll(async () => (await sky(page)).light, { timeout: 15000 }).toBeGreaterThan(1.5);
   expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
+  // Compare only the 3D artwork. The floating companion and translucent DOM
+  // labels are composited separately and can round differently on Windows.
+  await page.locator('#island-pins').click();
+  await page.addStyleTag({ content: '#buddy { visibility: hidden }' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('[data-world-time=cycle]')).toBeHidden();
   // Rebuilding the still scene can take several seconds on software WebGL.
   await expect.poll(async () => (await sky(page)).light, { timeout: 20000 }).toBe(2);
   const stage = page.locator('#island-world canvas');
+  // The new light value is set before the browser composites the rebuilt canvas.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   const first = await stage.screenshot();
   await page.waitForTimeout(800);
   expect(first.equals(await stage.screenshot())).toBe(true);

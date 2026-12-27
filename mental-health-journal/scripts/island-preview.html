@@ -63,9 +63,9 @@ renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
 const canvas=renderer.domElement;world.prepend(canvas);
 const media=matchMedia('(prefers-reduced-motion:reduce)');
 const reducedMotion=media.matches;
-let paused=false,loop;
+let paused=false,pausedAt=0,held=0,loop;
 const scene=createScene({THREE,renderer,reducedMotion,requestRender:()=>loop?.requestRender()});
-const snap={mode:'night',snow:true,aurora:true,tap:{serial:0},destination:'home',destinations:DESTINATIONS,
+const snap={cycleTime:()=> (paused ? pausedAt : performance.now())-held,mode:'night',snow:true,aurora:true,tap:{serial:0},destination:'home',destinations:DESTINATIONS,
  garden:{level:4,decor:'flowers',watered:true},pet:{id:'companion',sp:'cat',color:'milktea',stage:2,expr:'happy',acc:'scarf'},
  onPhase(value){
    world.dataset.time=value;
@@ -93,6 +93,9 @@ loop=createLoop({render,tick:dt=>{if(!paused)scene.tick(dt)},busy:()=>!paused&&s
 orbit.addEventListener('change',()=>loop.requestRender());
 forwardClicks(canvas,()=>scene,()=>world);
 function pause(value){
+ if(value===paused)return;
+ if(value)pausedAt=performance.now();
+ else held+=performance.now()-pausedAt;
  paused=value;
  const label=value?'繼續':'暫停';
  $('#pause span').textContent=label;

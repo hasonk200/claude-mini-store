@@ -25,7 +25,7 @@ function createDucks(THREE, land, material) {
     land.add(duck, wake);
     return { x, z, duck, wake, side: i === 1 ? -1 : 1, tapped: -Infinity };
   });
-  function move(t, yaw) {
+  function move(t, yaw, shadows) {
     const a = Math.cos(yaw),
       b = Math.sin(yaw);
     birds.forEach(({ x, z, duck, wake, side, tapped }, i) => {
@@ -35,6 +35,7 @@ function createDucks(THREE, land, material) {
         arc = Math.sin(Math.PI * jump);
       const h = -0.29 + arc * 0.58 + 0.028 * Math.sin(3 * t + i);
       duck.position.set(u * a + v * b, h, v * a - u * b);
+      shadows[i].set(duck.position.x, duck.position.z, arc);
       const turn = 0.84 + 0.32 * Math.sin(t * 0.79 + i) + jump * 2 * Math.PI;
       duck.rotation.set(-0.24 * arc, yaw + side * turn, 0.05 * Math.sin(t * 2 + i));
       wake.position.copy(duck.position);

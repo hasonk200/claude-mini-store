@@ -62,6 +62,8 @@ const lakeFragment = `
  varying vec4 clip;
  varying vec2 shore;
  uniform sampler2D daylight,midnight,city;
+ uniform vec3 visitors[3];
+ uniform vec2 towardCamera;
  uniform float time,night,dusk,aspect,aurora,yaw,wish;
  float hash(vec2 p){
    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -135,12 +137,32 @@ const lakeFragment = `
    vec3 reflection=depth<.37?sky(reflected):vec3(.0);
    vec3 water=mix(texture2D(daylight,shore).rgb,texture2D(midnight,shore).rgb,night);
    water=pow(max(water,vec3(.0)),vec3(.4545));
-   water=mix(water,vec3(.38,.29,.53),dusk*.55);
+   water=mix(water,mix(vec3(.94,.55,.41),vec3(.34,.24,.48),smoothstep(.04,.5,depth)),dusk*.63);
    float falloff=exp(-depth*6.8)*(1.-smoothstep(.22,.37,depth));
    vec3 col=mix(water,reflection,falloff*(.81+.21*ripple));
    float path=exp(-abs(x-.812+ripple*.06)*30.);
    col+=vec3(1.,.81,.54)*path*(.14+smoothstep(.03,.46,chop)*.65)*exp(-depth*3.7);
    col+=vec3(.53,.93,1.)*smoothstep(.34,.52,chop)*(.13+.14*falloff);
+   // Ripples, contact shade and a broken reflection follow each swimming bird.
+   vec2 local=(shore-.5)*vec2(${LAKE_EXTENT}.0,-${LAKE_EXTENT}.0);
+   for(int i=0;i<3;i++){
+     vec2 delta=local-visitors[i].xy;
+     float d2=dot(delta,delta);
+     if(d2<2.56){
+       float lift=visitors[i].z;
+       float radius=sqrt(d2);
+       float soft=1.-smoothstep(.02,.55+lift*.28,d2);
+       col*=1.-soft*(.42-lift*.21);
+       float ring=sin(radius*21.-time*4.+float(i)*1.7+chop*.87);
+       col+=vec3(.59,.87,1.)*smoothstep(.68,1.,ring)*.18
+         *smoothstep(.45,.64,radius)*(1.-smoothstep(.65,1.55,radius));
+       vec3 plumage=i==0?vec3(.99,.92,.81):(i==1?vec3(.15,.49,.42):vec3(1.,.64,.12));
+       vec2 reflectedBird=delta-towardCamera*(.38+lift*.55);
+       reflectedBird.x+=ripple*.24;
+       float shimmer=1.-smoothstep(.01,.28,dot(reflectedBird,reflectedBird));
+       col=mix(col,plumage,.29*shimmer*(.74+chop));
+     }
+   }
    gl_FragColor=vec4(col,1.);
  }
 `;
@@ -217,6 +239,8 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     daylight: { value: map('day') },
     midnight: { value: map('night') },
     city: { value: city },
+    towardCamera: { value: new THREE.Vector2() },
+    visitors: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) },
     aspect: { value: 1.5 },
     pixel: { value: ctx.renderer.getPixelRatio() },
     time: { value: 0 },
@@ -247,16 +271,18 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
   let checked = -Infinity;
   let wishAt = -Infinity;
   function update(snap, t, dt) {
+    // The portable viewer can pause the day without advancing while it is still.
+    const now = snap.cycleTime ? snap.cycleTime() : performance.now();
     if (mode !== snap.mode) {
       mode = snap.mode;
-      start = performance.now();
+      start = now;
       checked = -Infinity;
     }
     if (mode === 'auto' && (t - checked >= 1 || dt === 0)) {
       actual = localSky().hour;
       checked = t;
     }
-    const hour = skyHour(mode, actual, (performance.now() - start) / 1000);
+    const hour = skyHour(mode, actual, (now - start) / 1000);
     const target = shade(hour);
     if (level === undefined || reducedMotion) level = target;
     else level += (target - level) * (1 - Math.exp(-dt * 2.5));
@@ -299,11 +325,13 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
   }
   return {
     lake,
+    shadows: uniforms.visitors.value,
     snow,
     update,
     view(aspect, yaw) {
       uniforms.aspect.value = aspect;
       uniforms.yaw.value = yaw * 0.125;
+      uniforms.towardCamera.value.set(Math.sin(yaw), Math.cos(yaw));
       uniforms.pixel.value = ctx.renderer.getPixelRatio();
     },
     wish: (t) => (wishAt = t),
