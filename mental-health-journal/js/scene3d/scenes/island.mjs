@@ -1229,14 +1229,13 @@ function createScene(ctx) {
       if (at) companion.group.position.copy(at);
     }
     companion.setExpr(snap.pet.expr);
-    powder.value = snap.snow ? 0.84 : 0;
     if (!previous) lastTap = snap.tap.serial;
     if (lastTap !== snap.tap.serial) {
       lastTap = snap.tap.serial;
       ducks.tap(snap.tap.id, clock);
       if (snap.tap.complete) sky.wish(clock);
     }
-    landKey = sky.update(snapshot, camera, clock, 0);
+    landKey = sky.update(snapshot, clock, 0);
     if (previous && previous.destination !== snap.destination && !reducedMotion) {
       // Stroll to the newly chosen place while the view glides after it (about 0.8s).
       const from = { x: companion.group.position.x, z: companion.group.position.z },
@@ -1281,7 +1280,7 @@ function createScene(ctx) {
     update,
     tick(dt) {
       clock += dt;
-      landKey = sky.update(snapshot, camera, clock, dt);
+      landKey = sky.update(snapshot, clock, dt);
       for (const animate of animated) animate(clock);
       for (const animate of gardenAnimated) animate(clock);
       if (companion) companion.tick(clock);
@@ -1291,6 +1290,8 @@ function createScene(ctx) {
       if (!snapshot) return;
       const dx = camera.position.x - setup.target[0];
       const yaw = Math.atan2(dx, camera.position.z - setup.target[2]);
+      sky.view(camera.aspect, yaw);
+      powder.value = sky.cover() * 0.84;
       ducks.move(clock, yaw);
       renderer.render(scene, camera);
     },

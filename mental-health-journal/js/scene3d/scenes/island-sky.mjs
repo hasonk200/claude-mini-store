@@ -12,20 +12,24 @@ function waterfront(g, width, height) {
     g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
     g.fill();
   };
+  const hill = (t) => Math.exp(-t * t);
   for (let layer = 0; layer < 2; layer++) {
     const colour = layer ? '#360000' : '#ac0000';
-    for (let x = 0; x < 1600; ) {
+    let x = 0;
+    while (x < 1600) {
       const w = 9 + Math.floor(24 * random());
-      const peak =
-        Math.exp(-(((x - 412) / 133) ** 2)) + 0.64 * Math.exp(-(((x - 1175) / 140) ** 2));
+      const peak = hill((x - 412) / 133) + 0.64 * hill((x - 1175) / 140);
       const h = (14 + peak * 104) * (0.34 + random() * 0.66) * (layer ? 0.72 : 1);
       g.fillStyle = colour;
       g.fillRect(x, 200 - h, w, h);
       g.fillRect(x + 4, 195 - h, w * 0.45, 6);
       if (random() < 0.23) g.fillRect(x + 6, 187 - h, 1.4, 10);
       g.fillStyle = '#f0ff00';
-      for (let y = 196; y > 204 - h; y -= 5)
-        for (let i = x + 3; i < x + w - 2; i += 5) if (random() < 0.32) g.fillRect(i, y, 2.3, 2);
+      for (let y = 196; y > 204 - h; y -= 5) {
+        for (let i = x + 3; i < x + w - 2; i += 5) {
+          if (random() < 0.32) g.fillRect(i, y, 2.3, 2);
+        }
+      }
       x += w + random() * 4;
     }
   }
@@ -144,7 +148,9 @@ const lakeFragment = `
 function snowfall(THREE, uniforms) {
   const random = rng(1226),
     flakes = [];
-  for (let i = 0; i < 960; i++) flakes.push(random() * 24 - 12, random() * 15, random() * 21 - 12);
+  for (let i = 0; i < 960; i++) {
+    flakes.push(random() * 24 - 12, random() * 15, random() * 21 - 12);
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(flakes, 3));
   const material = new THREE.ShaderMaterial({
@@ -167,9 +173,10 @@ function snowfall(THREE, uniforms) {
    }`,
     fragmentShader: `
    varying float alpha;
+   uniform float snowAmount;
    void main(){
      float r=length(gl_PointCoord-.5);
-     gl_FragColor=vec4(.94,.99,1.,alpha*(1.-smoothstep(.13,.5,r)));
+     gl_FragColor=vec4(.94,.99,1.,snowAmount*alpha*(1.-smoothstep(.13,.5,r)));
    }`,
   });
   const snow = new THREE.Points(geometry, material);
@@ -213,6 +220,7 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     aspect: { value: 1.5 },
     pixel: { value: ctx.renderer.getPixelRatio() },
     time: { value: 0 },
+    snowAmount: { value: 0 },
     night: { value: 0 },
     dusk: { value: 0 },
     aurora: { value: 0 },
@@ -235,9 +243,10 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     bounce = tones('#89bf9f', '#be9687', '#384468'),
     beam = tones('#ffe9c2', '#ff995a', '#adbaff');
   let mode, start, level, actual, lastPhase;
+  let snowCover;
   let checked = -Infinity;
   let wishAt = -Infinity;
-  function update(snap, camera, t, dt) {
+  function update(snap, t, dt) {
     if (mode !== snap.mode) {
       mode = snap.mode;
       start = performance.now();
@@ -254,7 +263,11 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     const night = Math.max(0, level - 1),
       dusk = 1 - Math.abs(level - 1);
     const lit = Math.min(1, Math.max(0, (level - 0.36) * 0.88));
-    const colour = (dest, [a, b, c]) => dest.copy(a).lerp(b, Math.min(1, level)).lerp(c, night);
+    const colour = (dest, [a, b, c]) => {
+      dest.copy(a);
+      dest.lerp(b, Math.min(1, level));
+      dest.lerp(c, night);
+    };
     colour(hemisphere.color, air);
     colour(hemisphere.groundColor, bounce);
     colour(sun.color, beam);
@@ -269,11 +282,16 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     uniforms.night.value = night;
     uniforms.dusk.value = dusk;
     uniforms.aurora.value = snap.aurora ? night : 0;
-    uniforms.aspect.value = camera.aspect;
-    uniforms.yaw.value = camera.rotation.y * 0.125;
+
     uniforms.time.value = t;
-    uniforms.wish.value = t - wishAt < 3 ? (reducedMotion ? 0.5 : (t - wishAt) / 3) : -1;
-    snow.visible = snap.snow;
+    const progress = (t - wishAt) / 3;
+    uniforms.wish.value = progress < 1 ? progress : -1;
+    if (reducedMotion && progress < 1) uniforms.wish.value = 0.5;
+    const cover = snap.snow ? 1 : 0;
+    if (snowCover === undefined || reducedMotion) snowCover = cover;
+    else snowCover += (cover - snowCover) * (1 - Math.exp(-dt * 2.2));
+    uniforms.snowAmount.value = Math.min(1, snowCover * 2);
+    snow.visible = snowCover > 0.005;
     const current = phase(hour);
     if (lastPhase !== current || dt === 0) snap.onPhase(current);
     lastPhase = current;
@@ -283,7 +301,13 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     lake,
     snow,
     update,
+    view(aspect, yaw) {
+      uniforms.aspect.value = aspect;
+      uniforms.yaw.value = yaw * 0.125;
+      uniforms.pixel.value = ctx.renderer.getPixelRatio();
+    },
     wish: (t) => (wishAt = t),
+    cover: () => snowCover,
     info: () => ({
       light: level,
       snow: snow.visible,

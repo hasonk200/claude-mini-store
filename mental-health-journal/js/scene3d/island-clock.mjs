@@ -20,9 +20,11 @@ function shade(hour) {
   return 2 * smooth((hour - 16.5) / 3);
 }
 function phase(hour) {
-  return hour < 6 || hour >= 19 ? 'night' : hour >= 17 || hour < 7 ? 'dusk' : 'day';
+  if (hour < 6 || hour >= 19) return 'night';
+  return hour >= 17 || hour < 7 ? 'dusk' : 'day';
 }
 function skyHour(mode, actual, elapsed) {
-  return mode === 'cycle' ? (13 + elapsed / 4) % 24 : presets[mode] ?? actual;
+  if (mode === 'cycle') return (13 + elapsed / 4) % 24;
+  return presets[mode] ?? actual;
 }
 export { localSky, phase, shade, skyHour };
