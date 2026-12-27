@@ -18,7 +18,17 @@ import {
   basin,
   conservatory,
 } from './island-craft.mjs';
-import { fir, canopy, meadow } from './island-landscape.mjs';
+import { branches, fir, canopy, meadow } from './island-landscape.mjs';
+import {
+  pools,
+  roseWindow,
+  greenhouseGlass,
+  tender,
+  gallery,
+  instrument,
+  details,
+  pennant,
+} from './island-details.mjs';
 import { createDucks } from './island-ducks.mjs';
 import { rng } from '../../art/math.mjs';
 
@@ -87,6 +97,7 @@ function createScene(ctx) {
     alphaTest: 0.36,
   });
   const powder = { value: 0 };
+  const footprint = { value: new THREE.Vector3(100, 100, 1) };
   frost(materials.leaf, powder);
   const scenery = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
   frost(scenery, powder);
@@ -346,7 +357,7 @@ function createScene(ctx) {
       trees.push({
         x,
         z,
-        s: size * (facade ? 0.39 : inFront ? 0.52 : 1),
+        s: size * (z > 3.38 && x < -1.56 && x > -3.79 ? 0.366 : facade ? 0.39 : inFront ? 0.52 : 1),
         evergreen,
         tint: trees.length,
       });
@@ -431,7 +442,16 @@ function createScene(ctx) {
     const groundGeometry = new THREE.BufferGeometry();
     groundGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     groundGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    groundGeometry.setIndex(index);
+    // The lake hides fully submerged cells, even at the orbit limits.
+    const dry = [];
+    for (let j = 0; j < index.length; j += 3) {
+      const a = index[j],
+        b = index[j + 1],
+        c = index[j + 2];
+      if (Math.max(positions[3 * a + 1], positions[3 * b + 1], positions[3 * c + 1]) > -0.34)
+        dry.push(a, b, c);
+    }
+    groundGeometry.setIndex(dry);
     groundGeometry.computeVertexNormals();
     const lawn = new THREE.Mesh(
       groundGeometry,
@@ -441,7 +461,7 @@ function createScene(ctx) {
         ),
       }),
     );
-    frost(lawn.material, powder);
+    frost(lawn.material, powder, footprint);
     group.add(lawn, meadow(THREE, textures, terrain, places, nearPath, powder, frost));
 
     /* ---- rocks: a tumbled shoreline, and outcrops on the terrace faces ---- */
@@ -474,6 +494,7 @@ function createScene(ctx) {
       if (t.evergreen) fir(THREE, B, t.x, H(t.x, t.z), t.z, t.s, t.tint, c.pine);
       else roundTree(B, c, t.x, t.z, t.s * 1.05, t.tint);
     }
+    group.add(branches(THREE, textures, trees, H, powder, frost));
     /* bushes and flowers that stand up out of the painted meadows */
     for (let i = 0; i < 60; i++) {
       const a = random() * Math.PI * 2,
@@ -500,9 +521,9 @@ function createScene(ctx) {
       for (const side of [-1, 1]) {
         b.rbox(0.3, 0.6, 0.3, 0.05, c.rock[0], { x: side * 0.78, y: 0.2, z: 0.15, shade: 0.25 });
         G.rbox(0.18, 0.2, 0.18, 0.04, '#ffe4a2', {
-          x: side * 0.78,
+          x: landing.x + side * 0.78,
           y: 0.6,
-          z: 0.15,
+          z: landing.z + 0.15,
           shade: 0,
         });
         b.cone(0.18, 0.12, '#5e5a4a', { x: side * 0.78, y: 0.76, z: 0.15, shade: 0 }, 6);
@@ -559,7 +580,7 @@ function createScene(ctx) {
         B.ball(0.03, '#ffe27a', { x, y: -0.23, z }, 4);
       }
     });
-    for (const a0 of [1.35, 0.6, 2.35, 3.3]) {
+    for (const a0 of [1.35, 2.35, 3.3]) {
       for (let i = 0; i < 6; i++) {
         const a = a0 + (i - 3) * 0.035,
           r = terrain.coast(a) + 0.28 + (i % 2) * 0.12;
@@ -595,6 +616,8 @@ function createScene(ctx) {
     // The tiled cottage faces the lower garden.
     buildings.home = piece({ ...places.home, ry: 0.33, s: 1.12 }, (b, g, s, grp) => {
       cottage(THREE, b, g);
+      roseWindow(THREE, textures, grp);
+      details(THREE, 'home', grp, scenery);
       /* fence, barrel, flowering bushes */
       for (let i = 0; i < 4; i++) {
         b.box(0.06, 0.36, 0.06, '#f6efe0', {
@@ -658,11 +681,11 @@ function createScene(ctx) {
 
     // 觀星書屋: a stone tower under a copper dome, a brass telescope watching the sky.
     buildings.library = piece({ ...places.library, ry: -0.3, s: 1.1 }, (b, g, s, grp) => {
-      observatory(THREE, b, g);
-      /* door with steps, round windows */
-      b.rbox(0.6, 0.96, 0.1, 0.26, c.rock[0], { y: 0.73, z: 0.97, shade: 0 });
-      b.rbox(0.46, 0.84, 0.12, 0.2, '#6b4a2e', { y: 0.7, z: 0.99, shade: 0.1 });
-      b.ball(0.035, c.brass, { x: 0.13, y: 0.68, z: 1.06 }, 5);
+      const axis = observatory(THREE, b, g);
+      gallery(THREE, b, g);
+      instrument(THREE, textures, grp, animated, axis);
+      pennant(THREE, grp, animated);
+      details(THREE, 'library', grp, scenery);
       // Each riser carries through to the ground below the cliff.
       stairway(b, 1.26, 0.28, 0.136, 9, 0.94);
       /* balcony rail and lantern */
@@ -698,15 +721,16 @@ function createScene(ctx) {
     buildings.lake = piece({ ...places.lake, y: 0, ry: -out }, (b, g, s, grp) => {
       const start = shoreAt - 0.5;
       pier(THREE, b, start);
+      details(THREE, 'lake', grp, scenery, { start });
       /* bench facing the water, potted plants */
       b.within({ x: start + 2.2, z: -0.4, ry: 0 }, (k) => {
         for (const z of [-0.08, 0.08]) k.box(1.0, 0.05, 0.13, '#8a5a33', { y: 0.36, z });
         k.box(1.0, 0.24, 0.05, '#8a5a33', { y: 0.58, z: -0.18, rx: -0.14 });
-        for (const x of [-0.42, 0.42]) k.box(0.06, 0.56, 0.3, '#3a3a40', { x, y: 0.3, z: -0.04 });
+        for (const x of [-0.42, 0.42]) k.box(0.06, 0.56, 0.14, '#244045', { x, y: 0.3, z: -0.04 });
       });
       for (const z of [-0.58, 0.6]) {
         b.cylinder(0.13, 0.1, 0.2, '#c4704f', { x: start + 3.2, y: 0.12, z }, 8);
-        b.ball(0.16, c.round[1][0], { x: start + 3.2, y: 0.32, z, flat: true }, 5);
+        b.ball(0.109, c.round[1][0], { x: start + 3.2, y: 0.283, z, sy: 0.622 }, 5);
       }
       /* lantern post with a hanging lamp */
       const lx = start + 3.25,
@@ -729,24 +753,21 @@ function createScene(ctx) {
         1.7,
       );
     });
+    const dock = {
+      x: places.lake.x + Math.cos(out) * (shoreAt + 2),
+      z: places.lake.z + Math.sin(out) * (shoreAt + 2),
+    };
     const boat = piece(
       {
-        x: places.lake.x + Math.cos(out) * (shoreAt + 1.51) + Math.sin(out) * 1.92,
+        x: dock.x + Math.cos(out) * 0.29 + Math.sin(out) * 1.97,
         y: 0,
-        z: places.lake.z + Math.sin(out) * (shoreAt + 1.51) - Math.cos(out) * 1.92,
-        ry: 0.5,
+        z: dock.z + Math.sin(out) * 0.29 - Math.cos(out) * 1.97,
+        ry: -0.34,
+        s: 0.965,
       },
-      (b) => {
-        b.add(
-          new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-          '#f4ead3',
-          { y: -0.14, sx: 0.7, sy: 0.3, sz: 0.32 },
-        );
-        b.cylinder(1, 1, 0.03, c.wood[0], { y: -0.15, sx: 0.66, sz: 0.28, shade: 0 }, 12);
-        b.torus(1, 0.035, '#c64b3a', { y: -0.14, rx: Math.PI / 2, sx: 0.7, sy: 0.32, shade: 0 });
-        for (const x of [-0.2, 0.2]) b.box(0.08, 0.03, 0.54, c.wood[1], { x, y: -0.1, shade: 0 });
-      },
+      (b) => tender(THREE, b),
     );
+    sky.moor(dock, out, boat);
     animated.push((t) => {
       boat.position.y = Math.sin(t * 0.9) * 0.03;
       boat.rotation.z = Math.sin(t * 0.7) * 0.04;
@@ -755,23 +776,8 @@ function createScene(ctx) {
     // 小遊戲廣場: a tiered fountain ringed with flowers, benches and a striped game stall.
     buildings.plaza = piece(places.plaza, (b, g, s, grp) => {
       basin(THREE, b, s);
-      for (const [r, y] of [
-        [0.78, 0.28],
-        [0.38, 0.955],
-        [0.18, 1.34],
-      ]) {
-        const pool = new THREE.Mesh(
-          new THREE.CircleGeometry(r, 18),
-          new THREE.MeshStandardMaterial({
-            color: '#48bbc8',
-            emissive: '#16424a',
-            roughness: 0.23,
-          }),
-        );
-        pool.rotation.x = -Math.PI / 2;
-        pool.position.y = y;
-        grp.add(pool);
-      }
+      pools(THREE, grp, animated, sky);
+      details(THREE, 'plaza', grp, scenery);
       s.ball(0.096, '#ddffff', { y: 1.395, sy: 1.27 }, 7);
       /* a ring of flowers around the basin */
       for (let i = 0; i < 18; i++) {
@@ -912,7 +918,8 @@ function createScene(ctx) {
         const glow = level >= 3,
           gx = 0.95,
           gz = 0.25;
-        conservatory(THREE, b, s, gx, gz, glow);
+        conservatory(THREE, b, gx, gz);
+        greenhouseGlass(THREE, textures, grp, gx, gz);
         if (glow)
           sprite(
             grp,
@@ -925,19 +932,31 @@ function createScene(ctx) {
       }
       if (level >= 4) {
         // 繁花小島: a rose arch at the gate and a tree in full blossom.
-        b.torus(0.42, 0.045, c.round[1][1], { x: 0.28, y: 0.04, z: 0.95, shade: 0 }, Math.PI);
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 6) * Math.PI;
-          b.ball(
-            0.065,
-            i % 2 ? '#ff9fb2' : '#ffffff',
-            { x: 0.28 + Math.cos(a) * 0.42, y: 0.04 + Math.sin(a) * 0.42, z: 0.99 },
-            4,
-          );
+        for (const z of [1.04, 1.174]) {
+          b.torus(0.391, 0.03, '#284f3f', { x: 0.263, y: 0.522, z }, Math.PI);
+          for (const sign of [-1, 1])
+            b.cylinder(
+              0.025,
+              0.036,
+              0.552,
+              '#29554b',
+              { x: 0.263 + 0.39 * sign, z, y: 0.26 },
+              5,
+              true,
+            );
+        }
+        for (let i = 0; i <= 6; i++) {
+          const a = (i * Math.PI) / 6;
+          b.add(new THREE.IcosahedronGeometry(0.068), i % 2 ? '#ff8d90' : '#fff1d9', {
+            x: 0.263 + Math.cos(a) * 0.39,
+            y: 0.522 + Math.sin(a) * 0.39,
+            z: 1.11,
+          });
         }
         tree(0.2, -1.05, 0.95, c.round[3], 4, true);
       }
       /* flowers: the same count the 2D garden draws, planted in the beds and borders */
+      const flowers = [];
       const count = level * 5 + (decor === 'flowers' ? 7 : 1);
       for (let i = 0; i < count; i++) {
         const bed = i % 2,
@@ -945,8 +964,11 @@ function createScene(ctx) {
           row = Math.floor(i / 12);
         const x = -1.38 + col * 0.25 + (row % 2) * 0.1,
           z = (bed ? -0.3 : 0.55) + (row - 0.5) * 0.24 + (i % 3) * 0.03;
-        flower(b, x, 0.2, z, FLOWERS[i % 5], 1.1);
+        const scale = 1.035 + 0.25 * Math.sin(i * 3.618) + 0.133 * row;
+        flower(b, x, 0.223, z, FLOWERS[i % 5], scale);
+        flowers.push([x, 0.223, z, scale, FLOWERS[i % 5], i]);
       }
+      details(THREE, 'garden', grp, scenery, { level, flowers });
       if (decor === 'lantern') lantern(b, g, grp, 0.3, 0, -0.55, 1.0, 1.6);
       if (decor === 'stars')
         [
@@ -1015,6 +1037,7 @@ function createScene(ctx) {
         companion.hop(0);
         walk = null;
       }
+      footprint.value.set(g.position.x, g.position.z, g.scale.x);
     }
     const focus = focusOf(snapshot.destination);
     if (glide && t < glide.start + glide.ms) {
@@ -1043,6 +1066,7 @@ function createScene(ctx) {
       world.add(land);
       lampCount = lamps.length;
     }
+    const previousGarden = garden;
     const wanted = JSON.stringify(snap.garden);
     if (wanted !== gardenKey) {
       if (garden) {
@@ -1055,6 +1079,19 @@ function createScene(ctx) {
       buildings.garden = garden;
       prepareShadows(garden);
       world.add(garden);
+    }
+    if (
+      !previous ||
+      previous.inspect !== snap.inspect ||
+      previous.destination !== snap.destination ||
+      garden !== previousGarden
+    ) {
+      for (const [name, building] of Object.entries(buildings)) {
+        for (const child of building.children) {
+          if (child.userData.detail) child.visible = !!snap.inspect && name === snap.destination;
+        }
+      }
+      sun.shadow.needsUpdate = true;
     }
     if (!companion || companion.signature !== petSignature(snap.pet)) {
       const at = companion ? companion.group.position.clone() : null;
@@ -1104,10 +1141,10 @@ function createScene(ctx) {
   const subject = new THREE.Vector3();
   const shots = {
     home: [0, 1.41, 0, 8.38, -0.247, 0.398],
-    library: [0, 1.6, 0, 8.8, 0.071, 0.428],
-    garden: [0, 0.52, 0.15, 6.33, -0.28, 0.635],
-    lake: [2.24, 0.38, 1.49, 7.05, 0.25, 0.465],
-    plaza: [0, 0.68, 0, 7.81, 0.19, 0.51],
+    library: [0, 1.54, 0.085, 9.01, -0.045, 0.389],
+    garden: [0, 0.565, 0.15, 6.54, -0.125, 0.627],
+    lake: [2.36, 0.23, 1.48, 7.05, 0.218, 0.49],
+    plaza: [0, 0.675, 0.04, 7.76, 0.221, 0.512],
   };
   function closeCamera(yaw) {
     const k = snapshot.destination,

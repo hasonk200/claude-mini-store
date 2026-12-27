@@ -84,3 +84,52 @@ test('manual lighting reaches its exact preset after a dropped frame or an inter
   sample('night', 2500);
   assert.equal(sample('night', 4000), 2);
 });
+
+test('observatory hands follow Toronto civil time across both daylight saving changes', async (t) => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { instrument } = await import('../js/scene3d/scenes/island-details.mjs');
+  const group = new THREE.Group();
+  const ticks = [];
+  const now = t.mock.method(Date, 'now');
+  instrument(THREE, { canvasTexture: () => new THREE.Texture() }, group, ticks, {
+    x: 0,
+    y: 0,
+    z: 0,
+    ry: 0,
+    rz: 0,
+  });
+  const [hour, minute] = group.children.filter((part) => part.geometry?.type === 'ExtrudeGeometry');
+  for (const [utc, h, m] of [
+    ['2026-03-08T06:59Z', 1, 59],
+    ['2026-03-08T07:00Z', 3, 0],
+    ['2026-11-01T05:59Z', 1, 59],
+    ['2026-11-01T06:00Z', 1, 0],
+    ['2026-12-27T21:15Z', 4, 15],
+  ]) {
+    now.mock.mockImplementation(() => Date.parse(utc));
+    for (const tick of ticks) tick();
+    assert.ok(Math.abs(hour.rotation.z + (Math.PI * (h + m / 60)) / 6) < 1e-8, utc);
+    assert.ok(Math.abs(minute.rotation.z + (Math.PI * m) / 30) < 1e-8, utc);
+  }
+});
+
+test('each stop has a single finite detail batch that can be hidden independently', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { details } = await import('../js/scene3d/scenes/island-details.mjs');
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const kind of ['home', 'library', 'lake', 'garden', 'plaza']) {
+    const group = new THREE.Group();
+    details(THREE, kind, group, material, { start: 0.6, level: 4, flowers: [] });
+    assert.equal(group.children.length, 1, kind);
+    const [batch] = group.children;
+    assert.equal(batch.userData.detail, kind);
+    const { position, normal, color } = batch.geometry.attributes;
+    assert.ok(position.count > 0);
+    for (const attribute of [position, normal, color]) {
+      assert.equal(attribute.count, position.count, kind);
+      assert.ok(attribute.array.every(Number.isFinite), kind);
+    }
+    batch.geometry.dispose();
+  }
+  material.dispose();
+});

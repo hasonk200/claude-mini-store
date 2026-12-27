@@ -235,7 +235,7 @@ export function cottage(T, b, g) {
 export function observatory(T, b, g) {
   const ring = (r, h, y, color, n = 28) => b.cylinder(r, r, h, color, { y }, n, true);
   b.cylinder(1.16, 1.27, 0.36, '#7e7472', { y: 0.12, shade: 0.52 }, 24);
-  b.cylinder(0.988, 1.053, 1.54, '#d8a970', { y: 1.014, shade: 0.32 }, 28, true);
+  b.cylinder(0.988, 1.053, 1.54, '#f7d8a3', { y: 1.014, shade: 0.32 }, 28, true);
   for (const [y, r, c] of [
     [0.3, 1.145, oak],
     [0.36, 1.09, brass],
@@ -252,7 +252,7 @@ export function observatory(T, b, g) {
       k.box(0.072, 1.3, 0.1, oak, { y: 0.993, z: 1.015 });
       k.box(0.122, 0.18, 0.145, edge, { y: 1.49, z: 1.032, rx: 0.37 });
     });
-    if (i % 2 && i !== 1 && i !== 13) {
+    if (i % 2 && i > 2 && i < 11) {
       const t = a + 0.205;
       b.within({ ry: t }, (k) => {
         k.box(0.294, 0.47, 0.1, slate, { y: 1.24, z: 0.991 });
@@ -264,7 +264,7 @@ export function observatory(T, b, g) {
   }
   // The flared drum overlaps the timber cornice beneath the dome.
   b.cylinder(0.938, 1.185, 0.213, '#1a535e', { y: 1.846 }, 32, true);
-  b.add(new T.SphereGeometry(0.96, 32, 9, 0, Math.PI * 2, 0, Math.PI / 2), '#247079', {
+  b.add(new T.SphereGeometry(0.96, 32, 9, 0, Math.PI * 2, 0, Math.PI / 2), '#1d6877', {
     y: 1.932,
     sy: 1.009,
     shade: 0.3,
@@ -282,27 +282,6 @@ export function observatory(T, b, g) {
   const face = { y: 1.307, z: 1.079 };
   b.cylinder(0.369, 0.37, 0.144, oak, { ...face, rx: Math.PI / 2 }, 28);
   b.torus(0.342, 0.035, brass, { ...face, z: 1.16 });
-  g.cylinder(0.314, 0.314, 0.02, '#ffdf9c', { ...face, z: 1.157, rx: Math.PI / 2 }, 32);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    b.box(0.018, i % 3 === 0 ? 0.078 : 0.042, 0.02, oak, {
-      x: 0.263 * Math.sin(a),
-      y: face.y + 0.263 * Math.cos(a),
-      z: 1.174,
-      rz: -a,
-    });
-  }
-  for (const [a, l] of [
-    [1.02, 0.157],
-    [-0.61, 0.227],
-  ]) {
-    b.box(0.032, l, 0.031, slate, {
-      x: -l * 0.5 * Math.sin(a),
-      y: face.y + l * 0.5 * Math.cos(a),
-      z: 1.194,
-      rz: a,
-    });
-  }
   b.ball(0.041, brass, { y: face.y, z: 1.212 }, 6);
   // Tube axis is shared by the lens, hood and collar so they stay coaxial.
   const axis = { x: 0.69, y: 2.518, z: 0.58, ry: -0.684, rz: -1.16 };
@@ -318,7 +297,7 @@ export function observatory(T, b, g) {
       k.cylinder(r, r, h, col, { y }, 16);
     }
   });
-  g.within(axis, (k) => k.cylinder(0.193, 0.193, 0.016, '#8fd6d9', { y: 0.951 }, 18));
+  return axis;
 }
 
 // A worn river stone with a broad crown, not a regular polyhedron.
@@ -393,13 +372,13 @@ export function pier(T, b, start) {
   }
 }
 
-export function conservatory(T, b, s, x, z, lit) {
-  const frame = '#26534c',
-    pane = lit ? '#ffd981' : '#8cdfdc';
+export function conservatory(T, b, x, z) {
+  const frame = '#285758';
   const at = { x, z };
   b.within(at, (k) => {
     k.box(1.18, 0.16, 0.95, '#806b5e', { y: 0.08 });
-    for (const dy of [0.188, 0.759]) k.box(1.16, 0.047, 0.908, frame, { y: dy });
+    k.box(1.16, 0.047, 0.908, frame, { y: 0.188 });
+    for (const s of [-1, 1]) k.box(1.16, 0.035, 0.05, frame, { y: 0.75, z: s * 0.44 });
     for (const side of [-1, 1]) k.box(1.163, 0.027, 0.034, frame, { y: 0.48, z: 0.435 * side });
     for (const side of [-1, 1]) {
       for (let i = 0; i <= 4; i++) {
@@ -422,11 +401,6 @@ export function conservatory(T, b, s, x, z, lit) {
         sy: i % 2 ? 1.04 : 1.58,
       });
     }
-  });
-  s.within(at, (k) => {
-    k.box(1.084, 0.579, 0.86, pane, { y: 0.472 });
-    for (const side of [-1, 1])
-      k.box(1.133, 0.017, 0.543, pane, { z: 0.217 * side, y: 0.924, rx: side * 0.632 });
   });
 }
 

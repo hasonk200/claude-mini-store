@@ -63,6 +63,7 @@ const lakeFragment = `
  varying vec2 shore;
  uniform sampler2D daylight,midnight,city;
  uniform vec3 visitors[3];
+ uniform vec4 dock, tender;
  uniform vec2 towardCamera;
  uniform float time,night,dusk,aspect,aurora,yaw,wish;
  float hash(vec2 p){
@@ -145,6 +146,19 @@ const lakeFragment = `
    col+=vec3(.53,.93,1.)*smoothstep(.34,.52,chop)*(.13+.14*falloff);
    // Ripples, contact shade and a broken reflection follow each swimming bird.
    vec2 local=(shore-.5)*vec2(${LAKE_EXTENT}.0,-${LAKE_EXTENT}.0);
+   // Orient the contact shade and broken wake in the local axes of the jetty and skiff.
+   vec2 timber=local-dock.xy;
+   vec2 plank=vec2(dot(timber,dock.zw),dot(timber,vec2(-dock.w,dock.z)));
+   vec2 beyond=max(abs(plank+vec2(chop*.15,ripple*.17))-vec2(.91,.79),0.);
+   float shade=1.-smoothstep(.0,.67,length(beyond));
+   col*=1.-.42*shade;
+   vec2 center=local-tender.xy;
+   vec2 waterline=vec2(dot(center,tender.zw),dot(center,vec2(-tender.w,tender.z)));
+   float edge=length(waterline*vec2(1.06,2.26));
+   col*=.52+.48*smoothstep(.66,1.43,edge);
+   col+=vec3(.46,.88,.94)*(.17+.17*chop)*(1.-smoothstep(.0,.075,abs(edge-.99+chop*.29)));
+   float rip=cos((edge+ripple*.21)*17.-time*3.);
+   col+=vec3(.53,.74,.79)*smoothstep(.9,1.,rip)*.16*(1.-smoothstep(.94,1.85,edge));
    for(int i=0;i<3;i++){
      vec2 delta=local-visitors[i].xy;
      float d2=dot(delta,delta);
@@ -208,9 +222,11 @@ function snowfall(THREE, uniforms) {
 }
 
 // Add snow only on upward-facing surfaces, without per-tree meshes.
-function frost(material, amount) {
+function frost(material, amount, footprint = null) {
+  material.customProgramCacheKey = () => (footprint ? 'island-lawn' : 'island-grain');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.powder = amount;
+    if (footprint) shader.uniforms.footprint = footprint;
     shader.vertexShader =
       'varying float up;varying vec3 grainPos;\n' +
       shader.vertexShader.replace(
@@ -219,6 +235,7 @@ function frost(material, amount) {
       );
     shader.fragmentShader =
       `varying float up; varying vec3 grainPos;uniform float powder;
+       uniform vec3 footprint;
        float mottling(vec3 cell){
         vec3 p=fract(cell*.1031);
         p+=dot(p,p.zyx+31.32);
@@ -241,7 +258,13 @@ function frost(material, amount) {
  float fibres=sin(160.*grainPos.x+124.*grainPos.y+7.*blot+pores*2.);
  dye*=.68+.31*blot+.28*pores+.091*wood*fibres;
  float cover=smoothstep(.54,.9,up+.39*(blot-.5)+.19*(pores-.5));
- diffuseColor.rgb=mix(dye,vec3(.72,.82,.96)*(.87+.16*pores),powder*cover);`,
+ diffuseColor.rgb=mix(dye,vec3(.72,.82,.96)*(.87+.16*pores),powder*cover);` +
+          (footprint
+            ? `
+ vec2 p=(grainPos.xz-footprint.xy)/footprint.z;
+ float d=dot(p,p);
+ diffuseColor.rgb*=1.-.36*exp(-5.2*d)-.33*exp(-21.*d);`
+            : ''),
       );
   };
 }
@@ -259,6 +282,8 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     midnight: { value: map('night') },
     city: { value: city },
     towardCamera: { value: new THREE.Vector2() },
+    dock: { value: new THREE.Vector4() },
+    tender: { value: new THREE.Vector4() },
     visitors: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) },
     aspect: { value: 1.5 },
     pixel: { value: ctx.renderer.getPixelRatio() },
@@ -353,6 +378,15 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
   return {
     lake,
     shadows: uniforms.visitors.value,
+    moor(point, angle, boat) {
+      uniforms.dock.value.set(point.x, point.z, Math.cos(angle), Math.sin(angle));
+      uniforms.tender.value.set(
+        boat.position.x,
+        boat.position.z,
+        Math.cos(boat.rotation.y),
+        -Math.sin(boat.rotation.y),
+      );
+    },
     snow,
     update,
     view(aspect, yaw) {
