@@ -192,3 +192,30 @@ test('the horizon clears the moving wake without bobbing as the ducks swim', asy
     assert.equal(birds.waterHorizon(camera, origin, 0), horizon);
   }
 });
+
+test('rigid scenery keeps hidden undersides in the shadow pass only', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { partitionUndersides } = await import('../js/scene3d/scenes/island.mjs');
+  const material = new THREE.MeshStandardMaterial();
+  for (const y of [0, 3]) {
+    const geometry = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = y;
+    mesh.rotation.y = 0.34;
+    mesh.updateMatrixWorld();
+    partitionUndersides(THREE, mesh);
+    if (y === 0) {
+      assert.equal(geometry.drawRange.count, 30);
+      mesh.onBeforeShadow();
+      assert.equal(geometry.drawRange.count, 36);
+      assert.deepEqual(
+        [...geometry.index.array].sort((a, b) => a - b),
+        Array.from({ length: 36 }, (_, i) => i),
+      );
+      mesh.onAfterShadow();
+      assert.equal(geometry.drawRange.count, 30);
+    } else assert.equal(geometry.index, null);
+    geometry.dispose();
+  }
+  material.dispose();
+});

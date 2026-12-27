@@ -82,6 +82,33 @@ function focusOffset(place, aspect) {
   return { x: -place.x * (compact ? 0.075 : 0.3), z: -place.z * (compact ? 0.09 : 0.28) };
 }
 
+// All island lenses stay above y=2, even at the bottom of the pier orbit.
+// Only partition rigid batches. Hardware backface culling would discard these
+// undersides, but only after transforming every vertex. Keep them for shadows.
+function partitionUndersides(THREE, mesh) {
+  const g = mesh.geometry;
+  if (g.index || mesh.material.side !== THREE.FrontSide) return;
+  const p = g.attributes.position;
+  const upper = [],
+    lower = [];
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(p, i + 2).applyMatrix4(mesh.matrixWorld);
+    const under = a.y < 2 && a.y === b.y && a.y === c.y && b.sub(a).cross(c.sub(a)).y < 0;
+    (under ? lower : upper).push(i, i + 1, i + 2);
+  }
+  if (!lower.length) return;
+  const count = upper.length;
+  g.setIndex(upper.concat(lower));
+  mesh.onBeforeShadow = () => g.setDrawRange(0, p.count);
+  mesh.onAfterShadow = () => g.setDrawRange(0, count);
+  mesh.onAfterShadow();
+}
+
 function createScene(ctx) {
   const { THREE, reducedMotion } = ctx;
   const requestRender = ctx.requestRender || (() => {});
@@ -121,8 +148,11 @@ function createScene(ctx) {
   const lastOrigin = new THREE.Vector3();
   const lastSun = new THREE.Vector3(Infinity, Infinity, Infinity);
   function prepareShadows(root) {
+    root.updateMatrixWorld(true);
+    const rigid = new Set([land, ...Object.values(buildings)]);
     root.traverse((o) => {
       if (!o.isMesh || o.material.transparent || o.material.isShaderMaterial) return;
+      if (o.material === scenery && rigid.has(o.parent)) partitionUndersides(THREE, o);
       o.receiveShadow = !o.material.isMeshBasicMaterial;
       o.castShadow = o.receiveShadow && !o.material.isMeshLambertMaterial;
     });
@@ -1345,4 +1375,4 @@ function createScene(ctx) {
   };
 }
 
-export { createScene, focusOffset };
+export { createScene, focusOffset, partitionUndersides };
