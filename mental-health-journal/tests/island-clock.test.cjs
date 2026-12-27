@@ -170,3 +170,25 @@ test('island companions preserve the face and save geometry even with a hat and 
   for (const material of Object.values(materials)) material.dispose();
   texture.dispose();
 });
+
+test('the horizon clears the moving wake without bobbing as the ducks swim', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { createDucks } = await import('../js/scene3d/scenes/island-ducks.mjs');
+  const birds = createDucks(THREE, new THREE.Group(), new THREE.MeshBasicMaterial());
+  const camera = new THREE.PerspectiveCamera(35, 1.5, 0.5, 220);
+  const shadows = Array.from({ length: 3 }, () => new THREE.Vector3());
+  const point = new THREE.Vector3(),
+    origin = new THREE.Vector3();
+  camera.position.set(8.55, 4.25, 11);
+  camera.lookAt(8.55, 0.25, 4);
+  camera.updateMatrixWorld();
+  const horizon = birds.waterHorizon(camera, origin, 0);
+  assert.ok(horizon > 0.79);
+  for (let time = 0; time < 18; time += 0.25) {
+    birds.move(time, 0, shadows);
+    const { x, y } = shadows[1];
+    point.set(x, -0.34, y).project(camera);
+    assert.ok(point.y * 0.5 + 0.5 < horizon);
+    assert.equal(birds.waterHorizon(camera, origin, 0), horizon);
+  }
+});

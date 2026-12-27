@@ -45,7 +45,27 @@ function createDucks(THREE, land, material) {
       wake.material.opacity = (1 - spread) * 0.76;
     });
   }
+  // Keep the skyline beyond the swimming area. Use the centre of each route
+  // with room for its wake, so a bird swimming or jumping never moves the sky.
+  const point = new THREE.Vector3();
+  function waterHorizon(camera, offset, yaw) {
+    const a = Math.cos(yaw),
+      b = Math.sin(yaw);
+    let horizon = 0.79;
+    for (const { x, z } of birds) {
+      point
+        .set(x * a + z * b, -0.34, z * a - x * b)
+        .add(offset)
+        .project(camera);
+      if (point.z < -1 || point.z > 1) continue;
+      const visible = 1 - THREE.MathUtils.smoothstep(Math.abs(point.x), 1.18, 1.55);
+      const edge = point.y * 0.5 + 0.5 + 0.044;
+      horizon = Math.max(horizon, 0.79 + visible * (edge - 0.79));
+    }
+    return Math.min(1.08, horizon);
+  }
   return {
+    waterHorizon,
     move,
     tap: (id, t) => (birds[id].tapped = t),
     anchors: (offset) =>

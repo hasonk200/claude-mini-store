@@ -65,7 +65,7 @@ const lakeFragment = `
  uniform vec3 visitors[3];
  uniform vec4 dock, tender;
  uniform vec2 towardCamera;
- uniform float time,night,dusk,aspect,aurora,yaw,wish;
+ uniform float time,night,dusk,aspect,aurora,yaw,wish,horizon;
  float hash(vec2 p){
    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
    q+=dot(q,q.yzx+33.33);
@@ -127,7 +127,7 @@ const lakeFragment = `
  void main(){
    vec2 uv=clip.xy/clip.w*.5+.5;
    float x=(uv.x-.5)*.86+.5+yaw;
-   float depth=.79-uv.y;
+   float depth=horizon-uv.y;
    if(depth<0.){
      gl_FragColor=vec4(sky(vec2(x,-depth/.21)),1.);
      return;
@@ -286,6 +286,7 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     tender: { value: new THREE.Vector4() },
     visitors: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) },
     aspect: { value: 1.5 },
+    horizon: { value: 0.79 },
     pixel: { value: ctx.renderer.getPixelRatio() },
     time: { value: 0 },
     snowAmount: { value: 0 },
@@ -389,7 +390,8 @@ function createSky(ctx, textures, terrain, lamps, hemisphere, sun) {
     },
     snow,
     update,
-    view(aspect, yaw) {
+    view(aspect, yaw, horizon = 0.79) {
+      uniforms.horizon.value = horizon;
       uniforms.aspect.value = aspect;
       uniforms.yaw.value = yaw * 0.125;
       uniforms.towardCamera.value.set(Math.sin(yaw), Math.cos(yaw));

@@ -1175,7 +1175,10 @@ function createScene(ctx) {
       camera.position.y - setup.target[1],
       Math.hypot(camera.position.x - setup.target[0], camera.position.z - setup.target[2]),
     );
-    const pitch = angle + tilt - THREE.MathUtils.degToRad(90 - setup.polar);
+    // The panoramic sky is painted on the lake. Ease the upper edge of the
+    // frustum away from the plane's rim when looking up at the taller buildings.
+    const raw = angle + tilt - THREE.MathUtils.degToRad(90 - setup.polar);
+    const pitch = raw < 0.388 ? 0.388 - 0.018 * Math.tanh((0.388 - raw) / 0.018) : raw;
     const az = yaw + offset;
     const dist = distance * Math.max(1, 1.14 / camera.aspect);
     lens.position
@@ -1220,7 +1223,9 @@ function createScene(ctx) {
       if (!snapshot) return;
       const dx = camera.position.x - setup.target[0];
       const yaw = Math.atan2(dx, camera.position.z - setup.target[2]);
-      sky.view(camera.aspect, yaw);
+      const active = snapshot.inspect ? closeCamera(yaw) : camera;
+      active.updateMatrixWorld();
+      sky.view(camera.aspect, yaw, ducks.waterHorizon(active, world.position, yaw));
       powder.value = sky.cover() * 0.84;
       ducks.move(clock, yaw, sky.shadows);
       // Bake once per angle. The borrowed renderer must keep its normal settings
@@ -1236,7 +1241,7 @@ function createScene(ctx) {
       try {
         map.enabled = true;
         map.type = THREE.PCFSoftShadowMap;
-        renderer.render(scene, snapshot.inspect ? closeCamera(yaw) : camera);
+        renderer.render(scene, active);
       } finally {
         map.enabled = enabled;
         map.type = type;
