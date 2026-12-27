@@ -21,6 +21,23 @@ function createPet3D(THREE, options, shared) {
     tailLit = createBuilder(THREE),
     tailGlow = createBuilder(THREE),
     shine = createBuilder(THREE);
+  // The island also draws five buildings, plants and water. Keep the head and visor
+  // at full resolution, spending fewer segments on tiny paws, straps and stitching.
+  if (shared.miniature) {
+    for (const b of [lit, glow, tailLit, tailGlow, shine]) {
+      b.bevel = 1;
+      const ball = b.ball;
+      b.ball = (r, hex, at, detail = 12) =>
+        ball(
+          r,
+          hex,
+          at,
+          detail >= 20 || detail <= 6 ? detail : Math.max(6, Math.round(detail * 0.72)),
+        );
+      b.torus = (r, tube, hex, at, arc = 2 * Math.PI) =>
+        b.add(new THREE.TorusGeometry(r, tube, 6, 16, arc), hex, at);
+    }
+  }
   lit.shade = 0.1;
   const ellipsoid = (b, hex, x, y, z, sx, sy, sz, extra = {}, detail = 14) =>
     b.ball(1, hex, { x, y, z, sx, sy, sz, ...extra }, detail);

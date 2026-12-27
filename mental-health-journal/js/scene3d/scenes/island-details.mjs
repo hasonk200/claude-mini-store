@@ -38,6 +38,59 @@ function blade(T, r, w, bend) {
   geo.computeVertexNormals();
   return geo;
 }
+
+// A low, variegated rosette. Outer blades curl down to meet the soil.
+export function foliage(T, b, x, y, z, size, turn) {
+  for (let i = 0; i < 9; i++) {
+    const f = i < 6 ? 1 : 0.71;
+    b.add(
+      blade(T, 0.213 * size * f, 0.091 * size * f, -0.071 * size * f),
+      shades[(i * 2 + Math.floor(turn * 13)) % 5],
+      {
+        x,
+        y,
+        z,
+        ry: turn + i * 2.4,
+        rx: i < 6 ? -0.55 - 0.16 * Math.sin(turn + i) : -1.19,
+      },
+    );
+  }
+}
+
+// A folded pair of lobes per leaflet, including the small central notch.
+export function clover(T, b, x, z, i) {
+  const f = 0.89 + 0.18 * Math.sin(i * 3.81);
+  for (let j = 0; j < 3; j++) {
+    const pts = [],
+      a = [0, 0.004, 0],
+      c = [0, 0.014, 0.073];
+    for (const s of [-1, 1]) {
+      const l = [s * 0.053, 0.018, 0.056],
+        p = [s * 0.05, 0.028, 0.099],
+        q = [s * 0.021, 0.031, 0.121],
+        v = [0, 0.019, 0.1];
+      for (const [m, n] of [
+        [a, l],
+        [l, p],
+        [p, q],
+        [q, v],
+      ])
+        pts.push(...c, ...(s > 0 ? n : m), ...(s > 0 ? m : n));
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+    geo.computeVertexNormals();
+    b.add(geo, ['#548f44', '#76b747', '#8bc756'][(i + j) % 3], {
+      x,
+      z,
+      y: 0.027 + (i % 2) * 0.009,
+      ry: j * 2.094 + i * 1.739,
+      sx: f,
+      sz: f,
+      rx: -0.17 - 0.22 * Math.sin(i * 3 + j),
+    });
+  }
+}
 export function rosette(T, b, x, y, z, r, i) {
   const outer = i % 3 === 0 ? 7 : 6;
   for (let j = 0; j < outer; j++)
@@ -510,7 +563,7 @@ function potting(T, b, { level, flowers }) {
         );
       trail(T, k, 0, 0.428, 0.547, 16, 0.929, 4);
     });
-    b.within({ x: 1.534, z: 1.004, ry: -0.681 }, (k) => {
+    b.within({ x: 1.263, y: 0.032, z: 1.245, ry: 0.49 }, (k) => {
       k.cylinder(0.114, 0.147, 0.196, '#36848a', { y: 0.13 }, 12);
       for (const y of [0.056, 0.207]) k.cylinder(0.143, 0.143, 0.014, brass, { y }, 12, true);
       k.add(new T.TorusGeometry(0.098, 0.013, 5, 11, Math.PI), jade, { y: 0.225 });
@@ -823,32 +876,79 @@ function market(T, b) {
     b.within({ ry: a }, (k) => {
       k.add(new T.OctahedronGeometry(0.041), jade, { z: 0.456, y: 0.923, sy: 1.19 });
       for (let i = 0; i < 6; i++)
-        k.add(blade(T, 0.144, 0.056, -0.039), shades[(i + j) % 5], {
-          y: 0.117,
-          z: 1.117,
-          ry: i * 2.4 + j,
-          rx: -0.46,
+        k.add(blade(T, 0.113, 0.051, -0.047), shades[(i + j) % 5], {
+          y: 0.067,
+          z: 1.12,
+          ry: i * 2.399 + j,
+          rx: -0.89,
         });
-      if (j % 2 === 0) rosette(T, k, 0, 0.148, 1.13, 0.094, (j + 1) % 5);
+      if (j % 2 === 0) rosette(T, k, 0.117, 0.125, 1.111, 0.072, j % 5);
     });
   }
   b.within({ x: 0.37, z: -1.52, ry: -0.3 }, (k) => {
     k.box(0.98, 0.057, 0.18, ink, { y: 0.17, z: 0.06 });
     for (const sign of [-1, 1])
       k.box(0.071, 1.017, 0.066, wood, { x: 0.448 * sign, y: 1.026, z: -0.15 });
-    k.box(0.914, 0.362, 0.046, ink, { y: 1.061, z: -0.146 });
-    for (const y of [0.854, 1.236]) k.box(0.972, 0.056, 0.078, brass, { y, z: -0.125 });
+    k.box(0.914, 0.362, 0.046, ink, { y: 0.987, z: -0.046 });
+    for (const y of [0.827, 1.171]) k.box(0.972, 0.056, 0.078, brass, { y, z: -0.035 });
     for (let j = 0; j < 5; j++) {
       const x = (j - 2) * 0.153;
-      k.within({ x, y: 1.063, z: -0.106, rz: (j - 2) * -0.127 }, (m) => {
+      k.within({ x, y: 0.989, z: -0.004, rz: (j - 2) * -0.127 }, (m) => {
         m.box(0.135, 0.196, 0.023, '#fff2ce', {});
         m.box(0.117, 0.173, 0.01, j % 2 ? '#287164' : '#b74741', { z: 0.015 });
         m.add(new T.OctahedronGeometry(0.041), gold, { z: 0.022, sy: 1.4, sz: 0.34 });
       });
     }
+
+    // Three duck prizes perch on brass stands, like the family in the lake.
     for (let j = 0; j < 3; j++) {
-      k.cylinder(0.074, 0.091, 0.047, wood, { x: (j - 1) * 0.25, y: 0.602, z: 0.051 }, 9);
-      k.cylinder(0.086, 0.082, 0.02, brass, { x: (j - 1) * 0.25, y: 0.626, z: 0.051 }, 9);
+      k.within({ x: (j - 1) * 0.25, y: 0.602, z: 0.126, ry: 0.41 - j * 0.21 }, (m) => {
+        m.cylinder(0.074, 0.091, 0.047, wood, {}, 9);
+        m.cylinder(0.086, 0.082, 0.02, brass, { y: 0.024 }, 9);
+        const plumage = ['#ffc94a', '#fff1cf', '#7ac6cd'][j];
+        m.ball(0.083, plumage, { y: 0.088, sy: 0.75, sz: 1.2 }, 6);
+        m.ball(0.068, plumage, { y: 0.168, z: 0.046 }, 7);
+        m.ball(0.039, '#ed7936', { y: 0.157, z: 0.112, sy: 0.415, sz: 1.26 }, 5);
+        for (const sign of [-1, 1]) {
+          m.add(new T.OctahedronGeometry(0.014), ink, { x: sign * 0.034, y: 0.183, z: 0.105 });
+          m.ball(
+            0.044,
+            ['#ffa327', '#f7b18d', '#467690'][j],
+            { x: sign * 0.067, y: 0.099, z: -0.009, sx: 0.54, sy: 0.79, sz: 1.57, rx: 0.19 },
+            5,
+          );
+        }
+      });
     }
+    // Pleated paper shades with timber caps and a small tassel.
+    for (const side of [-1, 1]) {
+      k.within({ x: 0.515 * side, y: 1.064, z: 0.359 }, (m) => {
+        m.cylinder(0.009, 0.009, 0.196, ink, { y: 0.237 }, 5, true);
+        for (const s of [-1, 1]) {
+          m.cylinder(
+            s > 0 ? 0.068 : 0.106,
+            s > 0 ? 0.106 : 0.068,
+            0.122,
+            '#df4e32',
+            { y: s * 0.061 },
+            10,
+            true,
+          );
+          m.cylinder(0.066, 0.066, 0.036, wood, { y: s * 0.136 }, 9);
+          m.cylinder(0.097, 0.097, 0.011, '#ffad56', { y: s * 0.044 }, 10, true);
+        }
+        m.cylinder(0.019, 0.034, 0.079, brass, { y: -0.19 }, 6);
+      });
+    }
+    k.box(0.887, 0.158, 0.045, ink, { y: 0.324, z: 0.294 });
+    k.box(0.924, 0.019, 0.048, brass, { y: 0.406, z: 0.295 });
+    k.box(0.924, 0.019, 0.048, brass, { y: 0.24, z: 0.295 });
+    for (let n = -3; n <= 3; n++)
+      k.add(new T.OctahedronGeometry(n === 0 ? 0.067 : 0.038), n % 2 ? brass : '#f6e9b6', {
+        x: n * 0.119,
+        y: 0.326,
+        z: 0.319,
+        sz: 0.32,
+      });
   });
 }

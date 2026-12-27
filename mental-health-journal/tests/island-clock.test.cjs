@@ -133,3 +133,40 @@ test('each stop has a single finite detail batch that can be hidden independentl
   }
   material.dispose();
 });
+
+test('island companions preserve the face and save geometry even with a hat and backpack', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { createMaterials } = await import('../js/scene3d/props.mjs');
+  const { createPet3D } = await import('../js/scene3d/pet3d.mjs');
+  const materials = createMaterials(THREE);
+  const texture = new THREE.Texture();
+  const textures = { face: () => texture, glyph: () => texture, radial: () => texture };
+  for (const sp of ['cat', 'dog', 'cloud']) {
+    const measure = (miniature) => {
+      const pet = createPet3D(
+        THREE,
+        { sp, stage: 2, acc: 'beanie', trait: 'adv', shiny: true, expr: 'happy' },
+        { materials, textures, miniature },
+      );
+      let triangles = 0,
+        face;
+      pet.group.traverse((part) => {
+        if (!part.isMesh) return;
+        const { index, attributes } = part.geometry;
+        triangles += (index?.count ?? attributes.position.count) / 3;
+        if (part.material.map === texture && part.geometry.type === 'SphereGeometry')
+          face = attributes.position.array.slice();
+      });
+      pet.dispose();
+      return { triangles, face };
+    };
+    const room = measure(false),
+      map = measure(true);
+    assert.ok(map.face?.length > 0);
+    assert.deepEqual(map.face, room.face);
+    assert.ok(map.triangles < 0.8 * room.triangles, sp);
+    assert.ok(map.triangles < 6600, sp + ' ' + map.triangles);
+  }
+  for (const material of Object.values(materials)) material.dispose();
+  texture.dispose();
+});

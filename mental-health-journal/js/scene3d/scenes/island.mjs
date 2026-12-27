@@ -20,6 +20,8 @@ import {
 } from './island-craft.mjs';
 import { branches, fir, canopy, meadow } from './island-landscape.mjs';
 import {
+  clover,
+  foliage,
   pools,
   roseWindow,
   greenhouseGlass,
@@ -225,6 +227,30 @@ function createScene(ctx) {
     geo.computeVertexNormals();
     return geo;
   }
+  const posy = (b, x, y, z, colour, size, a) => {
+    b.cylinder(0.009, 0.013, 0.148, '#486432', { x, y: y - 0.073, z }, 3, true);
+    b.add(bloom(), colour, { x, y, z, rx: 0.32, ry: a, sx: size, sy: size, sz: size });
+    b.add(new THREE.OctahedronGeometry(0.036 * size), '#ffce4a', {
+      x,
+      y: y + 0.023 * size,
+      z: z + 0.006 * size,
+    });
+  };
+  const border = (b, x, y, z, size, i) => {
+    foliage(THREE, b, x, y + 0.043 * size, z, size, i);
+    for (let j = 0; j < 2; j++) {
+      const a = i + j * Math.PI;
+      posy(
+        b,
+        x + Math.sin(a) * 0.078 * size,
+        y + (0.172 - 0.025 * j) * size,
+        z + Math.cos(a) * 0.078 * size,
+        FLOWERS[(i + j * 2) % 5],
+        (0.74 - j * 0.1) * size,
+        a,
+      );
+    }
+  };
   const flower = (B, x, y, z, colour, s = 1) => {
     B.cylinder(0.009 * s, 0.012 * s, 0.23 * s, '#52795a', { x, y: y + 0.09 * s, z, shade: 0 }, 3);
     B.add(bloom(), colour, {
@@ -504,9 +530,7 @@ function createScene(ctx) {
       if (!free(x, z, -0.5) || terrain.slope(x, z) > 0.4) continue;
       const y = terrain.height(x, z);
       if (i % 3 === 0) {
-        B.ball(0.2, c.round[1][1], { x, y: y + 0.1, z, sy: 0.75, flat: true }, 5);
-        B.ball(0.05, FLOWERS[i % 5], { x: x + 0.08, y: y + 0.24, z: z + 0.08 }, 4);
-        B.ball(0.05, FLOWERS[(i + 2) % 5], { x: x - 0.1, y: y + 0.2, z: z + 0.1 }, 4);
+        border(B, x, y, z, 1.1, i);
       } else flower(B, x, y, z, FLOWERS[i % 5], 0.9);
     }
 
@@ -576,8 +600,18 @@ function createScene(ctx) {
         shade: 0,
       });
       if (i % 2 === 0) {
-        B.ball(0.07, i % 4 ? '#ffffff' : '#ffc0d2', { x, y: -0.27, z, sy: 0.7 }, 5);
-        B.ball(0.03, '#ffe27a', { x, y: -0.23, z }, 4);
+        const colour = i % 4 ? '#fffaed' : '#ffb0cd';
+        for (const f of [1, 0.67])
+          B.add(bloom(), f === 1 ? colour : '#fff7ed', {
+            x,
+            y: -0.312 + (1 - f) * 0.07,
+            z,
+            sx: f * 1.22,
+            sy: f === 1 ? 1.45 : 2,
+            sz: f * 1.22,
+            ry: i + f * 1.89,
+          });
+        B.add(new THREE.OctahedronGeometry(0.034), '#ffc85a', { x, y: -0.271, z });
       }
     });
     for (const a0 of [1.35, 2.35, 3.3]) {
@@ -642,14 +676,7 @@ function createScene(ctx) {
         [1.1, 1.2],
         [1.15, 0.85],
       ]) {
-        b.ball(0.22, c.round[1][1], { x, y: 0.2, z, sy: 0.8, flat: true }, 5);
-        for (let i = 0; i < 3; i++)
-          b.ball(
-            0.05,
-            FLOWERS[i],
-            { x: x + Math.cos(i * 2.1) * 0.14, y: 0.36, z: z + Math.sin(i * 2.1) * 0.12 },
-            4,
-          );
+        border(b, x, 0.103, z, 1.21, x < 0 ? 4 : 2);
       }
       sprite(
         grp,
@@ -782,13 +809,10 @@ function createScene(ctx) {
       /* a ring of flowers around the basin */
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2;
-        b.ball(
-          0.11,
-          c.round[1][1],
-          { x: Math.cos(a) * 1.12, y: 0.07, z: Math.sin(a) * 1.12, sy: 0.7, flat: true },
-          4,
-        );
-        b.ball(0.06, FLOWERS[i % 5], { x: Math.cos(a) * 1.12, y: 0.17, z: Math.sin(a) * 1.12 }, 4);
+        const x = Math.cos(a) * 1.12,
+          z = Math.sin(a) * 1.12;
+        foliage(THREE, b, x, 0.044, z, 0.77, i);
+        posy(b, x, 0.16, z, FLOWERS[i % 5], 0.975, i);
       }
       /* two benches */
       for (const [x, z, ry] of [
@@ -797,9 +821,19 @@ function createScene(ctx) {
       ])
         b.within({ x, z, ry }, (k) => {
           for (const dz of [-0.07, 0.07]) k.box(0.8, 0.05, 0.12, '#8a5a33', { y: 0.3, z: dz });
-          k.box(0.8, 0.2, 0.05, '#8a5a33', { y: 0.5, z: -0.16, rx: -0.14 });
-          for (const dx of [-0.33, 0.33])
-            k.box(0.05, 0.48, 0.26, '#3a3a40', { x: dx, y: 0.25, z: -0.03 });
+          for (let j = 0; j < 3; j++)
+            k.box(0.802, 0.059, 0.043, j % 2 ? '#96542e' : '#b47446', {
+              y: 0.427 + j * 0.072,
+              z: -0.146 - 0.011 * j,
+              rx: -0.14,
+            });
+          for (const x of [-0.33, 0.33]) {
+            for (const sign of [-1, 1])
+              k.box(0.041, 0.456, 0.037, '#224453', { x, y: 0.237, z: sign * 0.117 - 0.029 });
+            k.box(0.041, 0.26, 0.035, '#224453', { x, y: 0.461, z: -0.181, rx: -0.14 });
+            k.box(0.058, 0.033, 0.32, '#d48a49', { x, y: 0.466, z: -0.012 });
+            k.box(0.059, 0.034, 0.041, '#f7cc80', { x, y: 0.467, z: 0.137 });
+          }
         });
       /* game stall with a striped awning, and a big die */
       b.within({ x: 0.37, z: -1.52, ry: -0.3 }, (k) => {
@@ -828,12 +862,6 @@ function createScene(ctx) {
             rx: 0.32,
             shade: 0,
           });
-        for (const [x, colour] of [
-          [-0.25, '#ffcf6b'],
-          [0, '#ff9fb2'],
-          [0.25, '#9ff0ff'],
-        ])
-          k.ball(0.09, colour, { x, y: 0.68, z: 0.05 }, 6);
       });
       b.rbox(0.34, 0.34, 0.34, 0.07, '#fffdf6', { x: -1.0, y: 0.19, z: -1.25, ry: 0.5 });
       for (const [dx, dy] of [
@@ -898,20 +926,7 @@ function createScene(ctx) {
         tree(1.23, -0.8, 0.54, c.round[0], 2);
         // 三葉草小徑: clover along the little path.
         for (let i = 0; i < 7; i++)
-          for (let k = 0; k < 3; k++) {
-            const a = (k / 3) * Math.PI * 2 + i;
-            b.ball(
-              0.06,
-              '#74b85f',
-              {
-                x: -1.3 + i * 0.26 + Math.cos(a) * 0.055,
-                y: 0.035,
-                z: 1.1 + Math.sin(a) * 0.055,
-                sy: 0.4,
-              },
-              4,
-            );
-          }
+          clover(THREE, b, -1.3 + i * 0.24, 1.112 + 0.027 * Math.sin(i * 2), i);
       }
       if (level >= 2) {
         // Pitched glasshouse with planters, glazed panels and bronze ridge.
@@ -1099,7 +1114,12 @@ function createScene(ctx) {
         world.remove(companion.group);
         companion.dispose();
       }
-      companion = createPet3D(THREE, snap.pet, { materials, textures, reducedMotion });
+      companion = createPet3D(THREE, snap.pet, {
+        materials,
+        textures,
+        reducedMotion,
+        miniature: true,
+      });
 
       world.add(companion.group);
       if (at) companion.group.position.copy(at);
