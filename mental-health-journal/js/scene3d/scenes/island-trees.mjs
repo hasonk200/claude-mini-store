@@ -233,7 +233,9 @@ export function createGrove(T, b, ground) {
     const rand = rng(35197 + seed * 37581),
       fir = kind === 0,
       pink = kind === 3;
-    const at = (dx, dy, dz) => vec(x + dx * s, y + dy * s, z + dz * s);
+    // Open-grown spruces stay broad, while their taller neighbours have narrow spires.
+    const height = fir ? [1.01, 1.125, 0.89, 0.82, 1.06, 0.93][seed % 6] : 1;
+    const at = (dx, dy, dz) => vec(x + dx * s, y + dy * s * height, z + dz * s);
     const bark = fir ? '#755140' : pink ? '#75433c' : '#795135';
     const turn = rand() * tau,
       lean = (rand() - 0.5) * (fir ? 0.136 : 0.34);
@@ -264,7 +266,7 @@ export function createGrove(T, b, ground) {
     }
     if (fir) {
       const tone = new T.Color(['#edf7ed', '#c3e9f4', '#f7ffe3', '#ffedc2'][seed % 4]);
-      const spread = 0.87 + 0.31 * rand();
+      const spread = (0.87 + 0.31 * rand()) / Math.sqrt(height);
       for (let layer = 0; layer < 9; layer++) {
         const f = layer / 9,
           n = layer < 5 ? 7 : 6;
@@ -290,6 +292,14 @@ export function createGrove(T, b, ground) {
             0.59 + 0.64 * f + rand() * 0.3,
             layer % 2 === 1 && s > 0.62 ? l * s * (0.13 - f * 0.27) : 0,
           );
+          // A second spray rises off the bough. It fills out the crown in profile.
+          if (s > 0.62 && layer >= 3 && layer <= 7) {
+            const roll = i % 2 ? 0.42 : -0.42;
+            const cross = vec(dz * roll, 1, -dx * roll).multiplyScalar(0.37 * l * s);
+            const tip = p.clone().lerp(q, 0.89);
+            tip.y += 0.05 * s;
+            fan(p, tip, cross, 0, (i + 1) % 2, tone, vec(dx, 0.58, dz), 0.57 + 0.61 * f);
+          }
         }
       }
       for (let i = 0; i < 4; i++) {
@@ -307,12 +317,9 @@ export function createGrove(T, b, ground) {
       }
       return;
     }
-    const shades =
-      kind === 1
-        ? ['#e2f6ef', '#fbffce', '#fff6bf', '#ccf1fb']
-        : pink
-        ? ['#fff5ec', '#ffd9e6']
-        : ['#ffe7ac', '#ffdadd', '#fff5dc'];
+    let shades = ['#ffe7ac', '#ffdadd', '#fff5dc'];
+    if (kind === 1) shades = ['#e2f6ef', '#fbffce', '#fff6bf', '#ccf1fb'];
+    if (pink) shades = ['#fff5ec', '#ffd9e6'];
     const tone = new T.Color(shades[seed % shades.length]);
     const wide = (pink ? 1.09 : 1) * (0.92 + 0.16 * rand()),
       groups = hero ? 9 : s < 0.53 ? 5 : 7;

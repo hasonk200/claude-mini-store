@@ -1188,7 +1188,7 @@ function createScene(ctx) {
     plaza: [0, 0.675, 0.04, 7.76, 0.221, 0.512],
   };
   const woodlandShots = {
-    garden: [-0.95, 1.053, -0.73, 5.08, 0.018, 0.412],
+    garden: [-0.95, 1.053, -0.73, 5.08, 0.217, 0.412],
     lake: [1.53, 1.16, -0.61, 4.47, 0.6, 0.42],
   };
   function closeCamera(yaw) {
