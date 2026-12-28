@@ -219,3 +219,52 @@ test('rigid scenery keeps hidden undersides in the shadow pass only', async () =
   }
   material.dispose();
 });
+
+test('groves keep seeded silhouettes, complete branch meshes and one leaf batch', async () => {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { createBuilder } = await import('../js/scene3d/props.mjs');
+  const { createGrove } = await import('../js/scene3d/scenes/island-trees.mjs');
+  const material = new THREE.MeshLambertMaterial();
+  function sample(seed) {
+    const b = createBuilder(THREE);
+    const grove = createGrove(THREE, b);
+    for (let kind = 0; kind < 4; kind++) {
+      grove.tree(kind * 4, 0, 0, 1, seed + kind, kind, kind % 2 === 1);
+    }
+    const canopy = grove.build(material);
+    const wood = b.build(material);
+    assert.equal(canopy.isMesh, true);
+    assert.equal(canopy.children.length, 0);
+    const leaf = canopy.geometry;
+    for (const shape of [leaf, wood.geometry]) {
+      const { position, normal, color } = shape.attributes;
+      assert.ok(position.count > 0);
+      assert.equal(normal.count, position.count);
+      assert.equal(color.count, position.count);
+      for (const attr of Object.values(shape.attributes))
+        assert.ok(attr.array.every(Number.isFinite));
+      for (let i = 0; i < normal.count; i++) {
+        const n = new THREE.Vector3().fromBufferAttribute(normal, i);
+        assert.ok(Math.abs(n.length() - 1) < 0.001);
+      }
+      shape.computeBoundingBox();
+      assert.ok(shape.boundingBox.max.y > 1.6);
+    }
+    assert.ok(wood.geometry.boundingBox.min.y < 0);
+    assert.equal(leaf.index.count % 3, 0);
+    assert.ok(leaf.index.array.every((i) => i < leaf.attributes.position.count));
+    const { uv, position } = leaf.attributes;
+    assert.equal(uv.count, position.count);
+    for (let i = 0; i < uv.count; i++) {
+      assert.equal(Math.floor(4 * uv.getX(i)), Math.floor((position.getX(i) + 2) / 4));
+      assert.ok(uv.getY(i) > 0 && uv.getY(i) < 1);
+    }
+    wood.geometry.dispose();
+    leaf.dispose();
+    return position.array;
+  }
+  const a = sample(7);
+  assert.deepEqual(a, sample(7));
+  assert.notDeepEqual(a, sample(8));
+  material.dispose();
+});

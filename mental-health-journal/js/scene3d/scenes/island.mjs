@@ -1,7 +1,7 @@
 // 心晴小島 map in 3D: a wooded, rocky island in a teal lake, after the painted map it
 // replaces. The five places stand where DESTINATIONS (js/data/island.mjs) puts them, and the
 // garden grows from the same progress level, decoration and watering state as gardenSVG().
-import { createBuilder, createMaterials, disposeTree, leafyTree } from '../props.mjs';
+import { createBuilder, createMaterials, disposeTree } from '../props.mjs';
 import { createTextureCache } from '../textures.mjs';
 import { createPet3D, petSignature } from '../pet3d.mjs';
 import { ISLAND_CAMERA, destinationPosition, orbitPosition } from '../layout.mjs';
@@ -18,7 +18,8 @@ import {
   basin,
   conservatory,
 } from './island-craft.mjs';
-import { branches, fir, canopy, meadow } from './island-landscape.mjs';
+import { meadow } from './island-landscape.mjs';
+import { paintFoliage, createGrove } from './island-trees.mjs';
 import {
   clover,
   foliage,
@@ -123,11 +124,21 @@ function createScene(ctx) {
   materials.leaf = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
-    alphaTest: 0.36,
+    alphaTest: 0.29,
   });
   const powder = { value: 0 };
   const footprint = { value: new THREE.Vector3(100, 100, 1) };
   frost(materials.leaf, powder);
+  // Light both sides using the normals of the crown surrounding the branch.
+  const winterLeaves = materials.leaf.onBeforeCompile;
+  materials.leaf.onBeforeCompile = (shader, renderer) => {
+    winterLeaves(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal *= faceDirection;',
+    );
+  };
+  materials.leaf.customProgramCacheKey = () => 'island-grove';
   const scenery = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
   frost(scenery, powder);
   const lamps = [];
@@ -154,7 +165,8 @@ function createScene(ctx) {
       if (!o.isMesh || o.material.transparent || o.material.isShaderMaterial) return;
       if (o.material === scenery && rigid.has(o.parent)) partitionUndersides(THREE, o);
       o.receiveShadow = !o.material.isMeshBasicMaterial;
-      o.castShadow = o.receiveShadow && !o.material.isMeshLambertMaterial;
+      o.castShadow =
+        o.material === materials.leaf || (o.receiveShadow && !o.material.isMeshLambertMaterial);
     });
     sun.shadow.needsUpdate = true;
   }
@@ -201,7 +213,6 @@ function createScene(ctx) {
     const group = new THREE.Group();
     make(B, G, S, group);
     group.add(B.build(scenery));
-    if (B.leaves) group.add(B.leaves.build(materials));
     if (!G.empty) group.add(G.build(materials.glow));
     if (!S.empty) {
       const haze = S.build(materials.soft);
@@ -214,24 +225,6 @@ function createScene(ctx) {
     return group;
   }
 
-  // Which of the leafy colours are blossom trees (pink) rather than plain foliage.
-  const BLOSSOM = 3;
-  const roundTree = (B, c, x, z, s, tint, seed = tint) => {
-    const colours = c.round[tint % c.round.length],
-      blossom = tint % c.round.length === BLOSSOM,
-      kind = blossom ? 'blossom' : seed % 5 === 2 ? 'slim' : 'round';
-    leafyTree(
-      THREE,
-      B,
-      { x, y: H(x, z), z },
-      s,
-      kind === 'slim' ? [c.pine[2], c.pine[1]] : colours,
-      blossom ? c.bark : c.trunk,
-      seed,
-      kind,
-      blossom ? c.petal : null,
-    );
-  };
   function boulder(B, c, x, y, z, s, i) {
     const a = Math.atan2(places.lake.z, places.lake.x);
     if (z > -0.9 && z < 0.02 && Math.abs(x) > 1.6 && Math.abs(x) < 4) return;
@@ -339,7 +332,7 @@ function createScene(ctx) {
   };
 
   function buildLand() {
-    materials.leaf.map = textures.canvasTexture('island:leaf', 128, 128, canopy);
+    materials.leaf.map = textures.canvasTexture('island:grove', 2048, 1024, paintFoliage);
     const group = new THREE.Group();
     const B = workshop(THREE, createBuilder(THREE)),
       G = workshop(THREE, createBuilder(THREE)),
@@ -545,12 +538,12 @@ function createScene(ctx) {
       boulder(B, c, x, terrain.height(x, z) + 0.02, z, 0.2 + random() * 0.22, i);
       outcrops++;
     }
-    /* ---- trees ---- */
+    const grove = createGrove(THREE, B, H);
     for (const t of trees) {
-      if (t.evergreen) fir(THREE, B, t.x, H(t.x, t.z), t.z, t.s, t.tint, c.pine);
-      else roundTree(B, c, t.x, t.z, t.s * 1.05, t.tint);
+      const kind = t.evergreen ? 0 : [2, 1, 2, 3, 1][t.tint % 5];
+      grove.tree(t.x, H(t.x, t.z), t.z, t.s * (kind === 0 ? 1 : 1.03), t.tint, kind);
     }
-    group.add(branches(THREE, textures, trees, H, powder, frost));
+    group.add(grove.build(materials.leaf));
     /* bushes and flowers that stand up out of the painted meadows */
     for (let i = 0; i < 60; i++) {
       const a = random() * Math.PI * 2,
@@ -668,7 +661,6 @@ function createScene(ctx) {
       lantern(B, G, group, x, H(x, z), z, 1.0, 1.5);
 
     group.add(B.build(scenery));
-    if (B.leaves) group.add(B.leaves.build(materials));
     if (!G.empty) group.add(G.build(materials.glow));
     if (!S.empty) {
       const haze = S.build(materials.soft);
@@ -924,7 +916,8 @@ function createScene(ctx) {
   function buildGarden(snap) {
     const { level, decor, watered } = snap.garden;
     gardenAnimated = [];
-    return piece({ ...places.garden, ry: 0.28 }, (b, g, s, grp) => {
+    const ry = 0.28;
+    return piece({ ...places.garden, ry }, (b, g, s, grp) => {
       /* low stone walls around two raised flower beds */
       for (const [x, z, w, d] of [
         [-0.75, 0.55, 1.5, 0.62],
@@ -938,22 +931,19 @@ function createScene(ctx) {
         }
       }
       b.box(0.5, 0.05, 0.9, c.stone, { x: 0.28, y: 0.02, z: 0.15, shade: 0 });
-      const tree = (x, z, sz, colours, seed = 1, blossom = false) =>
-        leafyTree(
-          THREE,
-          b,
-          { x, y: 0, z },
-          sz,
-          colours,
-          blossom ? c.bark : c.trunk,
-          seed,
-          blossom ? 'blossom' : 'round',
-          blossom ? c.petal : null,
+      // Roots follow the falling ground at the edge of the garden terrace.
+      const ground = (x, z) => {
+        const p = places.garden;
+        return (
+          H(p.x + x * Math.cos(ry) + z * Math.sin(ry), p.z + z * Math.cos(ry) - x * Math.sin(ry)) -
+          H(p.x, p.z)
         );
-      tree(-1.75, -0.75, 1.0, c.round[1]);
+      };
+      const orchard = createGrove(THREE, b, ground);
+      orchard.tree(-1.57, ground(-1.57, -0.97), -0.97, 1, 9, 1, true);
       if (level >= 1) {
         // Keep the cottage path visible as the garden fills in.
-        tree(1.23, -0.8, 0.54, c.round[0], 2);
+        orchard.tree(1.23, ground(1.23, -0.8), -0.8, 0.54, 2, 2);
         // 三葉草小徑: clover along the little path.
         for (let i = 0; i < 7; i++)
           clover(THREE, b, -1.3 + i * 0.24, 1.112 + 0.027 * Math.sin(i * 2), i);
@@ -998,8 +988,9 @@ function createScene(ctx) {
             z: 1.11,
           });
         }
-        tree(0.2, -1.05, 0.95, c.round[3], 4, true);
+        orchard.tree(0.2, ground(0.2, -1.05), -1.05, 0.95, 4, 3, true);
       }
+      grp.add(orchard.build(materials.leaf));
       /* flowers: the same count the 2D garden draws, planted in the beds and borders */
       const flowers = [];
       const count = level * 5 + (decor === 'flowers' ? 7 : 1);
@@ -1196,10 +1187,14 @@ function createScene(ctx) {
     lake: [2.36, 0.23, 1.48, 7.05, 0.218, 0.49],
     plaza: [0, 0.675, 0.04, 7.76, 0.221, 0.512],
   };
+  const woodlandShots = {
+    garden: [-0.95, 1.053, -0.73, 5.08, 0.018, 0.412],
+    lake: [1.53, 1.16, -0.61, 4.47, 0.6, 0.42],
+  };
   function closeCamera(yaw) {
     const k = snapshot.destination,
       p = places[k];
-    const [x, y, z, distance, offset, angle] = shots[k];
+    const [x, y, z, distance, offset, angle] = (snapshot.woodland && woodlandShots[k]) || shots[k];
     subject.set(p.x + x, H(p.x, p.z) + y, p.z + z).add(world.position);
     const tilt = Math.atan2(
       camera.position.y - setup.target[1],
@@ -1210,7 +1205,7 @@ function createScene(ctx) {
     const raw = angle + tilt - THREE.MathUtils.degToRad(90 - setup.polar);
     const pitch = raw < 0.388 ? 0.388 - 0.018 * Math.tanh((0.388 - raw) / 0.018) : raw;
     const az = yaw + offset;
-    const dist = distance * Math.max(1, 1.14 / camera.aspect);
+    const dist = distance * Math.max(1, (snapshot.woodland ? 1.39 : 1.14) / camera.aspect);
     lens.position
       .set(Math.sin(az) * Math.cos(pitch), Math.sin(pitch), Math.cos(az) * Math.cos(pitch))
       .multiplyScalar(dist)
