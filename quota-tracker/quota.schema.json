@@ -15,29 +15,33 @@
     "usdOrNull":{"oneOf":[{"$ref":"#/$defs/usd"},{"type":"null"}]},
     "duetRecord":{"type":"object","additionalProperties":false,"required":["trackerId","observedAt","duet"],"properties":{
       "trackerId":{"const":"claude-duet"},"observedAt":{"$ref":"#/$defs/instant"},
+      "weeklyResetAt":{"$ref":"#/$defs/instant"},"weeklyResetDay":{"type":"integer","minimum":0,"maximum":6},"weeklyResetClock":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},
       "duet":{"type":"object","additionalProperties":false,"properties":{
         "weeklyUsedUsd":{"$ref":"#/$defs/usdOrNull"},"dayUsedUsd":{"$ref":"#/$defs/usdOrNull"},
         "weekLimitUsd":{"oneOf":[{"allOf":[{"$ref":"#/$defs/usd"},{"exclusiveMinimum":0}]},{"type":"null"}]},
         "dayLimitUsd":{"oneOf":[{"allOf":[{"$ref":"#/$defs/usd"},{"exclusiveMinimum":0}]},{"type":"null"}]},
         "dayResetAt":{"oneOf":[{"$ref":"#/$defs/instant"},{"type":"null"}]}}
         ,"anyOf":[{"required":["weeklyUsedUsd"],"properties":{"weeklyUsedUsd":{"$ref":"#/$defs/usd"}}},{"required":["dayUsedUsd"],"properties":{"dayUsedUsd":{"$ref":"#/$defs/usd"}}}]}
-    }},
+    },"dependentRequired":{"weeklyResetClock":["weeklyResetDay"]},"not":{"required":["weeklyResetAt","weeklyResetDay"]}},
     "record":{"type":"object","additionalProperties":false,"required":["trackerId","weekly","observedAt"],
       "properties":{
         "trackerId":{"type":"string","minLength":1,"not":{"const":"claude-duet"},"description":"Use the actual run snapshot. A registered tracker is required."},
         "weekly":{"$ref":"#/$defs/pct"},
         "short":{"oneOf":[{"$ref":"#/$defs/pct"},{"type":"null"}]},
         "observedAt":{"$ref":"#/$defs/instant"},
+        "weeklyResetAt":{"$ref":"#/$defs/instant"},
+        "weeklyResetDay":{"type":"integer","minimum":0,"maximum":6},
+        "weeklyResetClock":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},
         "vendorFullReset":{"type":"object","additionalProperties":false,"required":["confirmed","occurredAt"],"properties":{"confirmed":{"const":true},"occurredAt":{"$ref":"#/$defs/instant"}},"description":"Optional past vendor event, not a forecast. The owner must confirm it, and live zero weekly usage must agree."},
         "resetAt":{"oneOf":[{"$ref":"#/$defs/instant"},{"type":"null"}]},
         "resetInMinutes":{"type":"integer","minimum":1,"maximum":10080},
         "resetClock":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},
         "timeZone":{"type":"string","minLength":1,"description":"IANA time zone for a civil resetClock. A duplicated/nonexistent DST time needs offset-qualified resetAt."}
       },
-      "dependentRequired":{"timeZone":["resetClock"]},
+      "dependentRequired":{"weeklyResetClock":["weeklyResetDay"],"timeZone":["resetClock"]},
       "allOf":[
         {"if":{"required":["vendorFullReset"]},"then":{"properties":{"trackerId":{"enum":["gpt-plus","claude","gemini","antigravity","muse"]},"weekly":{"$ref":"#/$defs/full"}},"allOf":[{"if":{"properties":{"trackerId":{"const":"gpt-plus"}}},"then":{"properties":{"short":{"$ref":"#/$defs/full"},"resetAt":{"type":"null"}},"not":{"anyOf":[{"required":["resetClock"]},{"required":["resetInMinutes"]}]}}}]}},
-        {"not":{"required":["resetAt","resetClock"]}},{"not":{"required":["resetAt","resetInMinutes"]}},{"not":{"required":["resetClock","resetInMinutes"]}},
+        {"not":{"required":["weeklyResetAt","weeklyResetDay"]}},{"not":{"required":["resetAt","resetClock"]}},{"not":{"required":["resetAt","resetInMinutes"]}},{"not":{"required":["resetClock","resetInMinutes"]}},
         {"if":{"properties":{"trackerId":{"const":"muse"}}},"then":{"properties":{"short":{"type":"null"},"resetAt":{"type":"null"}},"not":{"anyOf":[{"required":["resetClock"]},{"required":["resetInMinutes"]}]}},"else":{"required":["short"],"properties":{"short":{"$ref":"#/$defs/pct"}}}}
       ]
     }

@@ -1,3 +1,4 @@
+import {weeklyText} from './weekly-reset.mjs';
 // Per-provider Windows accessibility readers. No browser credentials or Firestore access.
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -38,7 +39,7 @@ export function desktopRecord(id,texts,observedAt){
  const resetLine=counts.s.find(l=>/重設|重置|reset/i.test(l));
  const {month,day,...reset}=parseClock(resetLine);
  if(month){const now=new Date(observedAt),next=new Date(now);const [h,m]=reset.resetClock.split(':').map(Number);next.setHours(h,m,0,0);if(next<=now)next.setDate(next.getDate()+1);if(next.getMonth()+1!==month||next.getDate()!==day)bad('reset_date_mismatch')}
- return {trackerId:id,observedAt,weekly:amount(counts.w,true),short:amount(counts.s,true),...reset};
+ return {trackerId:id,observedAt,weekly:amount(counts.w,true),short:amount(counts.s,true),...reset,...weeklyText(counts.w,observedAt)};
 }
 export async function desktopRead(id,opt={}){
  if(process.platform!=='win32'||!spec[id]||opt.enabled!==true)bad('desktop_uia_not_enabled');

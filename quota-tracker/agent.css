@@ -179,3 +179,6 @@
 .qa-button.qa-primary{background:var(--use);border-color:var(--use);color:var(--on-use)}
 .qa-page .qa-copy{min-height:40px}
 @media (max-width:620px){.qa-round-card,.qa-owner-actions{padding:16px}}
+
+.qa-row[data-state=stopped],.qa-duet-block[data-state=stopped]{filter:grayscale(1);color:var(--muted,#667085);background:var(--subtle,#f0f1f2)}
+@media(prefers-color-scheme:dark){.qa-row[data-state=stopped],.qa-duet-block[data-state=stopped]{background:#282b30;color:#c0c4ca}}

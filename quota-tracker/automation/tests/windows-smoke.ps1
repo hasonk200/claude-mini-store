@@ -11,13 +11,14 @@ if($LASTEXITCODE){throw 'provider tests failed'}
 Add-Type -AssemblyName UIAutomationClient
 $rootElement=[System.Windows.Automation.AutomationElement]::RootElement
 if(-not $rootElement){throw 'UI Automation unavailable'}
-# Intentional synthetic missing panel: never touches a real account or real usage data.
+# Missing tracker settings must stop before launching a browser or a real provider.
 $fixture=[System.IO.Path]::GetTempFileName()
+$diag=[System.IO.Path]::GetTempFileName()
 try {
  [IO.File]::WriteAllText($fixture,'{"providers":{"muse":{}}}')
- $r=& node (Join-Path $root 'cli.mjs') collect --config $fixture --run-id isolated-smoke --pending muse
- if($LASTEXITCODE){throw 'collector process failed'}
-} finally { [IO.File]::Delete($fixture) }
-$obj=($r -join '') | ConvertFrom-Json
-if($obj.submitted -ne 0 -or $obj.collected -ne 0 -or $obj.pending -notcontains 'muse'){throw 'expected isolated missing Muse provider'}
-'PASS PowerShell AST, UI Automation root, provider fixtures, safe fallback'
+ $mode=$ErrorActionPreference
+ try {$ErrorActionPreference='Continue'; & node (Join-Path $root 'cli.mjs') collect --config $fixture --run-id isolated-smoke --pending muse 2>$diag; $status=$LASTEXITCODE}
+ finally {$ErrorActionPreference=$mode}
+ if($status -eq 0 -or (Get-Content -Raw $diag) -notmatch 'confirm_current_subscription_settings'){throw 'collector did not stop at unknown subscriptions'}
+} finally { [IO.File]::Delete($fixture);[IO.File]::Delete($diag) }
+'PASS PowerShell AST, UI Automation root, provider fixtures, and fail-closed collection'

@@ -20,6 +20,7 @@ export function snapshotRead(snapshot,ids,cfg={},now=Date.now()){
     const rec={trackerId:id,observedAt:v.observedAt,weekly:percent(v.weekly,mode)};
     if(id==='muse'){if(v.short!==null)throw Error('muse_cannot_have_short');rec.short=null}
     else{rec.short=percent(v.short,mode);if(v.resetAt!=null){if(!(timestamp(v.resetAt)>Math.max(now,timestamp(v.observedAt))))throw Error('invalid_short_reset');rec.resetAt=v.resetAt}}
+    for(const k of ['weeklyResetAt','weeklyResetDay','weeklyResetClock'])if(Object.hasOwn(v,k))rec[k]=v[k];
     return rec;
    };
    const rec=pick(a);if(JSON.stringify(rec)!==JSON.stringify(pick(b)))throw Error('inconsistent_snapshot');

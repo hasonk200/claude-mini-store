@@ -20,7 +20,13 @@ try{
  }else if(cmd==='collect'){
   const runId=arg('--run-id'),selected=(arg('--pending')||'').split(',').filter(Boolean);
   if(!runId||!selected.length||selected.some(k=>!keys.includes(k)))throw Error('supply_owner_run_id_and_pending_ids');
-  unlock=await lockUpdate(stateDir());const r=await read([...new Set(selected)]),payload={version:1,runId,records:r.records};
+  if(!cfg.trackerUrl)throw Error('confirm_current_subscription_settings');
+  checkTrackerUrl(cfg.trackerUrl);
+  unlock=await lockUpdate(stateDir());ctx=await openBrowser(cfg);
+  const page=await trackerPage(ctx,cfg),status=await page.evaluate(()=>window.quota.getStatus());
+  if(!status.settingsKnown||runId!==status.runId)throw Error('confirm_current_subscription_settings');
+  const pending=selected.filter(id=>status.pending.includes(id));
+  const r=await read([...new Set(pending)]),payload={version:1,runId,records:r.records};
   let file=null;if(r.records.length){const dir=stateDir();fs.mkdirSync(dir,{recursive:true});file=path.join(dir,'quota-'+Date.now()+'-'+process.pid+'.json');fs.writeFileSync(file,JSON.stringify(payload,null,2),{flag:'wx',mode:0o600})}
   out({file,collected:r.records.length,submitted:0,pending:r.pending,requiresComputerUse:r.pending.length>0,sources:r.sources});
  }else if(cmd==='update'){
@@ -28,7 +34,7 @@ try{
   const expected=checkTrackerUrl(cfg.trackerUrl);
   function verifyPage(){const u=new URL(p.url());if(u.origin!==expected.origin||u.pathname!==expected.pathname||u.searchParams.get('mode')!=='agent')throw Error('tracker_page_changed')}
   const browserCall=(fn,arg)=>{verifyPage();return p.evaluate(fn,arg)};
-  out(await syncRound({status:()=>browserCall(()=>window.quota.getStatus()),receipt:id=>browserCall(id=>window.quota.getReceipt(id),id),preview:d=>browserCall(x=>window.quota.preview(x),d),submit:d=>browserCall(x=>window.quota.submit(x),d),read,dryRun:args.includes('--dry-run')}));
+  out(await syncRound({status:async()=>{const s=await browserCall(()=>window.quota.getStatus());if(!s.settingsKnown)throw Error('confirm_current_subscription_settings');return s},receipt:id=>browserCall(id=>window.quota.getReceipt(id),id),preview:d=>browserCall(x=>window.quota.preview(x),d),submit:d=>browserCall(x=>window.quota.submit(x),d),read,dryRun:args.includes('--dry-run')}));
  }else throw Error('unknown_command');
 }catch(e){console.error('QUOTA_STOP: '+(/^[a-z][a-z0-9_]{1,80}$/.test(e.message)?e.message:'setup_or_browser_error_check_receipt'));process.exitCode=1}
 finally{try{if(ctx)await ctx.close()}finally{if(unlock)await unlock()}}

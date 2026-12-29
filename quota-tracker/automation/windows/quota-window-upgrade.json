@@ -1,0 +1,284 @@
+{
+  "claude-window.ps1": {
+    "before": "2082f2624be247d15a0802f65bdc0dcccb7813688be8cdab4e2a337b84c587d8",
+    "after": "a6214968802651b3152e41119dde6700f62aac9d1dc0e99c8518813b15a8e07c",
+    "edits": [
+      [
+        167,
+        0,
+        ",[switch]$SkipDuet"
+      ],
+      [
+        4408,
+        0,
+        ";$weeklyResets=@()"
+      ],
+      [
+        5836,
+        0,
+        "   if($bucket -eq 'week' -and $label.Length -lt 65 -and $label -match '^(?:resets?\\b|(?:將於|将于|於|于)?(?:星期|週|周)[一二三四五六日天])' -and $label -match '(重設|重置|reset)'){$weeklyResets+=@($label)}\n"
+      ],
+      [
+        6964,
+        0,
+        ";weeklyResetLabels=@($weeklyResets)"
+      ],
+      [
+        12635,
+        49,
+        "if(-not $SkipDuet){try{$duet=GetDuet @($pane) $d.scopedDialog}catch{}"
+      ],
+      [
+        13172,
+        49,
+        "if(-not $SkipDuet){try{$duet=GetDuet @($pane) $d.scopedDialog}catch{}"
+      ]
+    ]
+  },
+  "quota-diagnostics.mjs": {
+    "before": "c97e7ae088f5504a6efda997371d4100781e9d31aff36815805afaee06a866a2",
+    "after": "117eb307cca6f16d7568dafee0a12104b1555d71250ff0a599626ee6c52d2f64",
+    "edits": [
+      [
+        730,
+        18,
+        "subscriptions-v3.0"
+      ]
+    ]
+  },
+  "quota-flow.mjs": {
+    "before": "4830940eec3f5b97caf77dec9282fca43fb58eee6691c10ddbbc1533067f68af",
+    "after": "8c7638bc2153a1007be259b48dd5046148a0b9249ece6a7ebcaf77240d1abe2d",
+    "edits": [
+      [
+        87,
+        0,
+        "import {weeklyText} from './weekly-reset.mjs';\n"
+      ],
+      [
+        1545,
+        0,
+        " const disabled=x.disabled||[];\n if(!Array.isArray(disabled)||disabled.some(i=>!known(i))||new Set(disabled).size!==disabled.length||\n    disabled.some(i=>x.pending?.includes(i))||disabled.includes(DUET_ID)&&(includeDuet||optionalDuet))reject('invalid_live_pending');\n"
+      ],
+      [
+        1837,
+        37,
+        "x.disabled?{disabled:[...disabled]}:{}),...(optionalDuet?{optionalDuet:true}:{})};\n}\nfunction weeklyParts(r){const v={};\n if(r.weeklyResetAt!=null){\n  const delta=Date.parse(r.weeklyResetAt)-Date.parse(r.observedAt);if(!iso(r.weeklyResetAt)||!(delta>0&&delta<=169*3600000))reject('invalid_provider_record');\n  v.weeklyResetAt=r.weeklyResetAt;\n }\n if(r.weeklyResetDay!=null||r.weeklyResetClock!=null){\n  if(v.weeklyResetAt||!Number.isInteger(r.weeklyResetDay)||r.weeklyResetDay<0||r.weeklyResetDay>6)reject('invalid_provider_record');\n  v.weeklyResetDay=r.weeklyResetDay;\n  if(r.weeklyResetClock!=null){if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(r.weeklyResetClock))reject('invalid_provider_record');v.weeklyResetClock=r.weeklyResetClock;}\n }\n return v"
+      ],
+      [
+        2499,
+        0,
+        "...weeklyParts(r),"
+      ],
+      [
+        2942,
+        0,
+        " Object.assign(v,weeklyParts(r));\n"
+      ],
+      [
+        3279,
+        0,
+        "...weeklyText([v.allowance.resetLabel],v.observedAt),"
+      ],
+      [
+        3427,
+        0,
+        "subscriptions_unavailable subscription_stopped "
+      ],
+      [
+        10637,
+        0,
+        "!same(s.disabled||[],st.disabled||[])||"
+      ],
+      [
+        14759,
+        0,
+        "   if(io.guard)await io.guard(s);\n"
+      ],
+      [
+        15116,
+        0,
+        ",{scanDuet:!(s.disabled||[]).includes(DUET_ID)}"
+      ],
+      [
+        15131,
+        27,
+        "(id==='claude'||id===DUET_ID)&&!(s.disabled||[]).includes(DUET_ID)"
+      ],
+      [
+        15727,
+        0,
+        "!(s.disabled||[]).includes(DUET_ID)&&"
+      ]
+    ]
+  },
+  "quota-flow.test.mjs": {
+    "before": "b0cd5ad7fb067ba51fa8e06d4ace343568fd7bd9c7313d4feece50bd8316f5c1",
+    "after": "75575962483444094924da85dbff1b4f5dd92e43c4e0a2115bd17b599533b091",
+    "edits": [
+      [
+        23863,
+        0,
+        "weekly-reset.mjs','"
+      ],
+      [
+        29192,
+        0,
+        "disabled:s.disabled||[],"
+      ],
+      [
+        61323,
+        0,
+        "\ntest('a stopped Duet does not open its panel or change the run target count',async()=>{\n const e=env(['claude']);const status=e.io.status,read=e.io.read;\n e.io.status=async()=>({...await status(),disabled:['claude-duet','gemini']});\n let du; e.io.read=async(id,opt)=>{du=opt.scanDuet;return read(id)};\n const result=await e.full();assert.deepEqual(e.calls,['claude']);assert.equal(du,false);\n assert.equal(result.duet,undefined);assert.deepEqual(e.wire.records.map(x=>x.trackerId),['claude']);assert.equal(e.sends,0);\n});\ntest('a known change of subscription between provider launches aborts before opening that provider',async()=>{\n const e=env(['claude','muse']);e.io.guard=async()=>{if(e.calls.length)throw Error('run_changed')};\n await thrown(e.full(),'run_changed');assert.deepEqual(e.calls,['claude']);assert.equal(e.sends,0);\n});\ntest('stopped standalone Duet performs no Claude read or write',()=>fixture(({state,reads,cli})=>{\n const d=cli(1,['--duet-only'],1);assert.equal(d.error,'subscription_stopped');assert.deepEqual(reads(),[]);assert.equal(state().submitted.length,0);\n},{disabled:['claude-duet']}));\n"
+      ]
+    ]
+  },
+  "quota-oneclick.mjs": {
+    "before": "5225f0d99bd6679d30be4790b37ea37996f838394bb541f4079644db3b202457",
+    "after": "5a606e50ccb1a14d66be4bfe5407a9be22b9cff2b3e22db71dda1c52bb460206",
+    "edits": [
+      [
+        829,
+        75,
+        "readJson,stateDir}=await import(pathToFileURL(path.join(bridge,'lib.mjs')).href);\nconst {collect}=await import(pathToFileURL(path.join(here,'quota-tracker-bridge-readers','lib.mjs')).href);\nconst {weeklyText}=await import(pathToFileURL(path.join(here,'weekly-reset"
+      ],
+      [
+        2324,
+        18,
+        "subscriptions-v3.0"
+      ],
+      [
+        3455,
+        0,
+        "+(r.weeklyResetAt?'　每週重設 '+new Date(r.weeklyResetAt).toLocaleString('zh-HK',{timeZone:'America/Toronto',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):Number.isInteger(r.weeklyResetDay)?'　每週重設 星期'+'日一二三四五六'[r.weeklyResetDay]+' '+(r.weeklyResetClock||''):'')"
+      ],
+      [
+        8142,
+        0,
+        ",scanDuet=true"
+      ],
+      [
+        8586,
+        0,
+        ",scanDuet"
+      ],
+      [
+        8747,
+        0,
+        ",scanDuet=true"
+      ],
+      [
+        8937,
+        0,
+        ",...(!scanDuet?['-SkipDuet']:[])"
+      ],
+      [
+        9644,
+        28,
+        ",...weeklyText(v.weeklyResetLabels||[],at.toISOString())},diag:safeDiag(r.diag),...(scanDuet?{duet}:{})"
+      ],
+      [
+        10380,
+        125,
+        "const lines=r.texts||[],t=at.toISOString();if(id==='muse')return {record:parseMuse(lines,t)};\n   const starts=lines.flatMap((s,i)=>/^(每[週周]上限|weekly limit)$/i.test(s)?[i]:[]),week=starts.length===1?lines.slice(starts[0]+1):[];\n   const end=week.findIndex(s=>/^(目前使用量|current usage|daily limit|每日上限)$/i.test(s));\n   return {record:{...parseWindows(id,lines.join('\\n'),t),...weeklyText(end>=0?week.slice(0,end):week,t)}"
+      ],
+      [
+        10833,
+        28,
+        "disabled=s.disabled||[];report.total=IDS.filter(id=>!report.disabled.includes(id)).length+(report.includeDuet?1:0)"
+      ],
+      [
+        11251,
+        15,
+        "||report.disabled.includes(DUET_ID)?ALL_IDS:IDS)){\n  if(report.disabled.includes(id)){report.rows[id]={state:'stopped',text:'已停用'};continue;}"
+      ],
+      [
+        12005,
+        0,
+        "let activeCheck;\n"
+      ],
+      [
+        12016,
+        0,
+        " guard:async s=>{if(!activeCheck)activeCheck=io.status().finally(()=>{activeCheck=null});const live=await activeCheck;\n   if(live.runId!==s.runId||!Array.isArray(live.disabled)||(s.disabled||[]).length!==live.disabled.length||(s.disabled||[]).some(i=>!live.disabled.includes(i)))throw Error('run_changed');\n },\n"
+      ],
+      [
+        12570,
+        37,
+        "(id,opt)=>{try{return await readProvider(id,false,opt?.scanDuet===true"
+      ],
+      [
+        15143,
+        29,
+        "policy=await io.status();if(!Array.isArray(policy.disabled)||policy.disabled.includes('claude'))throw Error('subscription_stopped');\n  const r=await readProvider('claude',false,!policy.disabled.includes(DUET_ID)"
+      ],
+      [
+        15788,
+        47,
+        "const policy=await io.status();if(!Array.isArray(policy.disabled)||policy.disabled.includes(DUET_ID))throw Error('subscription_stopped');\n   step('讀取 Duet 用量"
+      ]
+    ]
+  },
+  "quota-window.ps1": {
+    "before": "8a0232533acab590537cabc953ac80bebd722200db4bd3a01439d2f38fb5ebf0",
+    "after": "cfacd9f6e7dacfdccf756aaba668d1ff77569fd00ad484b30d984089ab903c8e",
+    "edits": [
+      [
+        10309,
+        0,
+        "stopped = @('—', $k.dim); "
+      ],
+      [
+        14156,
+        25,
+        "off=@($(if($r){$r.disabled})|Where-Object {$_});$total=5-@($off|Where-Object {$_ -ne 'claude-duet'}).Count+[int]$incl"
+      ],
+      [
+        14633,
+        0,
+        " -and $r.rows.'claude-duet'.state -ne 'stopped'"
+      ],
+      [
+        15389,
+        0,
+        " }elseif($r -and 'claude-duet' -in @($r.disabled)){\n  $ui.DuetMode.Text='已停用';$ui.DuetOnly.IsEnabled=$false;$ui.DuetRetry.IsEnabled=$false;$ui.DuetRetry.Visibility='Collapsed';$ui.DuetBoundBox.Visibility='Collapsed'\n"
+      ],
+      [
+        15460,
+        34,
+        " -and $m.total -lt 6){'本輪必填 · '+$m.total+' 項'}elseif($m.include){'本輪第六項 · 綁定寫入'}elseif($m.total -lt 5){'本輪 '+$m.total+' 項 · Duet 選填"
+      ]
+    ]
+  },
+  "tracker-chrome.ps1": {
+    "before": "3150b9551612f59af086503410d76bdcef832e8d5487136472c7807fb0a68814",
+    "after": "651b020922b864829388fa1ed21d47f183be7477315f75b9774c695ef08cf11a",
+    "edits": [
+      [
+        7431,
+        0,
+        "  $root=ById $doc 'quota-agent-root';if(-not $root){throw 'subscriptions_unavailable'}\n  $markers=@(TextsOf $root|Where-Object {$_ -cmatch '^QUOTA_SUBS_V1:(?:[a-zA-Z0-9_-]+(?:,[a-zA-Z0-9_-]+)*)?$'}|Select-Object -Unique)\n  $policy=if($markers.Count -eq 1){@($markers[0].Substring('QUOTA_SUBS_V1:'.Length).Split(',')|Where-Object {$_})}else{$null}\n  if($markers.Count -ne 1){throw 'subscriptions_unavailable'}\n  $all=@('claude','gpt-plus','gemini','antigravity','muse','claude-duet')\n  $disabled=@($all|Where-Object {$_ -cnotin @($policy)})\n"
+      ],
+      [
+        7879,
+        0,
+        ",'DUET_RUN_STOPPED'"
+      ],
+      [
+        7975,
+        0,
+        ",'DUET_DISABLED'"
+      ],
+      [
+        8172,
+        55,
+        "|STOPPED))\\s*(?:·\\s*|\\s+)(DUET_(?:PENDING|RECORDED|UNAVAILABLE|DISABLED"
+      ],
+      [
+        8812,
+        80,
+        "if(('claude-duet' -in $disabled) -ne ($mode -ceq 'DUET_RUN_STOPPED') -or (($mode -ceq 'DUET_RUN_STOPPED') -ne ($duet -ceq 'DUET_DISABLED'))){throw 'duet_status_unverified'}\n  return @{ runId=$run;pending=@($pend|Where-Object {$_ -cnotin $disabled});includeDuet=$incl;optionalDuet=$opt;disabled=@($disabled)"
+      ]
+    ]
+  }
+}
