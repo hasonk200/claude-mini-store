@@ -57,9 +57,16 @@
       const now=dest[d.k];
       if(same(now,d.to))continue;
       // Duet's limits and latest reading: two devices never block each other, the later save stands.
-      if(d.k==='duet'){if(own(d,'to')&&!((now&&now.at||0)>(d.to.at||0)))dest.duet=copy(d.to);continue;}
+      if(d.k==='duet'){
+        const flip=!!d.from?.stopped!==!!d.to?.stopped;
+        if(flip){dest.duet={...copy(now||d.to),stopped:d.to.stopped,at:Math.max(now?.at||0,d.to.at||0)};continue;}
+        if(own(d,'to')&&!now?.stopped&&!((now?.at||0)>(d.to.at||0))){
+          dest.duet=copy(d.to);if(own(now||{},'stopped'))dest.duet.stopped=now.stopped;
+        }
+        continue;
+      }
       // Its history is a list of records: add, change and remove only the ones this device touched.
-      if(d.k==='duetLogs'){dest.duetLogs=mergeRecords(now,d.from,d.to);continue;}
+      if(d.k==='duetLogs'){if(dest.duet?.stopped)continue;dest.duetLogs=mergeRecords(now,d.from,d.to);continue;}
       // Active view is intentionally last local selection. All other edits to
       // the same field must be reconciled instead of destroying remote work.
       if(d.k!=='active' && !same(now,d.from))fail('Concurrent edit: '+d.k);
@@ -99,7 +106,7 @@
       }else{
         if(!v)fail('Edited '+(sub?'tracker':'record')+' no longer exists');
         fields(v,e.fields);
-        if(sub&&e.edits.length){
+        if(sub&&e.edits.length&&!v.stopped){
           v[sub]=listApply(v[sub]||[],e.edits,null).sort((a,b)=>a.t-b.t);resetFromLogs(v);
         }
       }

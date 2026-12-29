@@ -28,6 +28,23 @@
     if (out.length>100) fail('每輪最多 100 個追蹤項目');
     return out;
   }
+  // A subscription flag is a user setting; never infer it from a zero, old receipt or a missing reading.
+  function catalog(body){
+    if(!body||!Array.isArray(body.trackers))return null;
+    const rows=body.trackers.map(t=>({...t,stopped:false})), all=trackers(rows);
+    const stopped=all.filter((_,i)=>Boolean(body.trackers[i].stopped));
+    return {all,stopped,duetStopped:body.duet?.stopped===true};
+  }
+  function allowed(policy,id,sourceId){
+    if(!policy)return false;
+    if(id===DUET_ID)return !policy.duetStopped;
+    return policy.all.some(t=>t.trackerId===id&&(!sourceId||t.sourceId===sourceId))&&!policy.stopped.some(t=>t.trackerId===id);
+  }
+  function effective(run,policy){
+    if(!run)return run;
+    const members=[...run.trackers,...(run.inactiveAtStart||[])];
+    return {...run,trackers:members.filter(t=>allowed(policy,t.trackerId,t.sourceId)),includeDuet:!!(run.includeDuet&&allowed(policy,DUET_ID))};
+  }
   function percent(x,field) {
     if (x===null) fail(field+' 係 null；需要實際讀數');
     keys(x,['value','mode']);
@@ -79,8 +96,21 @@
        Math.abs(v*100-Math.round(v*100))>1e-8)fail(field+' 需為有效美元金額，最多兩位小數');
     return Math.round(v*100)/100;
   }
+  function weeklyInput(r,observed){
+    const normalized={};
+    if(own(r,'weeklyResetAt')){
+      const t=isoTime(r.weeklyResetAt);
+      if(t<=observed||t-observed>169*3600000||own(r,'weeklyResetDay')||own(r,'weeklyResetClock'))fail('每週重設日期有誤或重複');
+      normalized.weeklyResetAt=new Date(t).toISOString();
+    }else if(own(r,'weeklyResetDay')||own(r,'weeklyResetClock')){
+      if(!Number.isInteger(r.weeklyResetDay)||r.weeklyResetDay<0||r.weeklyResetDay>6)fail('請核對每週重設日');
+      normalized.weeklyResetDay=r.weeklyResetDay;
+      if(own(r,'weeklyResetClock')){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.weeklyResetClock))fail('每週重設時間需用 HH:mm');normalized.weeklyResetClock=r.weeklyResetClock;}
+    }
+    return normalized;
+  }
   function duetRecord(r,run){
-    keys(r,['trackerId','observedAt','duet']);
+    keys(r,['trackerId','observedAt','duet','weeklyResetAt','weeklyResetDay','weeklyResetClock']);
     const d=r.duet;
     keys(d,['weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt']);
     const weeklyUsedUsd=money(d.weeklyUsedUsd,'每週已用'),dayUsedUsd=money(d.dayUsedUsd,'24 小時已用');
@@ -91,11 +121,11 @@
     const dayLimitUsd=d.dayLimitUsd==null?null:money(d.dayLimitUsd,'24 小時上限',true);
     return {trackerId:DUET_ID,sourceId:'@duet',recordId:'qa2:'+run.runId+':'+DUET_ID,
       clientKey:run.runId+':'+DUET_ID,observedAt:new Date(t).toISOString(),currency:'USD',
-      weeklyUsedUsd,dayUsedUsd,weekLimitUsd,dayLimitUsd,dayResetAt:end===null?null:new Date(end).toISOString()};
+      ...weeklyInput(r,t),weeklyUsedUsd,dayUsedUsd,weekLimitUsd,dayLimitUsd,dayResetAt:end===null?null:new Date(end).toISOString()};
   }
   function record(r, run) {
     if(r?.trackerId===DUET_ID)return duetRecord(r,run);
-    keys(r,['trackerId','observedAt','weekly','short','resetAt','resetClock','resetInMinutes','timeZone','vendorFullReset']);
+    keys(r,['trackerId','observedAt','weekly','short','resetAt','resetClock','resetInMinutes','timeZone','vendorFullReset','weeklyResetAt','weeklyResetDay','weeklyResetClock']);
     const t=run.trackers.find(t=>t.trackerId===r.trackerId);
     if(!t) fail('未知或不屬本輪嘅 trackerId');
     if(!own(r,'weekly'))fail('缺少每週讀數');const w=percent(r.weekly,'每週');
@@ -116,6 +146,7 @@
     if(!t.hasShort && reset!==null) fail('此項冇短期重設時間');
     if(reset!==null && reset<=observed)fail('重設必須遲過採集時間');
     const normalized={trackerId:t.trackerId,sourceId:t.sourceId,clientKey:run.runId+':'+t.trackerId,recordId:'qa2:'+run.runId+':'+t.trackerId,weeklyUsed:w,shortUsed:s,observedAt:new Date(observed).toISOString(),resetAt:reset===null?null:new Date(reset).toISOString()};
+    Object.assign(normalized,weeklyInput(r,observed));
     if(own(r,'vendorFullReset')){
       const event=r.vendorFullReset;
       keys(event,['confirmed','occurredAt']);
@@ -138,8 +169,8 @@
     return {day:event.getDay(),clock:pad(event.getHours())+':'+pad(event.getMinutes()),next:next.getTime()};
   }
   const same = (a,b)=>a.trackerId===DUET_ID||b.trackerId===DUET_ID?
-    ['sourceId','trackerId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt'].every(k=>a[k]===b[k]):
-    ['sourceId','trackerId','weeklyUsed','shortUsed','observedAt','resetAt','recordId'].every(k=>a[k]===b[k]) && (a.vendorFullResetAt??null)===(b.vendorFullResetAt??null);
+    ['sourceId','trackerId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt'].every(k=>a[k]===b[k])&&['weeklyResetAt','weeklyResetDay','weeklyResetClock'].every(k=>(a[k]??null)===(b[k]??null)):
+    ['sourceId','trackerId','weeklyUsed','shortUsed','observedAt','resetAt','recordId'].every(k=>a[k]===b[k]) && ['vendorFullResetAt','weeklyResetAt','weeklyResetDay','weeklyResetClock'].every(k=>(a[k]??null)===(b[k]??null));
   function evaluate(r,run,now=Date.now()) {
     const rec=record(r,run);
     const existing=run.receipts[rec.trackerId];
@@ -154,8 +185,16 @@
       if(when>now || observed>now || now-observed>600000 || now>=resetCycle(when).next)
         fail('歸零／採集時間已過期或在將來；唔會改動週期');
     }
+    if(rec.weeklyResetAt&&Date.parse(rec.weeklyResetAt)<=now)fail('本週已重設，請重新採集');
     if(rec.resetAt!==null && Date.parse(rec.resetAt)<=now) fail('該項已過重設時間，請重新採集');
     return {trackerId:rec.trackerId,status:'ready',...rec};
+  }
+  function weeklySchedule(r,zone='America/Toronto'){
+    if(r.weeklyResetAt){
+      const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(r.weeklyResetAt)).map(p=>[p.type,p.value]));
+      return {weekDay:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(parts.weekday),weekTime:parts.hour+':'+parts.minute};
+    }
+    return Number.isInteger(r.weeklyResetDay)?{weekDay:r.weeklyResetDay,...(r.weeklyResetClock?{weekTime:r.weeklyResetClock}:{})}:null;
   }
   function status(run){
     if(!run)return {runId:null,trackers:[],receipts:[],completed:0,total:0,pending:[],complete:false,duetReceipt:null};
@@ -165,5 +204,5 @@
     const pending=trackers.filter(t=>!own(run.receipts,t.trackerId)).map(t=>t.trackerId);
     return {runId:run.runId,trackers,receipts,completed:receipts.length,total:trackers.length,pending,complete:pending.length===0,includeDuet,duetReceipt:run.receipts[DUET_ID]||null};
   }
-  return Object.freeze({trackers,safeId,isoTime,envelope,record,evaluate,same,status,resetCycle,DUET_ID});
+  return Object.freeze({weeklySchedule,catalog,allowed,effective,trackers,safeId,isoTime,envelope,record,evaluate,same,status,resetCycle,DUET_ID});
 });

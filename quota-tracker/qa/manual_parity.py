@@ -6,7 +6,8 @@ from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.async_api import expect
 from browser_checks import APP, IDS, VIEWPORTS, create_context, fixture
-BASE='4377f3ea0618e5408f05496320ee4b54eafa6baf'
+# Production UI immediately before subscription-aware settings; earlier releases redesigned the dashboard.
+BASE='3bc246ab1d627f8d6fe4f7a3f5102a7a4dcad310'
 CLOCK=datetime(2026,12,23,17,0,0,tzinfo=timezone.utc)
 async def render(browser,url,w,h,theme,seed,old_html=None):
     ctx,blocked,issues=await create_context(browser,url,w,h,seed)

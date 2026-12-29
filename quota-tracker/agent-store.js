@@ -6,7 +6,7 @@
 const C=window.QuotaCore, DOC=window.QuotaRuntime.docName, META=DOC+'-agent-v2-meta', PREFIX=DOC+'-agent-v2-';
 const mode=new URLSearchParams(location.search).get('mode'),isAgent=mode==='agent',isOwner=mode==='owner';
 const key=window.QuotaRuntime.key;
-let dbP,scope=null,cloud=null,active=null,cache=new Map(),identity=0,catalog=[],metaOff,runOff,remoteId=null;
+let dbP,scope=null,cloud=null,active=null,cache=new Map(),identity=0,catalog=null,masterOff,metaOff,runOff,remoteId=null;
 let readyResolve,ready=new Promise(r=>readyResolve=r);
 let msg='',channel;
 try{channel=new BroadcastChannel(key('quota-agent-v2'));}catch{}
@@ -43,7 +43,24 @@ function isCurrent(n){return identity===n;}
 function assertCurrent(n){if(!isCurrent(n))fail('登入身份已改變，已停止');}
 const cleanErr=e=>String(e?.message||e).slice(0,200);
 function listSource(){
+  return catalog?.trackers||[];
+}
+function asBody(x){return Array.isArray(x)?{trackers:x}:x?.trackers?x:null;}
+function currentBody(){
+  if(scope?.startsWith('local:'))return legacyLocal()||catalog;
   return catalog;
+}
+function policy(){return scope?.startsWith('offline:')||scope?.startsWith('unavailable:')?null:C.catalog(currentBody());}
+function checkOn(p,id,source){
+  if(!p)fail('未讀到訂閱設定，請稍後再試');
+  if(!C.allowed(p,id,source))fail('追蹤已停用，略過掃描及寫入');
+}
+function currentRun(r){return C.effective(r,policy());}
+function viewOf(r,p){
+  const view=C.status(C.effective(r,p));
+  return {...view,settingsKnown:!!p,enabledIds:p?[...p.all.filter(t=>C.allowed(p,t.trackerId)).map(t=>t.trackerId),...(p.duetStopped?[]:[C.DUET_ID])]:[],stoppedTrackers:p?.stopped||[],weeklySchedules:Object.fromEntries((currentBody()?.trackers||[]).map(t=>[t.id,{day:t.weekDay,time:t.weekTime}])),duetSchedule:currentBody()?.duet?{day:currentBody().duet.weekDay,time:currentBody().duet.weekTime}:null,duetStopped:p?.duetStopped===true,
+    complete:view.complete&&!!p};
+
 }
 async function refresh(s=scope,n=identity){
   if(!s)return;
@@ -54,7 +71,7 @@ async function mergeCloud(s,n,remote,setActive=false){
   if(!isCurrent(n)||!remote||!C.safeId(remote.runId)||!Array.isArray(remote.trackers)||!remote.receipts)return;
   const run=await tx(['runs','meta'],'readwrite',q=>q.get('runs',[s,remote.runId],prev=>{
     const receipts={...prev?.receipts},conflicts={...prev?.conflicts};
-    for(const tr of [...remote.trackers,{trackerId:C.DUET_ID}]){
+    for(const tr of [...remote.trackers,...(remote.inactiveAtStart||[]),{trackerId:C.DUET_ID}]){
       const v=remote.receipts[tr.trackerId];if(!v)continue;
       if(receipts[tr.trackerId]&&!C.same(receipts[tr.trackerId],v))conflicts[tr.trackerId]='本機觀察值與另一裝置不同；保留雲端原收據';
       receipts[tr.trackerId]={...v,syncState:'synced'};
@@ -89,11 +106,15 @@ async function pullHistory(id,s,n){
 }
 async function activate(kind,uid,fb,source){
   const s=kind+':'+(uid||'browser');
-  if(s===scope){catalog=source||catalog;notice();return;}
-  const n=++identity;metaOff?.();runOff?.();remoteId=null;metaOff=runOff=null;
-  scope=s;cloud=fb;active=null;cache=new Map();catalog=source||[];msg='';notice();
+  if(s===scope){if(!fb)catalog=asBody(source)||catalog;notice();return;}
+  const n=++identity;masterOff?.();metaOff?.();runOff?.();remoteId=null;masterOff=metaOff=runOff=null;
+  scope=s;cloud=fb;active=null;cache=new Map();catalog=asBody(source);msg='';notice();
   await refresh(s,n);assertCurrent(n);
   if(fb){
+    masterOff=fb.doc(DOC).onSnapshot(snap=>{if(!isCurrent(n))return;
+      try{catalog=(!snap.metadata?.fromCache&&snap.exists)?asBody(JSON.parse(snap.data().json)):null;}catch{catalog=null;}
+      notice();
+    },()=>{if(isCurrent(n)){catalog=null;notice();}});
     const cb=async snap=>{
       if(!isCurrent(n)||!snap.exists)return;
       const id=snap.data()?.active;
@@ -106,8 +127,8 @@ async function activate(kind,uid,fb,source){
     drain();
   }else await drain();
 }
-let tracksFrom = x=>Array.isArray(x?.trackers)?x.trackers:[];
-function legacyLocal(){try{return tracksFrom(JSON.parse(localStorage.getItem(key('quota-tracker-v1'))));}catch{return [];}}
+const tracksFrom=asBody;
+function legacyLocal(){try{return tracksFrom(JSON.parse(localStorage.getItem(key('quota-tracker-v1'))));}catch{return null;}}
 function localOwner(){try{return localStorage.getItem(key('quota-agent-last-source'));}catch{return null;}}
 function rememberOwner(uid){try{localStorage.setItem(key('quota-agent-last-source'),uid);}catch{}}
 function doneReady(){readyResolve?.();readyResolve=null;notice();}
@@ -134,47 +155,47 @@ async function startAgentOnly(){
     auth.onAuthStateChanged(async u=>{
       // Invalidate old token immediately, including while the new catalog loads.
       if(u){rememberOwner(u.uid);const ref=db.collection('users').doc(u.uid).collection('apps');
-        try{await window.quotaAgentIdentity('firebase',u.uid,ref,[]);}catch(e){msg=cleanErr(e);doneReady();}
-        const n=identity;try{const snap=await timeout(ref.doc(DOC).get());if(isCurrent(n)&&snap.exists){catalog=tracksFrom(JSON.parse(snap.data().json));notice();}}
-        catch(e){if(isCurrent(n)){msg=cleanErr(e);notice();}}
+        try{await window.quotaAgentIdentity('firebase',u.uid,ref,null);}catch(e){msg=cleanErr(e);doneReady();}
       }else await window.quotaAgentIdentity('local',null,null,localOwner()?[]:legacyLocal());
     });
   }catch(e){msg=cleanErr(e);await window.quotaAgentIdentity('unavailable',null,null,[]);}
 }
 async function ownerStart(force=false,includeDuet=false){
   if(!isOwner)fail('只可由持有人開輪頁開新一輪');await ready;
-  const n=identity,s=scope,fb=cloud,tracks=fb?[]:C.trackers(listSource());
-  if(!fb&&!tracks.length)fail('冇可用追蹤項目');
-  const fresh={runId:makeId(),createdAt:new Date().toISOString(),trackers:tracks,previous:null,receipts:{},...(includeDuet?{includeDuet:true}:{})};
+  const n=identity,s=scope,fb=cloud,p=policy(),tracks=fb?[]:p?.all.filter(t=>C.allowed(p,t.trackerId))||[];
+  if(!fb&&!p)fail('未讀到訂閱設定');
+  const fresh={runId:makeId(),createdAt:new Date().toISOString(),trackers:tracks,inactiveAtStart:p?.stopped||[],previous:null,receipts:{},...(includeDuet?{includeDuet:true}:{})};
   let run;
   if(fb){
     const meta=fb.doc(META);run=await fb.firestore.runTransaction(async tr=>{
-      assertCurrent(n);const p=await tr.get(meta),id=p.exists?p.data().active:null;
-      if(id){const snap=await tr.get(fb.doc(PREFIX+id));if(!snap.exists)fail('雲端收據索引不完整');
-        const existing=snap.data();if(!force||!C.status(existing).complete)return existing;
-      }
-      const master=await tr.get(fb.doc(DOC));
+      assertCurrent(n);const [m,master]=await Promise.all([tr.get(meta),tr.get(fb.doc(DOC))]),id=m.exists?m.data().active:null;
       if(!master.exists)fail('先喺人工模式確認追蹤項目已同步');
-      fresh.trackers=C.trackers(JSON.parse(master.data().json).trackers);
-      if(!fresh.trackers.length)fail('冇可用追蹤項目');
+      const p=C.catalog(JSON.parse(master.data().json));if(!p)fail('未讀到訂閱設定');
+      if(id){const snap=await tr.get(fb.doc(PREFIX+id));if(!snap.exists)fail('雲端收據索引不完整');
+        const existing=snap.data();if(!force||!viewOf(existing,p).complete)return existing;
+        tr.set(fb.doc(PREFIX+id),{closedRoster:C.effective(existing,p).trackers,closedIncludeDuet:C.effective(existing,p).includeDuet},{merge:true});
+      }
+      fresh.trackers=p.all.filter(t=>C.allowed(p,t.trackerId));fresh.inactiveAtStart=p.stopped;
       fresh.previous=id;tr.set(fb.doc(PREFIX+fresh.runId),fresh);tr.set(meta,{active:fresh.runId});return fresh;
     });
     await mergeCloud(s,n,run,true);watch(run.runId,s,n);
   }else{
     if(!s?.startsWith('local:')&&!s?.startsWith('embedded:'))fail('未核實儲存身份');
     run=await tx(['runs','meta'],'readwrite',q=>q.get('meta',s,id=>{
-      const choose=prev=>{if(prev&&(!force||!C.status(prev).complete)){q.result(prev);return;}
+      const choose=prev=>{if(prev){if(!force||!viewOf(prev,p).complete){q.result(prev);return;}
+          const v=C.effective(prev,p);q.put('runs',[s,id],{...prev,closedRoster:v.trackers,closedIncludeDuet:v.includeDuet});}
         fresh.previous=id||null;q.put('runs',[s,fresh.runId],fresh);q.put('meta',s,fresh.runId);q.result(fresh);};
       if(id)q.get('runs',[s,id],choose);else choose(null);
     }));
     assertCurrent(n);active=run.runId;cache.set(run.runId,run);
   }
-  assertCurrent(n);ping();return C.status(run);
+  assertCurrent(n);ping();return viewOf(run,policy());
 }
 // Never normalize or replace unrelated fields/history in the legacy blob.
 function appendLog(body,record){
   const target=body?.trackers?.find(t=>t.id===record.sourceId);
   if(!target||!Array.isArray(target.logs))fail('追蹤項目已刪除或資料格式有變；未寫入');
+  checkOn(C.catalog(body),record.trackerId,record.sourceId);
   const event=record.vendorFullResetAt, rolling=Boolean(event&&record.trackerId==='gpt-plus');
   const occurred=event?C.isoTime(event):null, when=rolling?occurred:Date.parse(record.observedAt);
   const prior=target.logs.find(row=>row.id===record.recordId||row.clientKey===record.clientKey);
@@ -200,9 +221,15 @@ function appendLog(body,record){
       fail('歸零後已有較新非零讀數；唔會倒寫週期');
     if(rolling){const c=C.resetCycle(occurred);target.weekDay=c.day;target.weekTime=c.clock;}
   }
+  const schedule=C.weeklySchedule(record),observed=Date.parse(record.observedAt);
+  // A credit/reset event is its own policy: Claude keeps its cycle; GPT starts its new seven days.
+  if(!event&&schedule&&observed>=Number(target.weekScheduleObservedAt||0)&&
+      !target.logs.some(l=>l.t>observed)&&(!record.weeklyResetAt||Date.parse(record.weeklyResetAt)>Date.now())){
+    Object.assign(target,schedule,{weekScheduleObservedAt:observed});
+  }
   target.logs.push({id:record.recordId,clientKey:record.clientKey,t:when,w:record.weeklyUsed,s:record.shortUsed,r,
     weeklyReset:rolling,note:event?(rolling?'廠家每週額度歸零（新七日週期）':'重置歸零（到期日不變）'):'AI 協作',
-    ...(event?{vendorFullResetAt:event}:{})});
+    ...(event?{vendorFullResetAt:event}:{}),...Object.fromEntries(['weeklyResetAt','weeklyResetDay','weeklyResetClock'].filter(k=>record[k]!=null).map(k=>[k,record[k]]))});
   target.logs.sort((a,b)=>a.t-b.t);
   let cur=null;for(const l of target.logs){if(l.weeklyReset&&l.vendorFullResetAt)cur=null;else if(l.r!=null)cur=l.r;else if(l.s!=null&&cur!=null&&l.t>=cur)cur=null;}
   target.sessionResetAt=cur;return true;
@@ -213,9 +240,10 @@ async function remoteWrite(s,n,id,records){
     assertCurrent(n);const [snap,original]=await Promise.all([tr.get(ref),tr.get(legacy)]);
     if(!snap.exists||!original.exists)fail('雲端未有本輪或原始追蹤文件；不會憑空建立');
     const r=snap.data(),body=JSON.parse(original.data().json);
-    const added={};let changed=false;
+    const added={},blocked=[];const p=C.catalog(body);if(!p)fail('未讀到訂閱設定');let changed=false;
     for(const record of records){
-      const slot=r.trackers.find(t=>t.trackerId===record.trackerId&&t.sourceId===record.sourceId);
+      if(!C.allowed(p,record.trackerId,record.sourceId)){blocked.push(record.trackerId);continue;}
+      const slot=[...r.trackers,...(r.inactiveAtStart||[])].find(t=>t.trackerId===record.trackerId&&t.sourceId===record.sourceId);
       if(!slot)fail('追蹤項目身份已改變');
       if(r.receipts[record.trackerId])continue; // also respect manual deletion after a receipt
       changed=appendLog(body,record)||changed;
@@ -223,9 +251,13 @@ async function remoteWrite(s,n,id,records){
     }
     if(changed)tr.set(legacy,{json:JSON.stringify(body),updatedAt:window.QuotaRuntime.firebase().firestore.FieldValue.serverTimestamp()},{merge:true});
     if(Object.keys(added).length)tr.set(ref,{receipts:added},{merge:true});
-    return {...r,receipts:{...r.receipts,...added}};
+    return {run:{...r,receipts:{...r.receipts,...added}},blocked};
   }));
-  assertCurrent(n);return mergeCloud(s,n,data);
+  assertCurrent(n);
+  if(data.blocked.length)await tx(['runs'],'readwrite',q=>q.get('runs',[s,id],r=>{
+    if(r){for(const k of data.blocked)if(r.receipts[k]?.syncState==='pending')delete r.receipts[k];q.put('runs',[s,id],r);}
+  }));
+  return mergeCloud(s,n,data.run);
 }
 async function materializeLocal(s,n){
   const work=async()=>{
@@ -235,12 +267,13 @@ async function materializeLocal(s,n){
     const raw=localStorage.getItem(key('quota-tracker-v1'));
     if(!raw)fail('本機未有人工模式追蹤清單；請先開人工模式');
     const body=JSON.parse(raw);let changed=false;
-    for(const [,v] of pending)changed=appendLog(body,v)||changed;
+    const p=C.catalog(body);if(!p)fail('未讀到訂閱設定');
+    for(const [,v] of pending)if(C.allowed(p,v.trackerId,v.sourceId))changed=appendLog(body,v)||changed;
     if(changed)localStorage.setItem(key('quota-tracker-v1'),JSON.stringify(body));
     // Crash after materialization is safe: log id and receipt key are stable.
     for(const [id,v] of pending)await tx(['runs'],'readwrite',q=>q.get('runs',[s,id],r=>{
       const row=r?.receipts?.[v.trackerId];
-      if(row?.syncState==='staging'&&C.same(v,row)){row.syncState='local';q.put('runs',[s,id],r);}
+      if(row?.syncState==='staging'&&C.same(v,row)){if(C.allowed(p,v.trackerId,v.sourceId))row.syncState='local';else delete r.receipts[v.trackerId];q.put('runs',[s,id],r);}
     }));
     window.dispatchEvent(new Event('quota:local-write'));
   };
@@ -268,6 +301,7 @@ function drain(){
     finally{if(drainJob===job)drainJob=null;}
   })();drainJob=job;return job.promise;
 }
+window.addEventListener('storage',e=>{if(e.key===key('quota-tracker-v1'))notice();});
 window.addEventListener('online',()=>drain());
 if(channel)channel.onmessage=e=>{if(e.data?.scope===scope)refresh().then(()=>drain()).catch(()=>{});};
 window.addEventListener('visibilitychange',()=>{if(!document.hidden&&scope)refresh().then(()=>drain()).catch(()=>{});});
@@ -282,7 +316,9 @@ async function status(id){
     // another device before the owner opened a new round.
     try{const remote=await timeout(cloud.doc(PREFIX+id).get());assertCurrent(n);if(remote.exists)r=await mergeCloud(s,n,remote.data());}catch(e){assertCurrent(n);}
   }
-  return {...C.status(r),duetPending:Boolean(r&&wanted===current&&!r.receipts[C.DUET_ID]),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
+  const p=policy(),live=!wanted||wanted===current;
+  const view=live?viewOf(r,p):C.status(r?.closedRoster?{...r,trackers:r.closedRoster,includeDuet:r.closedIncludeDuet}:r);
+  return {...view,duetPending:Boolean(r&&live&&C.allowed(p,C.DUET_ID)&&!r.receipts[C.DUET_ID]),createdAt:r?.createdAt??null,syncInfo:msg,scopeType:s?.split(':')[0],conflicts:r?.conflicts||{}};
 }
 async function ordinary(d,write){
   C.envelope(d);await ready;const s=scope,n=identity;
@@ -292,7 +328,8 @@ async function ordinary(d,write){
       if(!r)fail('本機未有此輪；先同步');
       let changed=false;const rows=d.records.map(input=>{
         try{
-          const result=C.evaluate(input,r);
+          if(id===d.runId)checkOn(policy(),input.trackerId);
+          const result=C.evaluate(input,id===d.runId?currentRun(r):r);
           if(result.status!=='ready')return result;
           if(id!==d.runId)fail('只可重讀舊收據，唔可補寫舊輪');
           if(!write)return result;
@@ -317,7 +354,7 @@ async function ordinary(d,write){
         if(!C.same(row.receipt,winner)){row.status='conflict';row.error='另一裝置已提交不同內容，未覆蓋';}
         if(winner.syncState==='staging'){row.status='invalid';row.error=msg||'本機歷史未確認，收據已保留待補寫';}
         row.receipt=winner;
-      }
+      }else{row.status='invalid';row.error=C.allowed(policy(),row.trackerId)?'未能確認記錄，請重新讀取':'追蹤已停用';delete row.receipt;}
     }
   }
   return {runId:d.runId,results};
@@ -325,6 +362,7 @@ async function ordinary(d,write){
 // Append in the same legacy money history as the manual Duet editor. Source
 // amounts and optional limits are separate from standard model percentages.
 function appendDuet(body,record){
+  checkOn(C.catalog(body),C.DUET_ID);
   if((body.duet!=null&&(typeof body.duet!=='object'||Array.isArray(body.duet)))||
      (body.duetLogs!=null&&!Array.isArray(body.duetLogs)))fail('原有 Duet 資料格式有變；未寫入');
   const logs=[...(body.duetLogs||[])],old=body.duet||{};
@@ -357,11 +395,12 @@ function appendDuet(body,record){
   const d=inherited?(latest?(latest.d??null):(old.day??null)):record.dayUsedUsd;
   const dt=d===null?null:inherited?(latest?(latest.dt??null):(old.dayAt??null)):t;
   const r=d===null?null:inherited?(latest?(latest.r??null):(old.dayResetAt??null)):record.dayResetAt===null?null:C.isoTime(record.dayResetAt);
-  const observation=Object.fromEntries(['trackerId','sourceId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt'].map(k=>[k,record[k]]));
+  const observation=Object.fromEntries(['trackerId','sourceId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt','weeklyResetAt','weeklyResetDay','weeklyResetClock'].filter(k=>Object.hasOwn(record,k)).map(k=>[k,record[k]]));
   logs.push({id:record.recordId,clientKey:record.clientKey,t,w:record.weeklyUsedUsd,d,dt,r,wl:weekLimit,note:'AI 協作 · Claude Duet USD',observation});
   const week=logs.filter(l=>l.w!==null&&l.w!==undefined).at(-1);
   body.duetLogs=logs;
-  body.duet={weekLimit,dayLimit,weekDay:3,weekTime:'23:00',...old,
+  const schedule=C.weeklySchedule(record);
+  body.duet={weekLimit,dayLimit,weekDay:3,weekTime:'23:00',...old,...(schedule&&t>=Number(old.weekScheduleObservedAt||0)?{...schedule,weekScheduleObservedAt:t}:{}),
     week:week?.w??null,weekAt:week?.t??null,day:d,dayAt:dt,dayResetAt:r,
     logged:Math.max(week?.t||0,dt||0),at:Math.max(Date.now(),old.at||0)};
   return true;
@@ -372,13 +411,15 @@ async function specialRecord(d,input,write,gesture){
   const s=scope,n=identity,id=d.runId,fb=cloud;
   const cached=await read('runs',[s,id]);assertCurrent(n);
   if(!cached)fail('本機未有此輪；先同步');
-  const pre=C.evaluate(input,cached);
+  if(id===active)checkOn(policy(),input.trackerId);
+  const pre=C.evaluate(input,id===active?currentRun(cached):cached);
   if(pre.status!=='ready')return pre;
   if(write&&!gesture)fail(input.trackerId===C.DUET_ID?'Duet 金額必須先預覽再明確確認提交':'廠家歸零必須先預覽再由批量提交掣確認');
   function apply(run,current,body,syncState){
     assertCurrent(n);
     if(!run||!body)fail('未核實原有追蹤資料，未寫入');
-    const check=C.evaluate(input,run);
+    const p=C.catalog(body);if(current===id)checkOn(p,input.trackerId);
+    const check=C.evaluate(input,current===id?C.effective(run,p):run);
     if(check.status!=='ready')return {result:check,changed:false};
     if(current!==id)fail('只可記低今輪嘅歸零事件');
     const {status:_,...record}=check;
@@ -492,7 +533,7 @@ function mountOwner(){
   const pref=document.createElement('label');pref.className='qa-help';
   const duet=document.createElement('input');duet.id='owner-include-duet';duet.dataset.testid=duet.id;duet.type='checkbox';
   try{duet.checked=localStorage.getItem(key('quota-next-include-duet'))==='yes';}catch{}
-  const explanation=document.createElement('span');explanation.textContent=' 新一輪包括 Claude Duet（USD），六項全部完成先鎖輪';
+  const explanation=document.createElement('span');explanation.textContent=' 新一輪包括 Claude Duet（USD），只計仍有訂閱嘅項目';
   duet.addEventListener('change',()=>{try{localStorage.setItem(key('quota-next-include-duet'),duet.checked?'yes':'no');}catch{}});
   pref.append(duet,explanation);actionText.append(pref);
   buttons.append(open,next);actions.append(actionText,buttons);
@@ -501,7 +542,7 @@ function mountOwner(){
   async function show(){if(busy)return;const data=await status();if(busy)return;
     round.update(data);
     summary.textContent=data.runId ? (data.complete?'本輪已完成，可以安全開下一輪。':'本輪未完成，請繼續本輪。') : '未有進行中嘅批次。';
-    next.hidden=!data.complete;duet.disabled=Boolean(data.runId&&!data.complete);
+    next.hidden=!data.complete;duet.disabled=Boolean(data.duetStopped||!data.settingsKnown||(data.runId&&!data.complete));explanation.textContent=data.duetStopped?' Claude Duet 已停用':' 新一輪包括 Claude Duet（USD）';
     open.textContent=data.complete?'查看本輪':'開啟／繼續本輪';
     open.classList.toggle('primary',!data.complete);
   }

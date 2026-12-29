@@ -1,3 +1,4 @@
+import {weeklyInstant,weeklyText} from './weekly-reset.mjs';
 // Pure functions: do not navigate, change settings, or read credentials.
 const bad = msg => { throw Error(msg) };
 const one = (xs, name) => xs.length === 1 ? xs[0] : bad('missing_or_ambiguous_' + name);
@@ -12,7 +13,7 @@ export function agy(raw,obs){
  const group=one((raw?.command?.data?.groups||[]).filter(g=>/^gemini models$/i.test(g.name)),'gemini_group');
  const bucket=k=>one((group.buckets||[]).filter(b=>b.window===k),'bucket_'+k);
  const a=bucket('weekly'),b=bucket('5h');
- return rec('antigravity',pct(+(n(a.remaining_fraction,1)*100).toFixed(6),'remaining'),pct(+(n(b.remaining_fraction,1)*100).toFixed(6),'remaining'),obs,{resetAt:futureIso(b.reset_time,obs)});
+ return rec('antigravity',pct(+(n(a.remaining_fraction,1)*100).toFixed(6),'remaining'),pct(+(n(b.remaining_fraction,1)*100).toFixed(6),'remaining'),obs,{resetAt:futureIso(b.reset_time,obs),...weeklyInstant(a.reset_time,obs)});
 }
 export function codex(raw,obs){
  const b=raw?.rateLimitsByLimitId?.codex ?? raw?.rateLimits;
@@ -20,13 +21,13 @@ export function codex(raw,obs){
  const by=m=>one([b.primary,b.secondary].filter(x=>x?.windowDurationMins===m),'window_'+m);
  const w=by(10080),s=by(300);
  if(!Number.isSafeInteger(s.resetsAt)) bad('invalid_reset');
- return rec('gpt-plus',pct(w.usedPercent,'used'),pct(s.usedPercent,'used'),obs,{resetAt:futureIso(new Date(s.resetsAt*1000).toISOString(),obs)});
+ return rec('gpt-plus',pct(w.usedPercent,'used'),pct(s.usedPercent,'used'),obs,{resetAt:futureIso(new Date(s.resetsAt*1000).toISOString(),obs),...weeklyInstant(w.resetsAt,obs)});
 }
 export function claudeExport(raw,now){
  if(raw?.source!=='claude-statusline' || !/(Z|[+-]\d\d:\d\d)$/.test(raw.observedAt||'') || !Number.isFinite(Date.parse(raw.observedAt)) || Date.parse(now)-Date.parse(raw.observedAt)>120000 || Date.parse(raw.observedAt)>Date.parse(now)) bad('stale_export');
  const {seven_day:w,five_hour:s}=raw.rate_limits||{};
  if(!Number.isSafeInteger(s?.resets_at)) bad('invalid_reset');
- return rec('claude',pct(w?.used_percentage,'used'),pct(s?.used_percentage,'used'),raw.observedAt,{resetAt:futureIso(new Date(s.resets_at*1000).toISOString(),now)});
+ return rec('claude',pct(w?.used_percentage,'used'),pct(s?.used_percentage,'used'),raw.observedAt,{resetAt:futureIso(new Date(s.resets_at*1000).toISOString(),now),...weeklyInstant(w?.resets_at,raw.observedAt)});
 }
 const groups={
  claude:/^(?:your plan|plan usage limits?|您的方案|你的方案|您的方案用量)$/i,
@@ -79,5 +80,5 @@ export function usageText(id,text,obs){
  const positions=lines.map((v,i)=>wk.test(v)?{i,k:'w'}:sh.test(v)?{i,k:'s'}:null).filter(Boolean);
  const group=k=>{const p=one(positions.filter(p=>p.k===k),'period_'+k);return lines.slice(p.i,positions.find(q=>q.i>p.i)?.i ?? lines.length)};
  const sw=group('s');
- return rec(id,pickPercent(group('w'),id==='claude'?'used':null),pickPercent(sw,id==='claude'?'used':null),obs,resetOf(sw,obs));
+ return rec(id,pickPercent(group('w'),id==='claude'?'used':null),pickPercent(sw,id==='claude'?'used':null),obs,{...resetOf(sw,obs),...weeklyText(group('w'),obs)});
 }
