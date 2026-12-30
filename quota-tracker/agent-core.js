@@ -160,13 +160,50 @@
     }
     return normalized;
   }
-  // Legacy tracker schedules are local-calendar weekday + HH:mm. Mirror its
-  // weekStart/addDays semantics: 7 calendar days, not 168 hours across DST.
+  // All weekly settings are Toronto weekday + HH:mm, regardless of device zone.
+  // A pseudo-UTC date carries the wall clock only. Convert back before comparing instants.
+  const DAY=86400000, HOUR=3600000;
+  const formatter=new Intl.DateTimeFormat('en-CA',{
+    timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',
+    hourCycle:'h23',hour:'2-digit',minute:'2-digit'
+  });
+  function torontoWall(at){
+    const fields={};
+    for(const {type,value} of formatter.formatToParts(at))if(type!=='literal')fields[type]=Number(value);
+    return Date.UTC(fields.year,fields.month-1,fields.day,fields.hour,fields.minute);
+  }
+  // Calendar arithmetic follows Date's compatible policy. Choose the earlier occurrence
+  // in autumn. A non-existent spring clock advances by the gap for that date only.
+  function instant(wall){
+    const prior=wall-DAY,offset=torontoWall(prior)-prior;
+    const candidate=wall-offset,actual=torontoWall(candidate);
+    if(actual===wall)return candidate;
+    const adjusted=candidate+wall-actual;
+    return torontoWall(adjusted)===wall?adjusted:candidate;
+  }
+  function atClock(wall,days,clock){
+    const [h,m]=clock.split(':').map(Number);
+    return instant((Math.floor(wall/DAY)+days)*DAY+h*HOUR+m*60000);
+  }
+  function weekStart(t,at){
+    const wall=torontoWall(at),diff=(new Date(wall).getUTCDay()-t.weekDay+7)%7;
+    const clock=t.weekTime||'00:00';
+    const current=atClock(wall,-diff,clock);
+    return current<=at?current:atClock(wall,-diff-7,clock);
+  }
+  function weekDayAt(t,start,days){
+    return days===0?start:atClock(torontoWall(start),days,t.weekTime||'00:00');
+  }
+  function dayIndex(t,start,now){
+    const wall=torontoWall(start);
+    let i=Math.max(0,Math.min(6,Math.floor((now-start)/DAY)));
+    if(i>0&&now<atClock(wall,i,t.weekTime))i--;
+    else if(i<6&&now>=atClock(wall,i+1,t.weekTime))i++;
+    return i;
+  }
   function resetCycle(when){
-    const event=new Date(when),next=new Date(event);
-    const pad=n=>String(n).padStart(2,'0');
-    next.setSeconds(0,0);next.setDate(next.getDate()+7);
-    return {day:event.getDay(),clock:pad(event.getHours())+':'+pad(event.getMinutes()),next:next.getTime()};
+    const wall=torontoWall(new Date(when)),d=new Date(wall);
+    return {day:d.getUTCDay(),clock:d.toISOString().slice(11,16),next:instant(wall+7*DAY)};
   }
   const same = (a,b)=>a.trackerId===DUET_ID||b.trackerId===DUET_ID?
     ['sourceId','trackerId','recordId','observedAt','currency','weeklyUsedUsd','dayUsedUsd','weekLimitUsd','dayLimitUsd','dayResetAt'].every(k=>a[k]===b[k])&&['weeklyResetAt','weeklyResetDay','weeklyResetClock'].every(k=>(a[k]??null)===(b[k]??null)):
@@ -204,5 +241,5 @@
     const pending=trackers.filter(t=>!own(run.receipts,t.trackerId)).map(t=>t.trackerId);
     return {runId:run.runId,trackers,receipts,completed:receipts.length,total:trackers.length,pending,complete:pending.length===0,includeDuet,duetReceipt:run.receipts[DUET_ID]||null};
   }
-  return Object.freeze({weeklySchedule,catalog,allowed,effective,trackers,safeId,isoTime,envelope,record,evaluate,same,status,resetCycle,DUET_ID});
+  return Object.freeze({weekStart,weekDayAt,dayIndex,weeklySchedule,catalog,allowed,effective,trackers,safeId,isoTime,envelope,record,evaluate,same,status,resetCycle,DUET_ID});
 });
