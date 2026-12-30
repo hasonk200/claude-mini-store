@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09162a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:">
+<title>心晴小島 · 湖畔漫遊</title>
+<!-- THREE_LICENSE -->
+<style>
+:root{color-scheme:dark;--ink-2:#e3ecf6;--red:#9bedd9;--on-red:#0d2a38;--sheet:#14253e;--rule:#ffffff21;--paper:#09182d}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 20% 8%,#16404e,transparent 62%),radial-gradient(ellipse at 95% 88%,#26254c,transparent 59%),#081225;color:#fbf6db;font:14px/1.55 system-ui,'Microsoft JhengHei',sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(96vw,1220px,max(740px,calc(150svh - 420px)));padding-block:14px}
+header,footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+header{margin:0 6px 15px}footer{margin:13px 6px 0;color:#b1c6da;font-size:12px}
+h1{font-size:clamp(21px,3vw,30px);letter-spacing:.12em;line-height:1.2;margin:0 0 5px}
+header small{font:600 10px system-ui;color:#97dcd7;letter-spacing:.27em}
+button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ffe299}
+.tools button{display:flex;align-items:center;gap:6px;background:#152b43;color:#c8ebf2;font-size:12px;border:1px solid #ffffff35;border-radius:24px;padding:9px 13px}
+.tools button:hover,.sky-controls button:hover{border-color:#87daca}
+.tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.trees{gap:3px;padding:3px;border:1px solid #a3e4d640;border-radius:24px;background:#071b2b}
+.trees button{border-color:transparent;background:transparent;padding:6px 13px}
+.trees button[aria-pressed=true]{background:#a2e1c8;color:#10362e}
+@media(max-width:745px){.trees{order:3;width:100%;flex-wrap:nowrap}.trees button{flex:1;justify-content:center}}
+.tools button[hidden]{display:none}
+STYLES
+.world-frame{box-shadow:0 18px 45px #020a1c66}
+.world-time button,.world-pill{font-size:13px}
+.sky-controls{border:0}
+.world{background:#11274a}
+.world-frame canvas{width:100%;height:100%;display:block;position:absolute;inset:0;cursor:grab;z-index:0}
+.world button.map-stop{min-width:0;border:1px solid #fff7cf80;box-shadow:0 3px 14px #0917314f;font-size:12px;padding:4px 10px;border-radius:18px;line-height:1.35}
+.map-stop small,.world-companion,.world-shade,.world-sparkles,.map-stop span{display:none}
+.world .map-stop[aria-pressed=true]{background:#ffedb6;outline:2px solid #ffedb6;outline-offset:3px}
+.world .map-stop:hover{background:#fff}
+.world-frame .sky-controls [aria-pressed=true]{border-color:#9fe4d7}
+#island-photo{display:none}#help{color:#ffd898}
+@media(max-width:600px){main{width:96vw}header small{font-size:8px}.tools button{padding:8px 9px;font-size:11px}.tools{gap:5px}.world button.map-stop{font-size:10px;padding:3px 5px}footer{font-size:11px}.world-toolbar{padding:9px}.sky-controls{justify-content:space-around}.sky-controls button{min-height:40px}}
+@media(max-width:450px){.tools .secondary{display:none}#flock-note{text-align:center;width:100%}}
+</style>
+<script type="importmap">IMPORTS</script>
+</head><body>
+<main>
+<header><div><h1>心晴小島</h1><small>TORONTO · 湖畔漫遊</small></div>
+<div class="tools trees" role="group" aria-label="樹木近鏡">
+<button data-grove="garden" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20 15 9M7 17C2 7 11 5 21 3c-1 13-6 18-14 14Z"/></svg>花園賞櫻</button>
+<button data-grove="lake" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2 6 10h3l-5 7h16l-5-7h3zM12 17v5"/></svg>湖畔松林</button>
+</div>
+<div class="tools">
+<button id="reset" aria-label="鏡頭回正" title="鏡頭回正"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg><span class="secondary">回正</span></button>
+<button id="pause" title="暫停動畫"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg><span>暫停</span></button>
+<button id="photo" title="下載冇地標嘅風景相"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>影相</button>
+</div></header>
+PANEL</div>
+<footer><span id="note" role="status">用左右箭嘴轉地點，按「全島」搵鴨仔。</span><span>離線試玩版 · 唔會讀寫手帳</span></footer>
+<p id="help" role="status">載入小島中… 如果未見到小島，請用支援 WebGL 2 嘅 Chrome 或 Edge 開啟。</p>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'orbit';
+import {createScene} from 'js/scene3d/scenes/island.mjs';
+import {syncOverlay} from 'js/scene3d/overlay.mjs';
+import {forwardClicks} from 'js/scene3d/picking.mjs';
+import {createLoop} from 'js/scene3d/loop.mjs';
+import {DESTINATIONS} from 'js/data/island.mjs';
+const $=s=>document.querySelector(s), world=$('#island-world'), found=new Set();
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});
+renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
+const canvas=renderer.domElement;world.prepend(canvas);
+const media=matchMedia('(prefers-reduced-motion:reduce)');
+const reducedMotion=media.matches;
+let paused=false,pausedAt=0,held=0,loop;
+const scene=createScene({THREE,renderer,reducedMotion,requestRender:()=>loop?.requestRender()});
+const snap={cycleTime:()=> (paused ? pausedAt : performance.now())-held,inspect:true,mode:'day',snow:false,aurora:true,tap:{serial:0},destination:'home',destinations:DESTINATIONS,
+ garden:{level:4,decor:'flowers',watered:true},pet:{id:'companion',sp:'cat',color:'milktea',stage:2,expr:'happy',acc:'scarf'},
+ onPhase(value){
+   world.dataset.time=value;
+   $('#island-season').textContent=({day:'日光',dusk:'霞光',night:'月光'})[value]+'小島 · '+(snap.mode==='cycle'?'96 秒一日':'多倫多');
+   $('[data-weather=aurora]').setAttribute('aria-pressed',String(value==='night'&&snap.aurora));
+ }};
+const camera=scene.camera,orbit=new OrbitControls(camera,canvas),setup=scene.cameraSetup;
+orbit.enableZoom=orbit.enablePan=false;orbit.rotateSpeed=.45;orbit.enabled=true;
+orbit.minAzimuthAngle=-.436;orbit.maxAzimuthAngle=.436;orbit.minPolarAngle=.82;orbit.maxPolarAngle=1.082;
+orbit.target.set(...setup.target);canvas.style.touchAction='pan-y';
+function render(){scene.render(renderer);syncOverlay(THREE,camera,world,scene.anchors())}
+function resize(){
+ const w=world.clientWidth,h=world.clientHeight,v=scene.frame(w,h);
+ renderer.setSize(w,h,false);
+ camera.position.sub(orbit.target).setLength(v.distance).add(orbit.target);orbit.update();render()
+}
+function redraw(){
+ world.classList.toggle('inspect',!!snap.inspect);
+ $('#island-detail').setAttribute('aria-pressed',String(!!snap.inspect));
+ $('#island-detail').textContent=snap.inspect?'全島':'近看';
+ const selected=snap.woodland?document.querySelector('[data-grove="'+snap.destination+'"]'):null;
+ for(const tree of document.querySelectorAll('[data-grove]'))tree.setAttribute('aria-pressed',String(tree===selected));
+ $('#tour-place').textContent=selected?selected.textContent:DESTINATIONS[snap.destination].name;
+ scene.update(snap);
+ for(const el of document.querySelectorAll('[data-world-time]'))el.setAttribute('aria-pressed',String(el.dataset.worldTime===snap.mode));
+ for(const el of document.querySelectorAll('[data-destination]'))el.setAttribute('aria-pressed',String(el.dataset.destination===snap.destination));
+ $('[data-weather=snow]').setAttribute('aria-pressed',String(snap.snow));
+ loop.requestRender();
+}
+loop=createLoop({render,tick:dt=>{if(!paused)scene.tick(dt)},busy:()=>!paused&&scene.busy(),ambient:()=>!paused,reducedMotion});
+orbit.addEventListener('change',()=>loop.requestRender());
+forwardClicks(canvas,()=>scene,()=>world);
+function pause(value){
+ if(value===paused)return;
+ if(value)pausedAt=performance.now();
+ else held+=performance.now()-pausedAt;
+ paused=value;
+ const label=value?'繼續':'暫停';
+ $('#pause span').textContent=label;
+ $('#pause').title=label+'動畫';
+ $('#pause path').setAttribute('d',value?'M7 4v16l12-8z':'M8 5v14m8-14v14');
+ loop.requestRender();
+}
+$('#pause').hidden=reducedMotion;
+$('#pause').onclick=()=>pause(!paused);
+$('#reset').onclick=()=>{camera.position.set(0,Math.cos(setup.polar*Math.PI/180),Math.sin(setup.polar*Math.PI/180)).add(orbit.target);resize()};
+$('#photo').onclick=()=>{
+ try{
+ const a=document.createElement('a');
+ a.download='Heartland-'+world.dataset.time+'.png';a.href=scene.postcard();a.click();
+ $('#note').textContent='已建立風景相 · 1800 × '+Math.round(1800/camera.aspect);
+ }catch(e){$('#note').textContent='未能建立相片，請再試。'}
+};
+for(const tree of document.querySelectorAll('[data-grove]')){
+ tree.onclick=()=>{
+  snap.woodland=!snap.woodland||snap.destination!==tree.dataset.grove;
+  snap.inspect=true;snap.destination=tree.dataset.grove;
+  $('#note').textContent=snap.woodland?'左右拖動睇樹形，再按一次返回原本鏡位。':DESTINATIONS[snap.destination].text;
+  redraw();$('#reset').click();
+ }
+}
+$('.world-frame').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='island-pins'){b.setAttribute('aria-pressed',String(!world.classList.toggle('no-pins')));return}
+ const {duck,worldTime,weather,tour}=b.dataset;
+ let destination=b.dataset.destination;
+ if(b.id==='island-detail'||destination||tour){
+   snap.woodland=false;$('#note').textContent=DESTINATIONS[snap.destination].text;
+ }
+ if(b.id==='island-detail')snap.inspect=!snap.inspect;
+ if(tour){
+   const order=Object.keys(DESTINATIONS);
+   destination=order[(order.indexOf(snap.destination)+Number(tour)+order.length)%order.length];
+ }
+ if(worldTime)snap.mode=worldTime;
+ if(weather==='aurora' && world.dataset.time!=='night'){snap.mode='night';snap.aurora=true}
+ else if(weather)snap[weather]=!snap[weather];
+ if(destination){snap.destination=destination;$('#note').textContent=DESTINATIONS[destination].text}
+ if(duck!=null){
+  found.add(duck); b.dataset.found='true';
+  snap.tap={id:+duck,serial:snap.tap.serial+1,complete:found.size===3};
+  $('#flock-note').textContent=found.size===3?'到齊喇！抬頭許個願 ✦':'搵到 '+found.size+' / 3 隻鴨仔';
+ }
+ if(paused)pause(false);redraw();
+};
+media.addEventListener('change',()=>location.reload());
+redraw();resize();new ResizeObserver(resize).observe(world);loop.start();$('#help').hidden=true;
+</script></body></html>

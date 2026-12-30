@@ -43,7 +43,7 @@
       <div class="island-layout">
         <div class="world-column">
           <div class="world-frame">
-            <div class="world-toolbar"><span class="world-pill" id="island-season">心晴小島</span><div class="world-time" role="group" aria-label="場景時間"><button data-world-time="auto" aria-pressed="true">隨時間</button><button data-world-time="day" aria-pressed="false">日光</button><button data-world-time="night" aria-pressed="false">夜色</button></div></div>
+            <div class="world-toolbar"><span class="world-pill" id="island-season">心晴小島</span><div class="world-time" role="group" aria-label="場景時間"><button data-world-time="auto" aria-pressed="true">隨時間</button><button data-world-time="day" aria-pressed="false">日光</button><button class="sky-only" data-world-time="dusk" aria-pressed="false">夕照</button><button data-world-time="night" aria-pressed="false">夜色</button><button class="sky-only" data-world-time="cycle" aria-pressed="false" title="96 秒過一日">循環</button></div></div>
             <div class="world" id="island-world">
               <img class="world-art" hidden width="1536" height="1024" alt="湖水環繞的小島，有暖屋、觀星書屋、花園、噴泉廣場和湖畔碼頭" fetchpriority="high">
               <div class="world-shade" aria-hidden="true"></div><div class="world-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -53,6 +53,24 @@
               <button class="map-stop stop-lake" data-destination="lake"><span class="pin">≈</span><b>靜靜湖畔</b><small>停一停 · 呼吸</small></button>
               <button class="map-stop stop-plaza" data-destination="plaza"><span class="pin">◇</span><b>小遊戲廣場</b><small>慢慢玩</small></button>
               <div class="world-companion" id="world-companion" aria-hidden="true"></div>
+              <button class="duck-hit" data-duck="0" aria-label="向白鴨打招呼"></button>
+              <button class="duck-hit" data-duck="1" aria-label="向綠頭鴨打招呼"></button>
+              <button class="duck-hit" data-duck="2" aria-label="向小黃鴨打招呼"></button>
+            </div>
+            <div class="sky-only sky-controls">
+              <div role="group" aria-label="小島風景">
+                <button data-weather="snow" aria-pressed="false">❄ 飄雪</button>
+                <button data-weather="aurora" aria-pressed="false">✧ 極光</button>
+                <button id="island-detail" aria-pressed="false" aria-controls="island-world">近看</button>
+                <button id="island-pins" aria-pressed="true">⌖ 地標</button>
+                <button id="island-photo" title="下載冇地標嘅風景相">影相</button>
+              </div>
+              <div id="island-tour" role="group" aria-label="近看地點">
+                <button data-tour="-1" aria-label="上一個地點">‹</button>
+                <span id="tour-place" aria-live="polite">暖暖屋</span>
+                <button data-tour="1" aria-label="下一個地點">›</button>
+              </div>
+              <span id="flock-note" role="status">搵吓湖上嘅鴨仔 · 0/3</span>
             </div>
             <div class="world-caption"><span><i class="live-dot"></i> 探吓伙伴，或者揀個地方行吓。</span><button class="linkbtn" data-goto="today">今日打卡 ↗</button></div>
           </div>

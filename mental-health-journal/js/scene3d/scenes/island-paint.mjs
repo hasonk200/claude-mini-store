@@ -8,9 +8,9 @@ const LAKE_EXTENT = 46;
 
 const GROUND = {
   day: {
-    grass: '#8fc866',
-    light: '#aadb78',
-    dark: '#74b257',
+    grass: '#97ba5f',
+    light: '#b6cf6c',
+    dark: '#588e51',
     rock: '#cbbda6',
     rockDark: '#a8987f',
     stone: '#eadfc6',
@@ -19,7 +19,7 @@ const GROUND = {
     soil: '#8f6a48',
   },
   dusk: {
-    grass: '#a9bf67',
+    grass: '#92b858',
     light: '#c7d27a',
     dark: '#8da555',
     rock: '#d6bda2',
@@ -200,6 +200,22 @@ function paintGround(g, w, h, { terrain, places, paths, trees, lights, time }) {
     }
   }
 
+  // Soft root shadows over the paving and a fine carpet underneath the tufts.
+  for (const t of trees) shade(t.x, t.z, 0.29 * t.s, 0.24 * t.s, 0.56);
+  shade(P.x, P.z, 0.98, 0.96, 0.48);
+  for (let i = 0; i < 24500; i++) {
+    const x = random() * w,
+      y = random() * h,
+      u = x / k - EXTENT / 2,
+      v = y / k - EXTENT / 2;
+    if (Math.hypot(u - P.x, v - P.z) < 1.76) continue;
+    g.strokeStyle = i % 3 ? '#27451725' : '#fff3a93e';
+    g.lineWidth = 0.7 + random() * 1.55;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + random() * 3 - 1.5, y - 1 - random() * 4);
+    g.stroke();
+  }
   /* evening: lamps and windows spill warm light onto the ground */
   if (time !== 'day') {
     g.globalCompositeOperation = 'screen';
