@@ -107,6 +107,41 @@ test('另一部裝置改咗雲端：即時收到，同本機合併', async () =>
   await until(() => get().meals.some((m) => m.id === 'phone'), '收到手機加嘅一餐');
 });
 
+test('多倫多跨年夜班到香港再同步，保留手動班日、秒數及收入', async () => {
+  const { workdayOfSession, sessionWorkMs } = await import('../js/logic.js');
+  const tz = process.env.TZ;
+  const start = Date.parse('2026-12-31T23:45:30-05:00');
+  const id = 'travel';
+  const remote = () => cloudData('u1').sessions.find(s => s.id === id);
+  try {
+    update(d => d.sessions.push({ id, start, end:start+7200000, breaks:[],
+      workdayManual:true, workdayDate:'2026-12-31', payMode:'perOrder', income:42, orders:3 }));
+    await sync.retrySync();
+    await until(() => remote()?.start === start, '多倫多上傳夜班');
+    process.env.TZ = 'Asia/Hong_Kong';
+    const other = cloudData('u1');
+    const row = other.sessions.find(s => s.id === id);
+    row.updatedAt++;
+    row.note = '跨年夜班';
+    cloud.write('users/u1/apps/ontime', { json: JSON.stringify(other) });
+    const local = () => get().sessions.find(s => s.id === id);
+    await until(() => local()?.note === row.note, '香港接收修改');
+    assert.equal(new Date(local().start).getDate(), 1);
+    assert.equal(workdayOfSession(local(), get()), '2026-12-31');
+    assert.equal(sessionWorkMs(local(), start+7200000), 7200000);
+    assert.equal(local().income, 42);
+    update(d => { d.sessions.find(s => s.id === id).orders = 4; });
+    await sync.retrySync();
+    await until(() => remote()?.orders === 4, '香港回傳單數');
+    assert.equal(remote().start, start);
+    assert.equal(remote().workdayDate, '2026-12-31');
+  } finally {
+    process.env.TZ = tz;
+    update(d => { d.sessions = d.sessions.filter(s => s.id !== id); });
+    await sync.retrySync();
+  }
+});
+
 test('B7 刪咗有相片嘅餐：雲端相片文件都會刪走；移除相片都一樣', async () => {
   update((d) => {
     d.meals.push({ id: 'p1', start: NOW, name: '有相', photo: 'data:image/jpeg;base64,AAAA' });

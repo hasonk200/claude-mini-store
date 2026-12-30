@@ -1,7 +1,7 @@
 import { checkBackup, decodeCSV } from './backup.js';
 export { checkBackup };
 // 使用者動作：每個函式只改它負責的那一筆資料。
-import { update, get, getRaw, uid, replaceAll, emptyData } from './store.js';
+import { update, get, getRaw, uid, replaceAll, emptyData, mergeRecords, RECORD_KEYS, keyOf } from './store.js';
 import { mergeData } from './sync.js';
 import { isLegacyBackup, convertLegacy } from './legacy.js';
 import { MIN, HOUR, dateKey, at, addDays, fmtTime, fromInputs } from './time.js';
@@ -38,8 +38,23 @@ export function parseBackup(text) {
   return checkBackup(raw);
 }
 
+// Use the same winner (including ties) as sync. A skipped merge must leave undo and recovery intact.
+export function previewMerge(incoming, local = getRaw()) {
+  const { out, took } = mergeRecords(local, incoming);
+  let skipped = 0, removed = 0;
+  for (const k of RECORD_KEYS) {
+    const winners = new Map(out[k].map(x => [keyOf(x), x]));
+    for (const x of incoming[k]) if (!x.deletedAt && winners.get(keyOf(x))?.deletedAt) skipped++;
+    for (const x of local[k]) if (!x.deletedAt && winners.get(keyOf(x))?.deletedAt) removed++;
+  }
+  return { changed: took > 0, skipped, removed };
+}
+
 export function importJSON(text, mode = 'replace') {
-  const incoming = parseBackup(text);
+  return importBackup(parseBackup(text), mode);
+}
+
+export function importBackup(incoming, mode) {
   if (mode === 'replace') {
     // A fresh install has no local history to retire or re-stamp.
     const raw = getRaw();
@@ -49,6 +64,7 @@ export function importJSON(text, mode = 'replace') {
     return;
   }
   // 合併：逐筆比較，較新的版本勝出；只在一邊有的紀錄都保留。
+  if (!previewMerge(incoming).changed) return;
   replaceAll(mergeData(getRaw(), incoming), { undoable: true });
 }
 

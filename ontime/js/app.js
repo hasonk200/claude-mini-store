@@ -42,7 +42,7 @@ const TABBAR = [['today', '今天', 'clock'], ['timeline', '時間線', 'list'],
 
 // 版本號：要同 sw.js 嘅 VERSION、package.json 嘅 version 一樣（tests/r9-sw-cache-cleanup.test.mjs 會核對）。
 // 開 App 時先顯示呢個；Service Worker 回覆之後改用佢報嘅版本（即係真正喺用緊嗰套檔案）。
-const APP_VERSION = '2.59.1';
+const APP_VERSION = '2.59.2';
 const ui = {
   route: 'today', wd: null, tlMode: 'workday', calKey: null, weekMode: 'workday', weekOffset: 0,
   // 班表頁分頁：「一週作息」（預設）或者「排班」；記住上次揀邊個。
@@ -366,7 +366,6 @@ function render() {
   }
   if (draftScope !== store.datasetId()) {
     document.activeElement?.blur?.();
-    replacingText = null;
     clearPhotoDataset();
     dirty = false;
     lastView = '';
@@ -604,7 +603,39 @@ async function afterRecovery(change) {
   catch { toast('安全備份未完成，請檢查裝置空間再試'); return; }
   asUser(change);
 }
-let replacingText = null;
+function confirmImport(incoming, mode) {
+  const before = store.getRaw();
+  const plan = mode === 'merge' ? act.previewMerge(incoming, before) : null;
+  const skipped = plan?.skipped ? `本機已刪除的 ${plan.skipped} 筆資料會略過。` : '';
+  if (plan && !plan.changed) {
+    toast(skipped ? `${skipped}沒有變更。要還原整份備份，請選「取代」再揀檔案。` : '沒有需要合併的變更，已保留上一份安全備份。', '', 8000);
+    return;
+  }
+  const removed = plan?.removed ? `備份中較新的刪除紀錄會移除本機 ${plan.removed} 筆資料。` : '';
+  const request = { incoming, mode, before };
+  if (plan && !skipped && !removed) return applyImport(request);
+  showSheet('confirm', {
+    action: 'import-confirm', request,
+    title: plan ? '確認合併備份？' : '用備份取代所有紀錄？',
+    body: (plan ? skipped + removed : '目前資料會由所選備份取代。') +
+      '匯入前會先備份本機資料。' + (store.demoMode ? '' : '已登入時會同步至其他裝置。'),
+    confirm: plan ? '備份並合併' : '備份並還原'
+  });
+}
+
+function applyImport({ incoming, mode, before }) {
+  if (store.isStale() || store.getRaw() !== before) {
+    toast('資料剛有更新，請重新選擇備份。');
+    return;
+  }
+  return afterRecovery(() => {
+    act.importBackup(incoming, mode);
+    render();
+    const message = mode === 'merge' ? '已合併備份' : '已還原完整備份';
+    if (store.canUndo()) toastUndo(message);
+    else toast(message);
+  });
+}
 let jobToDelete = null;
 let removeIds = [];
 function removePlanned(ids) {
@@ -684,9 +715,12 @@ const handlers = {
       download('ontime-before-replace.json',JSON.stringify({app:'ONTIME',data}),'application/json');
     } catch { toast('讀取安全備份失敗'); }
   },
-  'replace-confirm': () => {
-    const text=replacingText;
-    if(text) afterRecovery(()=>{act.importJSON(text,'replace');replacingText=null;ui.sheet=null;render();toastUndo('已還原完整備份（已先自動備份）');});
+  'import-confirm': () => {
+    const request = ui.sheet?.request;
+    if (!request) return;
+    ui.sheet = null;
+    render();
+    return applyImport(request);
   },
   'sync-in': () => { if(store.demoMode){toast('請先返回自己的紀錄再登入同步');return;} if (ui.sheet?.type === 'sync') ui.sheet = null; signIn(); render(); },
   'sync-open': () => { ui.sheet = { type: 'sync' }; render(); },
@@ -2308,14 +2342,7 @@ function bind() {
         const dataset = store.datasetId();
         const text = await el.files[0].text();
         if (store.isStale() || dataset !== store.datasetId()) return;
-        act.parseBackup(text);
-        if(mode==='replace'){
-          replacingText=text;
-          showSheet('confirm',{action:'replace-confirm',title:'用備份取代所有紀錄？',body:'會先保存完整本機備份，再還原所選檔案。已登入時會同步至其他裝置。',confirm:'備份並還原'});
-          el.value='';return;
-        }
-        // 合併都會改到現有紀錄（同一筆用較新嘅版本），所以一樣先留安全備份，做完可以復原。
-        afterRecovery(() => { act.importJSON(text, 'merge'); render(); toastUndo('已合併備份（已先自動備份）'); });
+        await confirmImport(act.parseBackup(text), mode);
       } catch (err) {
         toast(err.message && err.message.includes('ONTIME') ? esc(err.message) : '讀取失敗：檔案格式不正確');
       }
