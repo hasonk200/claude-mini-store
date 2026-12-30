@@ -20,16 +20,19 @@ function dayList(n) {
 const svg = (inner, W, H) =>
   '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img">' + inner + '</svg>';
 
+// Drawn close to its real size, so axis text stays 12px on a phone instead of shrinking with the SVG.
+const chartWidth = () => (matchMedia('(max-width: 600px)').matches ? 330 : 560);
+
 function xLabels(days, x, H) {
   const step = Math.ceil(days.length / 7);
   return days
     .map((d, i) =>
-      i % step === 0 || i === days.length - 1
+      (i % step === 0 && days.length - 1 - i >= step) || i === days.length - 1
         ? '<text x="' +
           x(i).toFixed(1) +
           '" y="' +
           (H - 6) +
-          '" text-anchor="middle" style="fill:var(--ink-3);font-size:12.5px;font-family:var(--f-num)">' +
+          '" text-anchor="middle" style="fill:var(--ink-3);font-size:12px;font-family:var(--f-num)">' +
           md(d) +
           '</text>'
         : '',
@@ -53,7 +56,7 @@ function grid(vals, y, P, W) {
         (P.l - 8) +
         '" y="' +
         (y(v) + 4) +
-        '" text-anchor="end" style="fill:var(--ink-3);font-size:12.5px;font-family:var(--f-num)">' +
+        '" text-anchor="end" style="fill:var(--ink-3);font-size:12px;font-family:var(--f-num)">' +
         v +
         '</text>',
     )
@@ -61,7 +64,7 @@ function grid(vals, y, P, W) {
 }
 
 function lineChart(days) {
-  const W = 560,
+  const W = chartWidth(),
     H = 210,
     P = { l: 30, r: 26, t: 12, b: 28 };
   const x = (i) =>
@@ -69,9 +72,9 @@ function lineChart(days) {
   const y = (v) => P.t + ((10 - v) * (H - P.t - P.b)) / 10;
   let g = grid([0, 5, 10], y, P, W);
   [
-    ['mood', 'var(--good)'],
-    ['anx', 'var(--red)'],
-    ['energy', 'var(--calm)'],
+    ['mood', 'var(--c-mood)'],
+    ['anx', 'var(--c-anx)'],
+    ['energy', 'var(--c-energy)'],
   ].forEach(([k, c]) => {
     let d = '',
       pen = false,
@@ -86,7 +89,7 @@ function lineChart(days) {
           x(i).toFixed(1) +
           '" cy="' +
           y(e[k]).toFixed(1) +
-          '" r="3" style="fill:' +
+          '" r="3.5" style="fill:' +
           c +
           '"/>';
       } else pen = false;
@@ -96,14 +99,14 @@ function lineChart(days) {
       d +
       '" style="fill:none;stroke:' +
       c +
-      ';stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>' +
+      ';stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round"/>' +
       dots;
   });
   return svg(g + xLabels(days, x, H), W, H);
 }
 
 function sleepChart(days) {
-  const W = 560,
+  const W = chartWidth(),
     H = 210,
     P = { l: 30, r: 26, t: 12, b: 28 },
     MAX = 12;
@@ -116,7 +119,7 @@ function sleepChart(days) {
     const h = e ? sleepHours(e.ss, e.se) : null;
     if (h == null) return;
     const v = Math.min(h, MAX);
-    const c = e.seg === '3' ? 'var(--red)' : e.seg === '2' ? 'var(--warn)' : 'var(--good)';
+    const c = e.seg === '3' ? 'var(--c-anx)' : e.seg === '2' ? 'var(--c-mid)' : 'var(--c-mood)';
     const w = Math.max(4, Math.min(24, bw * 0.6));
     g +=
       '<rect x="' +

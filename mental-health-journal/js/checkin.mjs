@@ -123,34 +123,38 @@ function feedbackFor(k, e) {
     ]);
 }
 
+const checkinFields = [
+  'ci-mood',
+  'ci-anx',
+  'ci-energy',
+  'ci-sleep-start',
+  'ci-sleep-end',
+  'ci-mastery',
+  'ci-pleasure',
+  'ci-next',
+];
+const checkinSegments = ['work', 'seg', 'contact', 'move'];
+
 function restoreCheckinDraft(k) {
   const d = readDraft('checkin', k);
   if (!d || !d.fields) return;
-  for (const [id, v] of Object.entries(d.fields)) {
-    const el = document.getElementById(id);
-    if (el) el.value = v;
+  for (const id of checkinFields) {
+    if (Object.hasOwn(d.fields, id)) document.getElementById(id).value = d.fields[id];
   }
-  for (const [name, v] of Object.entries(d.segments || {})) segSet(name, v);
+  for (const name of checkinSegments)
+    if (d.segments && Object.hasOwn(d.segments, name)) segSet(name, d.segments[name]);
   sliders.forEach(([i, v]) => ($(v).textContent = $(i).value));
   updateSleepCalc();
   $('#ci-status').textContent = '已恢復未儲存草稿，完成後撳「記低」。';
 }
 
 function saveCheckinDraft() {
-  const k = $('#ci-date').value || defaultDay(),
-    fields = {},
+  const k = $('#ci-date').value;
+  if (!window.JournalCore.day(k)) return;
+  const fields = {},
     segments = {};
-  [
-    'ci-mood',
-    'ci-anx',
-    'ci-energy',
-    'ci-sleep-start',
-    'ci-sleep-end',
-    'ci-mastery',
-    'ci-pleasure',
-    'ci-next',
-  ].forEach((id) => (fields[id] = document.getElementById(id).value));
-  ['work', 'seg', 'contact', 'move'].forEach((name) => (segments[name] = segGet(name)));
+  checkinFields.forEach((id) => (fields[id] = document.getElementById(id).value));
+  checkinSegments.forEach((name) => (segments[name] = segGet(name)));
   writeDraft('checkin', k, { fields, segments });
 }
 
@@ -165,9 +169,17 @@ function initializeCheckin() {
   );
   $('#ci-date').addEventListener('change', () => {
     if ($('#ci-date').value) loadForm($('#ci-date').value);
+    else $('#date-hint').textContent = '未揀記錄日期';
   });
   $('#ci-save').addEventListener('click', () => {
-    const k = $('#ci-date').value || defaultDay();
+    const dateInput = $('#ci-date');
+    const k = dateInput.value;
+    if (!window.JournalCore.day(k)) {
+      $('#ci-status').textContent = '請先揀返記錄日期，未有儲存。';
+      dateInput.focus();
+      dateInput.reportValidity();
+      return;
+    }
     const e = {
       work: segGet('work'),
       mood: +$('#ci-mood').value,
@@ -204,10 +216,13 @@ function initializeCheckin() {
     renderBadge();
   });
   $('#page-today').addEventListener('input', (e) => {
-    if (e.target.id !== 'ci-date') saveCheckinDraft();
+    if (checkinFields.includes(e.target.id)) saveCheckinDraft();
   });
-  $('#page-today').addEventListener('click', (e) => {
-    if (e.target.closest('.seg')) setTimeout(saveCheckinDraft, 0);
+  // Registered after the shared segment handler on the same target. Native clicks
+  // can run a microtask between bubbling listeners, before the selection changes.
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('#page-today .seg[data-name] button');
+    if (button && checkinSegments.includes(button.parentElement.dataset.name)) saveCheckinDraft();
   });
 }
 

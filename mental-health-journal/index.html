@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>心晴小島 · Dicky 心晴手帳</title>
-<meta name="theme-color" content="#355f51">
+<meta name="theme-color" content="#eef4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1c1b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta name="description" content="一座可以慢慢生活的小島。記錄心情、養寵物、收集牌卡，留住每一個小進步。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/island.css">
 </head>
@@ -17,29 +20,55 @@
 <a class="skip-link" href="#main-content">跳到主要內容</a>
 <div id="storage-warning" role="alert" hidden>今次未儲存到。離開前，請先下載一份記錄。<button data-goto="about">開啟備份</button></div>
 <div id="recovery-warning" role="status" hidden><span id="recovery-message"></span><button data-goto="about">查看備份</button><button id="recovery-dismiss">已下載備份，收起提示</button></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<!-- Icons: Lucide (ISC License), https://lucide.dev -->
+<g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="i-tree-palm" viewBox="0 0 24 24"><path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4" /> <path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3" /> <path d="M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35" /> <path d="M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14" /></symbol>
+<symbol id="i-gamepad-2" viewBox="0 0 24 24"><line x1="6" x2="10" y1="11" y2="11" /> <line x1="8" x2="8" y1="9" y2="13" /> <line x1="15" x2="15.01" y1="12" y2="12" /> <line x1="18" x2="18.01" y1="10" y2="10" /> <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5" /></symbol>
+<symbol id="i-pencil-line" viewBox="0 0 24 24"><path d="M13 21h8" /> <path d="m15 5 4 4" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></symbol>
+<symbol id="i-paw-print" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2" /> <circle cx="18" cy="8" r="2" /> <circle cx="20" cy="16" r="2" /> <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z" /></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></symbol>
+<symbol id="i-life-buoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m4.93 4.93 4.24 4.24" /> <path d="m14.83 9.17 4.24-4.24" /> <path d="m14.83 14.83 4.24 4.24" /> <path d="m9.17 14.83-4.24 4.24" /> <circle cx="12" cy="12" r="4" /></symbol>
+<symbol id="i-notebook-tabs" viewBox="0 0 24 24"><path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M15 2v20" /> <path d="M15 7h5" /> <path d="M15 12h5" /> <path d="M15 17h5" /></symbol>
+<symbol id="i-footprints" viewBox="0 0 24 24"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0" /> <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0" /> <path d="M16 17h4" /> <path d="M4 13h4" /></symbol>
+<symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></symbol>
+<symbol id="i-calendar-range" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M16 2v3" /> <path d="M3 9h18" /> <path d="M8 2v3" /> <path d="M17 13h-6" /> <path d="M13 17H7" /> <path d="M7 13h.01" /> <path d="M17 17h.01" /></symbol>
+<symbol id="i-umbrella" viewBox="0 0 24 24"><path d="M12 13v7a2 2 0 0 0 4 0" /> <path d="M12 2v2" /> <path d="M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z" /></symbol>
+<symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol>
+<symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-telescope" viewBox="0 0 24 24"><path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44" /> <path d="m13.56 11.747 4.332-.924" /> <path d="m16 21-3.105-6.21" /> <path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z" /> <path d="m6.158 8.633 1.114 4.456" /> <path d="m8 21 3.105-6.21" /> <circle cx="12" cy="13" r="2" /></symbol>
+<symbol id="i-flower-2" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" /> <circle cx="12" cy="8" r="2" /> <path d="M12 10v12" /> <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5" /> <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5" /></symbol>
+<symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0" /> <path d="M2 19q2.5 2 5 0t5 0 5 0 5 0" /> <path d="M2 5q2.5 2 5 0t5 0 5 0 5 0" /></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol>
+</g></svg>
 <div class="app">
   <nav class="nav" aria-label="主選單">
-    <div class="brand"><div class="brand-mark" aria-hidden="true">✦</div><b>心晴小島</b><span>DICKY’S LITTLE WORLD</span></div>
-    <div class="tabs">
-      <button class="tab" id="tab-island" data-page="island"><span class="no">⌂</span>我嘅小島</button>
-      <button class="tab" id="tab-arcade" data-page="arcade"><span class="no">◇</span>小遊戲</button>
-      <button class="tab" id="tab-today" data-page="today"><span class="no">01</span>今日打卡</button>
-      <button class="tab" id="tab-pet" data-page="pet"><span class="no">02</span>我嘅寵物</button>
-      <button class="tab" id="tab-draw" data-page="draw"><span class="no">03</span>收工抽卡</button>
-      <button class="tab" id="tab-sos" data-page="sos"><span class="no">04</span>卡住急救</button>
-      <button class="tab" id="tab-evidence" data-page="evidence"><span class="no">05</span>證據簿</button>
-      <button class="tab" id="tab-ladder" data-page="ladder"><span class="no">06</span>細步階梯</button>
-      <button class="tab" id="tab-wisdom" data-page="wisdom"><span class="no">07</span>古今智慧</button>
-      <button class="tab" id="tab-review" data-page="review"><span class="no">08</span>週回顧<span class="badge" id="phq-badge" hidden>到期</span></button>
-      <button class="tab" id="tab-plan" data-page="plan"><span class="no">09</span>低潮應急卡</button>
-      <button class="tab" id="tab-about" data-page="about"><span class="no">10</span>使用指南・設定</button>
+    <div class="brand"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1f6b5c"/><circle cx="27.5" cy="12.5" r="5" fill="#f3c661"/><path d="M5 27C8.5 18.5 13.5 14.5 19.5 14.5S31.5 18.5 35 27z" fill="#fbfdf8"/><path d="M5.5 32c2.4 0 2.4 1.9 4.8 1.9s2.4-1.9 4.8-1.9 2.4 1.9 4.9 1.9 2.4-1.9 4.8-1.9 2.4 1.9 4.9 1.9 2.4-1.9 4.8-1.9" fill="none" stroke="#a9dccb" stroke-width="2.2" stroke-linecap="round"/></svg></span><b>心晴小島</b></div>
+    <div class="tabs" id="nav-tabs">
+      <button class="tab" id="tab-island" data-page="island"><svg class="ic" aria-hidden="true"><use href="#i-tree-palm"/></svg>我嘅小島</button>
+      <button class="tab" id="tab-arcade" data-page="arcade"><svg class="ic" aria-hidden="true"><use href="#i-gamepad-2"/></svg>小遊戲</button>
+      <button class="tab" id="tab-today" data-page="today"><svg class="ic" aria-hidden="true"><use href="#i-pencil-line"/></svg>今日打卡</button>
+      <button class="tab" id="tab-pet" data-page="pet"><svg class="ic" aria-hidden="true"><use href="#i-paw-print"/></svg>我嘅寵物</button>
+      <button class="tab" id="tab-draw" data-page="draw"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg>收工抽卡</button>
+      <button class="tab" id="tab-sos" data-page="sos"><svg class="ic" aria-hidden="true"><use href="#i-life-buoy"/></svg>卡住急救</button>
+      <button class="tab" id="tab-evidence" data-page="evidence"><svg class="ic" aria-hidden="true"><use href="#i-notebook-tabs"/></svg>證據簿</button>
+      <button class="tab" id="tab-ladder" data-page="ladder"><svg class="ic" aria-hidden="true"><use href="#i-footprints"/></svg>細步階梯</button>
+      <button class="tab" id="tab-wisdom" data-page="wisdom"><svg class="ic" aria-hidden="true"><use href="#i-scroll-text"/></svg>古今智慧</button>
+      <button class="tab" id="tab-review" data-page="review"><svg class="ic" aria-hidden="true"><use href="#i-calendar-range"/></svg>週回顧<span class="badge" id="phq-badge" hidden>到期</span></button>
+      <button class="tab" id="tab-plan" data-page="plan"><svg class="ic" aria-hidden="true"><use href="#i-umbrella"/></svg>低潮應急卡</button>
+      <button class="tab" id="tab-about" data-page="about"><svg class="ic" aria-hidden="true"><use href="#i-settings-2"/></svg>使用指南・設定</button>
     </div>
     <div class="sync" id="sync"><i></i><span id="sync-txt">記錄暫時留喺呢個瀏覽器。</span></div>
+    <div class="dock"><button type="button" class="tab" data-page="island"><svg class="ic" aria-hidden="true"><use href="#i-tree-palm"/></svg><span>小島</span></button><button type="button" class="tab" data-page="today"><svg class="ic" aria-hidden="true"><use href="#i-pencil-line"/></svg><span>打卡</span></button><button type="button" class="tab" data-page="draw"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg><span>抽卡</span></button><button type="button" class="tab" data-page="pet"><svg class="ic" aria-hidden="true"><use href="#i-paw-print"/></svg><span>寵物</span></button><button type="button" class="tab" id="nav-more" aria-expanded="false" aria-controls="nav-tabs"><svg class="ic" aria-hidden="true"><use href="#i-layout-grid"/></svg><span>更多</span></button></div>
+    <button type="button" class="nav-scrim" id="nav-scrim" tabindex="-1" aria-label="收起選單"></button>
   </nav>
 
   <main id="main-content" tabindex="-1"><div class="wrap">
     <section class="page" id="page-island" aria-label="心晴小島">
-      <header class="island-heading"><div><span class="eyebrow">A LITTLE WORLD, AT YOUR PACE</span><h1>歡迎返嚟，Dicky。</h1><p>今日想去邊？喺小島慢慢行就得。</p></div><button class="quiet-toggle" id="quiet-toggle" aria-pressed="false">減少動態</button></header>
+      <header class="island-heading"><div><h1>歡迎返嚟，Dicky。</h1><p>今日想去邊？喺小島慢慢行就得。</p></div><button class="quiet-toggle" id="quiet-toggle" aria-pressed="false">減少動態</button></header>
       <div class="island-layout">
         <div class="world-column">
           <div class="world-frame">
@@ -47,38 +76,42 @@
             <div class="world" id="island-world">
               <img class="world-art" hidden width="1536" height="1024" alt="湖水環繞的小島，有暖屋、觀星書屋、花園、噴泉廣場和湖畔碼頭" fetchpriority="high">
               <div class="world-shade" aria-hidden="true"></div><div class="world-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <button class="map-stop stop-home" data-destination="home"><span class="pin">⌂</span><b>暖暖屋</b><small>寵物與生活</small></button>
-              <button class="map-stop stop-library" data-destination="library"><span class="pin">✦</span><b>觀星書屋</b><small>日記與牌卡</small></button>
-              <button class="map-stop stop-garden" data-destination="garden"><span class="pin">❀</span><b>成長花園</b><small>種低小進步</small></button>
-              <button class="map-stop stop-lake" data-destination="lake"><span class="pin">≈</span><b>靜靜湖畔</b><small>停一停 · 呼吸</small></button>
-              <button class="map-stop stop-plaza" data-destination="plaza"><span class="pin">◇</span><b>小遊戲廣場</b><small>慢慢玩</small></button>
+              <button class="map-stop stop-home" data-destination="home"><span class="pin"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg></span><b>暖暖屋</b><small>寵物與生活</small></button>
+              <button class="map-stop stop-library" data-destination="library"><span class="pin"><svg class="ic" aria-hidden="true"><use href="#i-telescope"/></svg></span><b>觀星書屋</b><small>日記與牌卡</small></button>
+              <button class="map-stop stop-garden" data-destination="garden"><span class="pin"><svg class="ic" aria-hidden="true"><use href="#i-flower-2"/></svg></span><b>成長花園</b><small>種低小進步</small></button>
+              <button class="map-stop stop-lake" data-destination="lake"><span class="pin"><svg class="ic" aria-hidden="true"><use href="#i-waves"/></svg></span><b>靜靜湖畔</b><small>停一停 · 呼吸</small></button>
+              <button class="map-stop stop-plaza" data-destination="plaza"><span class="pin"><svg class="ic" aria-hidden="true"><use href="#i-gamepad-2"/></svg></span><b>小遊戲廣場</b><small>慢慢玩</small></button>
               <div class="world-companion" id="world-companion" aria-hidden="true"></div>
             </div>
-            <div class="world-caption"><span><i class="live-dot"></i> 探吓伙伴，或者揀個地方行吓。</span><button class="linkbtn" data-goto="today">今日打卡 ↗</button></div>
+            <section class="island-tour" aria-label="小島散步">
+              <div class="tour-intro"><span class="tour-eyebrow">小島散步</span><span id="tour-caption" aria-live="polite"></span></div>
+              <div class="tour-actions"><div id="tour-steps" hidden><button type="button" id="tour-prev" aria-label="上一站">‹</button><button type="button" id="tour-next" aria-label="下一站">›</button></div><button type="button" id="tour-view" aria-pressed="false">行近睇吓</button></div>
+            </section>
+            <div class="world-caption"><span><i class="live-dot"></i> 探吓伙伴，或者揀個地方行吓。</span><button class="linkbtn" data-goto="today">今日打卡</button></div>
           </div>
           <div id="island-destination" class="destination-panel" aria-live="polite"></div>
-          <div class="island-shortcuts"><button data-goto="today"><span>✎</span><div><b>記低今日</b><small>心情、睡眠、小事</small></div><i>↗</i></button><button data-goto="draw"><span>✦</span><div><b>收工抽張卡</b><small>每一晚，都值得收藏</small></div><i>↗</i></button><button data-goto="pet"><span>♡</span><div><b id="island-pet-link">探吓小伙伴</b><small>屋企一直喺度</small></div><i>↗</i></button></div>
+          <div class="island-shortcuts"><button data-goto="today"><span><svg class="ic" aria-hidden="true"><use href="#i-pencil-line"/></svg></span><div><b>記低今日</b><small>心情、睡眠、小事</small></div><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button><button data-goto="draw"><span><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg></span><div><b>收工抽張卡</b><small>每一晚，都值得收藏</small></div><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button><button data-goto="pet"><span><svg class="ic" aria-hidden="true"><use href="#i-paw-print"/></svg></span><div><b id="island-pet-link">探吓小伙伴</b><small>屋企一直喺度</small></div><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></div>
         </div>
-        <aside class="island-sidebar"><section class="island-card passport" id="island-passport"></section><section class="island-card"><div class="section-kicker">TODAY’S LITTLE STEPS</div><h2>今日，揀一樣就好</h2><p class="sub" id="island-date"></p><div id="island-tasks"></div><p class="soft-note">揀一件今日想做嘅事。</p></section><section class="island-card souvenir" id="island-souvenir"></section></aside>
+        <aside class="island-sidebar"><section class="island-card passport" id="island-passport"></section><section class="island-card"><h2>今日，揀一樣就好</h2><p class="sub" id="island-date"></p><div id="island-tasks"></div><p class="soft-note">揀一件今日想做嘅事。</p></section><section class="island-card souvenir" id="island-souvenir"></section></aside>
       </div>
-      <section class="island-card garden-section" id="garden-section"><div class="section-heading"><div><span class="section-kicker">THE GARDEN REMEMBERS</span><h2>每一個小步，都有留低。</h2></div><span class="chip" id="garden-stage"></span></div><div class="garden-body"><div id="garden-art" class="garden-art"></div><div class="garden-copy"><h3 id="garden-title"></h3><p id="garden-description"></p><div class="garden-progress"><span id="garden-progress-text"></span><progress id="garden-progress" max="100" value="0"></progress></div><div class="row"><button class="btn" id="garden-water">淋一淋花</button><button class="btn ghost" data-goto="review">睇返足跡</button></div><div class="decor-picker" role="group" aria-label="花園裝飾"><button data-decor="lantern">暖燈</button><button data-decor="flowers">花叢</button><button data-decor="stars">星光</button></div><p class="muted" id="garden-water-note" role="status"></p></div></div></section>
-      <section class="island-card postcard-section"><div class="section-heading"><div><span class="section-kicker">POSTCARDS FROM YOUR ISLAND</span><h2>探索小島，收好風景。</h2></div><span class="muted" id="postcard-count"></span></div><p class="sub">五個地方，五張明信片。每次發現新地方，伙伴會收到 3 金幣。</p><div class="postcard-grid" id="island-postcards"></div></section><section class="island-card achievement-section"><div class="section-heading"><div><span class="section-kicker">YOUR STORY SO FAR</span><h2>小島紀念章</h2></div><span class="muted" id="achievement-count"></span></div><div class="achievement-grid" id="island-achievements"></div></section>
+      <section class="island-card garden-section" id="garden-section"><div class="section-heading"><div><h2>每一個小步，都有留低。</h2></div><span class="chip" id="garden-stage"></span></div><div class="garden-body"><div id="garden-art" class="garden-art"></div><div class="garden-copy"><h3 id="garden-title"></h3><p id="garden-description"></p><div class="garden-progress"><span id="garden-progress-text"></span><progress id="garden-progress" max="100" value="0"></progress></div><div class="row"><button class="btn" id="garden-water">淋一淋花</button><button class="btn ghost" data-goto="review">睇返足跡</button></div><div class="decor-picker" role="group" aria-label="花園裝飾"><button data-decor="lantern">暖燈</button><button data-decor="flowers">花叢</button><button data-decor="stars">星光</button></div><p class="muted" id="garden-water-note" role="status"></p></div></div></section>
+      <section class="island-card postcard-section"><div class="section-heading"><div><h2>探索小島，收好風景。</h2></div><span class="muted" id="postcard-count"></span></div><p class="sub">五個地方，五張明信片。每次發現新地方，伙伴會收到 3 金幣。</p><div class="postcard-grid" id="island-postcards"></div></section><section class="island-card achievement-section"><div class="section-heading"><div><h2>小島紀念章</h2></div><span class="muted" id="achievement-count"></span></div><div class="achievement-grid" id="island-achievements"></div></section>
     </section>
-    <section class="page" id="page-arcade"><header class="island-heading"><div><span class="eyebrow">THE LITTLE PLAYGROUND</span><h1>小遊戲廣場</h1><p>揀個遊戲，陪小伙伴玩一陣。</p></div><button class="btn ghost" data-goto="island">返小島</button></header><div class="adventure-banner"><div><span class="section-kicker">A LITTLE FOREST ADVENTURE</span><h2>星光尋路</h2><p>帶小伙伴穿過森林，推木箱、搵鎖匙、解開機關。<br>四段小旅程，每關收齊三點星光，再搵出口。</p><button class="btn" data-goto="adventure">出發去冒險 <span aria-hidden="true">→</span></button></div><div class="adventure-banner-art" aria-hidden="true"><span>✦</span><i></i><b>01—04</b></div></div><div class="arcade-layout"><section class="memory-room"><div class="memory-head"><div><h2>找找小伙伴</h2><p>揭開兩張，搵返相同嘅伙伴。</p></div><span id="memory-moves">0 次翻牌</span></div><div class="memory-grid" id="memory-grid"></div><div class="memory-bottom"><span id="memory-status" role="status" aria-live="polite">準備好，就揀一張。</span><button class="btn ghost" id="memory-restart">重新一局</button></div></section><aside><div class="island-card"><span class="section-kicker">A SMALL BREAK</span><h2>試吓記住佢哋喺邊。</h2><p class="sub">搵齊六對就完成。可以暫時離開廣場，返嚟繼續；重新整理網頁會開新一局。</p><div id="memory-buddy"></div><p id="memory-reward" class="soft-note"></p></div><div class="island-card" style="margin-top:16px"><h2>想郁動吓？</h2><p class="sub">帶寵物去公園或者湖邊，可以玩拋波仔。</p><button class="btn ghost" id="arcade-walk">帶伙伴出街</button></div></aside></div></section>
+    <section class="page" id="page-arcade"><header class="island-heading"><div><h1>小遊戲廣場</h1><p>揀個遊戲，陪小伙伴玩一陣。</p></div><button class="btn ghost" data-goto="island">返小島</button></header><div class="adventure-banner"><div><h2>星光尋路</h2><p>帶小伙伴穿過森林，推木箱、搵鎖匙、解開機關。<br>四段小旅程，每關收齊三點星光，再搵出口。</p><button class="btn" data-goto="adventure">出發去冒險</button></div><div class="adventure-banner-art" aria-hidden="true"><span>✦</span><i></i></div></div><div class="arcade-layout"><section class="memory-room"><div class="memory-head"><div><h2>找找小伙伴</h2><p>揭開兩張，搵返相同嘅伙伴。</p></div><span id="memory-moves">0 次翻牌</span></div><div class="memory-grid" id="memory-grid"></div><div class="memory-bottom"><span id="memory-status" role="status" aria-live="polite">準備好，就揀一張。</span><button class="btn ghost" id="memory-restart">重新一局</button></div></section><aside><div class="island-card"><h2>試吓記住佢哋喺邊。</h2><p class="sub">搵齊六對就完成。可以暫時離開廣場，返嚟繼續；重新整理網頁會開新一局。</p><div id="memory-buddy"></div><p id="memory-reward" class="soft-note"></p></div><div class="island-card" style="margin-top:16px"><h2>想郁動吓？</h2><p class="sub">帶寵物去公園或者湖邊，可以玩拋波仔。</p><button class="btn ghost" id="arcade-walk">帶伙伴出街</button></div></aside></div></section>
     <section class="page" id="page-adventure">
-      <header class="island-heading"><div><span class="eyebrow">THE STARLIGHT TRAIL</span><h1>星光尋路</h1><p>行一步，發現多一點。陪小伙伴行到星光盡頭。</p></div><button class="btn ghost" data-goto="arcade">返遊戲廣場</button></header>
+      <header class="island-heading"><div><h1>星光尋路</h1><p>行一步，發現多一點。陪小伙伴行到星光盡頭。</p></div><button class="btn ghost" data-goto="arcade">返遊戲廣場</button></header>
       <div class="adventure-layout">
         <section class="adventure-stage"><div class="adventure-top"><div><span class="section-kicker" id="adventure-chapter"></span><h2 id="adventure-title"></h2></div><div class="adventure-stats"><span id="adventure-stars"></span><span id="adventure-moves"></span><span id="adventure-key"></span></div></div>
           <div class="adventure-land" id="adventure-land"><div class="adventure-board" id="adventure-board" tabindex="0" role="group" aria-label="星光尋路遊戲棋盤" aria-describedby="adventure-instructions"><div id="adventure-tiles" aria-hidden="true"></div><div id="adventure-objects" aria-hidden="true"></div><div id="adventure-player" class="trail-player" aria-hidden="true"></div></div>
-          <div class="adventure-win" id="adventure-win" hidden><span class="win-star" aria-hidden="true">✦</span><span class="section-kicker">A LITTLE JOURNEY, COMPLETE</span><h2 id="adventure-win-title"></h2><p id="adventure-win-copy"></p><div class="row"><button class="btn" id="adventure-next">下一個故事 →</button><button class="btn ghost" id="adventure-replay">再行一次</button></div></div></div>
+          <div class="adventure-win" id="adventure-win" hidden><span class="win-star" aria-hidden="true">✦</span><h2 id="adventure-win-title"></h2><p id="adventure-win-copy"></p><div class="row"><button class="btn" id="adventure-next">下一個故事 →</button><button class="btn ghost" id="adventure-replay">再行一次</button></div></div></div>
           <p class="adventure-message" id="adventure-message" role="status" aria-live="polite"></p>
           <div class="adventure-controls"><div class="adventure-actions"><button class="btn ghost" id="adventure-undo">↶ 退返一步</button><button class="btn ghost" id="adventure-reset">重新開始</button><small>行到邊都會記住 · 下次繼續</small></div><div class="dpad" role="group" aria-label="控制行路方向"><button data-step="up" aria-label="向上行">↑</button><button data-step="left" aria-label="向左行">←</button><span aria-hidden="true">✦</span><button data-step="right" aria-label="向右行">→</button><button data-step="down" aria-label="向下行">↓</button></div></div>
         </section>
-        <aside class="adventure-sidebar"><div class="island-card"><span class="section-kicker">YOUR NEXT LITTLE STEP</span><h2>今次嘅任務</h2><p id="adventure-hint"></p><div class="trail-legend"><span><i class="legend-star">✦</i>收齊三點星光</span><span><i class="legend-exit">⌂</i>行到發光出口</span><span><i class="legend-crate">◇</i>木箱只可以推</span><span><i class="legend-plate">○</i>木箱壓住機關開藤門</span></div><p class="soft-note" id="adventure-instructions">用畫面上嘅方向掣，或者鍵盤方向鍵／WASD 行路。推錯箱可以退一步，亦可以重新開始。</p></div>
+        <aside class="adventure-sidebar"><div class="island-card"><h2>今次嘅任務</h2><p id="adventure-hint"></p><div class="trail-legend"><span><i class="legend-star">✦</i>收齊三點星光</span><span><i class="legend-exit">⌂</i>行到發光出口</span><span><i class="legend-crate">◇</i>木箱只可以推</span><span><i class="legend-plate">○</i>木箱壓住機關開藤門</span></div><p class="soft-note" id="adventure-instructions">用畫面上嘅方向掣，或者鍵盤方向鍵／WASD 行路。推錯箱可以退一步，亦可以重新開始。</p></div>
         <div class="island-card"><div class="section-heading"><h2>四段小旅程</h2><span id="adventure-completed" class="muted"></span></div><div id="adventure-levels" class="trail-levels"></div><p class="soft-note">有寵物時，每關首次完成會送 12 金幣。重玩可以挑戰自己嘅最少步數。</p></div></aside>
       </div>
     </section>
-    <section class="page" id="page-haven"><header class="island-heading"><div><span class="eyebrow">BY THE QUIET WATER</span><h1>靜靜湖畔</h1><p>今日可以慢慢嚟。</p></div><div class="row"><button type="button" id="haven-view" aria-controls="haven-scene" aria-label="陪你／望湖，切換望湖視角" aria-pressed="false"><span>陪你</span><span>望湖</span></button><button class="btn ghost" data-goto="island">返小島</button></div></header><div id="haven-scene" class="haven-scene"></div><div class="haven-message"><p id="haven-copy" role="status"></p><div class="row"><button class="btn" id="haven-rest">陪我坐一分鐘</button><button class="btn ghost" data-goto="sos">想搵方法鬆一鬆</button></div></div></section>
+    <section class="page" id="page-haven"><header class="island-heading"><div><h1>靜靜湖畔</h1><p>今日可以慢慢嚟。</p></div><div class="row"><button type="button" id="haven-view" aria-controls="haven-scene" aria-label="陪你／望湖，切換望湖視角" aria-pressed="false"><span>陪你</span><span>望湖</span></button><button class="btn ghost" data-goto="island">返小島</button></div></header><div id="haven-scene" class="haven-scene"></div><div class="haven-message"><p id="haven-copy" role="status"></p><div class="row"><button class="btn" id="haven-rest">陪我坐一分鐘</button><button class="btn ghost" data-goto="sos">想搵方法鬆一鬆</button></div></div></section>
     <!-- 01 今日打卡 -->
     <section class="page" id="page-today">
       <div class="head">
@@ -100,7 +133,7 @@
           <div class="sub">憑感覺揀，唔使諗太耐。</div>
           <div class="field">
             <div class="label">記錄日期 <span class="muted" id="date-hint"></span></div>
-            <input type="date" id="ci-date" aria-label="記錄日期">
+            <input type="date" id="ci-date" required aria-label="記錄日期">
           </div>
           <div class="field">
             <div class="label">今日</div>
@@ -155,7 +188,7 @@
         </div>
         <div class="row" style="margin-top:16px">
           <button class="btn" id="ci-save">記低</button>
-          <span class="muted" id="ci-status"></span>
+          <span class="muted" id="ci-status" role="status"></span>
         </div>
         <div class="feedback" id="ci-feedback"></div>
       </div>
@@ -171,7 +204,7 @@
     <section class="page" id="page-pet">
       <div id="pet-adopt" hidden>
         <div class="head">
-          <span class="eyebrow">ADOPT</span>
+          
           <h1>領養你嘅小伙伴</h1>
           <p>揀一隻小伙伴，幫佢改個名。之後可以一齊住、散步、影相同玩遊戲。</p>
         </div>
@@ -241,7 +274,7 @@
     <!-- 收工抽卡 -->
     <section class="page" id="page-draw">
       <div class="head">
-        <span class="eyebrow">ARCANA · 22 主牌 ＋ 4 張隱藏牌</span>
+        <span class="eyebrow">22 張主牌，4 張隱藏牌</span>
         <h1>收工抽卡</h1>
         <p>寫低今晚想講嘅說話，手帳會按內容揀牌，陪你睇返今日。抽過嘅牌同日記，都可以喺牌庫同書櫃搵返。</p>
       </div>
@@ -291,7 +324,7 @@
     <!-- 02 卡住急救 -->
     <section class="page" id="page-sos">
       <div class="head">
-        <span class="eyebrow">STUCK · 20 MIN</span>
+        
         <h1>卡住急救</h1>
         <p>卡住咗、個腦好亂嗰陣，可以跟住呢四步，慢慢搵返下一步。</p>
       </div>
@@ -355,7 +388,7 @@
     <!-- 03 證據簿 -->
     <section class="page" id="page-evidence">
       <div class="head">
-        <span class="eyebrow">EVIDENCE</span>
+        
         <h1>證據簿</h1>
         <p>收好你做到過嘅事，低落嗰陣可以翻返嚟睇。打卡寫低嘅「做到」亦會放入呢度。</p>
         <div class="kq" style="border-top:0;padding-top:0">「騏驥一躍，不能十步；駑馬十駕，功在不舍。」<small>荀子。好馬跳一下都唔夠十步，普通馬拉十日車，靠嘅係唔停。</small></div>
@@ -387,7 +420,7 @@
     <!-- 04 細步階梯 -->
     <section class="page" id="page-ladder">
       <div class="head">
-        <span class="eyebrow">APPROACH LADDER · 0–10</span>
+        
         <h1>細步階梯</h1>
         <p>逃避會令你即刻舒服，但會令「我唔得」嘅感覺越嚟越大。由驚 3 至 5 分嗰級開始行。做完記低「之前估幾驚」同「實際幾驚」，通常實際冇估咁差，個腦就係咁樣慢慢學識唔使逃。</p>
         <div class="kq" style="border-top:0;padding-top:0">「不積跬步，無以至千里。」<small>荀子《勸學》。跬步即係半步。</small></div>
@@ -446,7 +479,7 @@
     <!-- 06 週回顧 -->
     <section class="page" id="page-review">
       <div class="head">
-        <span class="eyebrow">WEEKLY · 星期日</span>
+        
         <h1>週回顧</h1>
         <p>建議星期日休息日做，十分鐘以內。睇趨勢，唔睇單日。</p>
       </div>
@@ -459,13 +492,13 @@
           <h2>心情・焦慮・精神</h2>
           <div class="sub">0 至 10 分</div>
           <div id="chart-mood"></div>
-          <div class="legend"><span><i style="background:var(--good)"></i>心情</span><span><i style="background:var(--red)"></i>焦慮</span><span><i style="background:var(--calm)"></i>精神</span></div>
+          <div class="legend"><span><i style="background:var(--c-mood)"></i>心情</span><span><i style="background:var(--c-anx)"></i>焦慮</span><span><i style="background:var(--c-energy)"></i>精神</span></div>
         </div>
         <div class="sheet">
           <h2>主睡眠時數</h2>
           <div class="sub">虛線係你嘅目標時數</div>
           <div id="chart-sleep"></div>
-          <div class="legend"><span><i style="background:var(--good)"></i>一覺瞓晒</span><span><i style="background:var(--warn)"></i>兩段</span><span><i style="background:var(--red)"></i>三段或以上</span></div>
+          <div class="legend"><span><i style="background:var(--c-mood)"></i>一覺瞓晒</span><span><i style="background:var(--c-mid)"></i>兩段</span><span><i style="background:var(--c-anx)"></i>三段或以上</span></div>
         </div>
       </div>
 
@@ -506,7 +539,7 @@
     <!-- 06 低潮應急卡 -->
     <section class="page" id="page-plan">
       <div class="head">
-        <span class="eyebrow">LOW-TIDE CARD</span>
+        
         <h1>低潮應急卡</h1>
         <p>狀態好嗰陣預先寫好，低潮嗰陣就唔使諗，由上而下照住做。改完記得撳儲存。</p>
       </div>
@@ -536,7 +569,7 @@
     <!-- 07 使用指南・設定 -->
     <section class="page" id="page-about">
       <div class="head">
-        <span class="eyebrow">YOUR ISLAND GUIDE</span>
+        
         <h1>使用指南・設定</h1>
         <p>想記低今日、玩一陣，定整理最近嘅生活？可以由下面揀個起點。</p>
       </div>
@@ -605,7 +638,7 @@
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js" integrity="sha384-jxdN9nS+cvQavyzo/bNcMoHfxvk0kWtPAfPDRq3EQ/wvbCVLNheaVIphKWMD4/g0" crossorigin="anonymous"></script>
 <script>window.FIREBASE_CONFIG = {"apiKey":"AIzaSyDa72dFDm7O4RB4eHnqLdXXfWunm7_A684","authDomain":"dicky-heartland-journal-2026.firebaseapp.com","projectId":"dicky-heartland-journal-2026","appId":"1:260948103377:web:909e5e17a4c3ce65a175f0","messagingSenderId":"260948103377"};</script>
 <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title"><h2 id="import-title">還原呢份備份？</h2><p id="import-summary"></p><p class="muted">還原後，會改用呢份備份入面嘅記錄。現有記錄會另留一份，喺設定可以下載。如果已登入，其他裝置亦會更新。</p><div class="row"><button class="btn" id="import-confirm">確認還原</button><button class="btn ghost" id="import-cancel">取消</button></div></dialog>
-<dialog id="postcard-dialog" class="postcard-dialog" aria-labelledby="postcard-title"><div id="postcard-picture"></div><div class="postcard-dialog-copy"><span class="section-kicker">A LITTLE KEEPSAKE</span><h2 id="postcard-title"></h2><p id="postcard-message"></p><button class="btn" id="postcard-close">收好風景</button></div></dialog>
+<dialog id="postcard-dialog" class="postcard-dialog" aria-labelledby="postcard-title"><div id="postcard-picture"></div><div class="postcard-dialog-copy"><h2 id="postcard-title"></h2><p id="postcard-message"></p><button class="btn" id="postcard-close">收好風景</button></div></dialog>
 <script src="js/sync.js"></script>
 <script src="js/adventure.js"></script>
 <script src="js/core.js"></script>

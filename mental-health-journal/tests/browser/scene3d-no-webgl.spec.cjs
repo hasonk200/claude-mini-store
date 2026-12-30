@@ -55,3 +55,16 @@ test('without WebGL the quiet lakeside shows its painted picture', async ({ page
   await page.locator('#haven-rest').click();
   await expect(page.locator('#haven-copy')).toContainText('60 秒');
 });
+
+test('the walking tour is absent without WebGL and the five original stops still work', async ({
+  page,
+}) => {
+  const data = sampleState();
+  data.settings.quiet = false;
+  await open(page, 'island', data, 'on');
+  await expect(page.locator('#tour-view')).toBeHidden();
+  await expect(page.locator('.map-stop:visible')).toHaveCount(5);
+  await page.locator('[data-destination="library"]').click();
+  await page.locator('#destination-enter').click();
+  await expect(page.locator('#page-draw')).toHaveClass(/\bon\b/);
+});
