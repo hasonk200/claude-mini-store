@@ -37,8 +37,8 @@ def serve():
     thread.start()
     try: yield 'http://127.0.0.1:'+str(server.server_port)
     finally: server.shutdown();server.server_close();thread.join()
-async def create_context(browser,url,w,h,seed,extra=''):
-    ctx=await browser.new_context(viewport={'width':w,'height':h},timezone_id='America/Toronto',locale='zh-HK',service_workers='block',reduced_motion='reduce')
+async def create_context(browser,url,w,h,seed,extra='',*,zone='America/Toronto'):
+    ctx=await browser.new_context(viewport={'width':w,'height':h},timezone_id=zone,locale='zh-HK',service_workers='block',reduced_motion='reduce')
     blocked=[]
     async def local_only(route):
         u=route.request.url
