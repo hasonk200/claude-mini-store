@@ -69,7 +69,7 @@ function use3D() {
 }
 
 function draw() {
-  if (!current) return;
+  if (!current || document.hidden || current.loop.suspended) return;
   const { THREE } = loadedThree();
   if (current.scene.render) current.scene.render(getRenderer());
   else getRenderer().render(current.scene.scene, current.scene.camera);
@@ -111,6 +111,10 @@ function setSceneView(kind, view) {
   const scene = scene3D(kind);
   if (!scene?.setView) return;
   scene.setView(view);
+  resetCamera(scene);
+}
+
+function resetCamera(scene) {
   const setup = scene.cameraSetup;
   current.controls.target.set(...setup.target);
   scene.camera.position.set(...orbitPosition(setup));
@@ -129,6 +133,8 @@ function attach(container) {
   container.prepend(canvas);
   current.observer.disconnect();
   current.observer.observe(container);
+  current.visibility?.disconnect();
+  current.visibility?.observe(container);
   resize();
 }
 
@@ -144,21 +150,28 @@ function create(kind, container, reducedMotion, makeSnapshot) {
     requestRender: () => loop && loop.requestRender(),
   });
   // Some browsers deliver a media-query change after their next animation frame.
-  // Check the same query before advancing the lake as well, so no wave or camera
-  // motion slips through when the user has already asked for a still picture.
-  const motion = kind === 'haven' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  // Check again before ticking, so no scene advances after the preference changes.
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function syncMotion() {
-    if (motion.matches === reducedMotion || current?.scene !== scene) return false;
-    const view = scene.describe().view;
-    mount3D(kind, current.container, makeSnapshot);
-    setSceneView(kind, view);
+    if (current?.scene !== scene || motion.matches === current.reducedMotion) return false;
+    if (scene.setReducedMotion) {
+      // A preference change must not rebuild a whole island or reset a walking-tour view.
+      current.reducedMotion = motion.matches;
+      current.controls.enabled = !motion.matches;
+      scene.setReducedMotion(motion.matches);
+      loop.setReducedMotion(motion.matches);
+      return true;
+    }
+    const view = scene.setView && scene.describe().view;
+    mount3D(kind, current.container, current.makeSnapshot);
+    if (view) setSceneView(kind, view);
     return true;
   }
   motion?.addEventListener('change', syncMotion);
   loop = createLoop({
     render: draw,
     tick: (dt) => {
-      if (!motion || !syncMotion()) scene.tick(dt);
+      if (!syncMotion()) scene.tick(dt);
     },
     busy: () => scene.busy(),
     ambient: () => scene.ambient(),
@@ -183,7 +196,17 @@ function create(kind, container, reducedMotion, makeSnapshot) {
     loop,
     controls,
     reducedMotion,
+    makeSnapshot,
+    syncMotion,
     observer: new ResizeObserver(resize),
+    visibility:
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+            const hit = entries.at(-1);
+            if (hit && current?.scene === scene && hit.target === current.container)
+              loop.setInView(hit.isIntersecting);
+          }),
     stopMotion: () => motion?.removeEventListener('change', syncMotion),
     stopClicks: forwardClicks(
       canvas,
@@ -195,6 +218,7 @@ function create(kind, container, reducedMotion, makeSnapshot) {
   for (const flat of container.querySelectorAll(':scope > svg.scene')) flat.remove();
   container.prepend(canvas);
   current.observer.observe(container);
+  current.visibility?.observe(container);
   resize();
   loop.start();
 }
@@ -207,6 +231,12 @@ function mount3D(kind, container, makeSnapshot) {
     return false;
   }
   const reducedMotion = prefersReducedMotion();
+  if (
+    current?.kind === kind &&
+    current.reducedMotion !== reducedMotion &&
+    current.scene.setReducedMotion
+  )
+    current.syncMotion();
   if (current && (current.kind !== kind || current.reducedMotion !== reducedMotion)) unmount3D();
   if (!current) {
     if (!loadedThree() || !loadedScenes[kind]) {
@@ -219,15 +249,21 @@ function mount3D(kind, container, makeSnapshot) {
         })
         .catch(() => {
           // three.js or the scene could not be fetched: stay in 2D for this visit.
+          if (token !== pendingToken || !container.isConnected) return;
           loadFailed = true;
+          unmount3D();
           fallback();
         });
       return false;
     }
     create(kind, container, reducedMotion, makeSnapshot);
   } else attach(container);
-  current.scene.update(makeSnapshot());
-  draw();
+  current.makeSnapshot = makeSnapshot;
+  const scene = current.scene;
+  const framing = scene.cameraSetup;
+  scene.update(makeSnapshot());
+  if (scene.cameraSetup !== framing) resetCamera(scene);
+  else draw();
   current.loop.requestRender();
   return true;
 }
@@ -244,11 +280,13 @@ function unmount3D(kind) {
   // Leaving 3D altogether (not just one scene) also puts the photo studio away.
   if (!kind && !use3D()) closeStudio();
   if (!current || (kind && current.kind !== kind)) return;
-  const { scene, loop, controls, observer, stopClicks, stopMotion, container } = current;
+  const { scene, loop, controls, observer, visibility, stopClicks, stopMotion, container } =
+    current;
   current = null;
   loop.stop();
   controls.dispose();
   observer.disconnect();
+  visibility?.disconnect();
   stopClicks();
   stopMotion();
   resetOverlay(container, scene.anchors());
@@ -346,7 +384,16 @@ function initializeScene3D({ onFallback }) {
   });
   // Read-only diagnostics for the docs and the browser tests.
   window.JournalScene3D = {
-    info: rendererInfo,
+    info() {
+      const info = rendererInfo();
+      return (
+        info && {
+          ...info,
+          inView: current ? !current.loop.suspended : false,
+          reducedMotion: current?.reducedMotion,
+        }
+      );
+    },
     live: () => (current ? current.kind : null),
     use3D,
     describe: () => (current ? current.scene.describe() : null),

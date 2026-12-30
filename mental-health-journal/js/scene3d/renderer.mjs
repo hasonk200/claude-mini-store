@@ -56,6 +56,7 @@ function rendererInfo() {
   return {
     geometries: memory.geometries,
     textures: memory.textures,
+    frame: render.frame,
     calls: render.calls,
     triangles: render.triangles,
   };

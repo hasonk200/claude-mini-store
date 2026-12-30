@@ -5,6 +5,7 @@ import { createBuilder, createMaterials, disposeTree, leafClump, leafyTree } fro
 import { createTextureCache } from '../textures.mjs';
 import { createPet3D, petSignature } from '../pet3d.mjs';
 import { ISLAND_CAMERA, destinationPosition, orbitPosition } from '../layout.mjs';
+import { islandViewCamera } from '../island-tour.mjs';
 import { createTerrain } from './island-terrain.mjs';
 import {
   EXTENT,
@@ -112,9 +113,10 @@ const TONES = {
 };
 
 function createScene(ctx) {
-  const { THREE, reducedMotion } = ctx;
+  const { THREE } = ctx;
+  let reducedMotion = ctx.reducedMotion;
   const requestRender = ctx.requestRender || (() => {});
-  const setup = ISLAND_CAMERA;
+  let setup = ISLAND_CAMERA;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(setup.fov, 3 / 2, 0.5, 220);
   camera.position.set(...orbitPosition(setup));
@@ -128,6 +130,7 @@ function createScene(ctx) {
   const world = new THREE.Group();
   scene.add(hemisphere, sun, world);
 
+  let view = 'map';
   let land = null,
     landKey = '',
     garden = null,
@@ -959,6 +962,15 @@ function createScene(ctx) {
         b.cylinder(0.13, 0.1, 0.2, '#c4704f', { x: start + 3.2, y: 0.12, z }, 8);
         b.ball(0.16, c.round[1][0], { x: start + 3.2, y: 0.32, z, flat: true }, 5);
       }
+      // A mail slot and a raised flag beside the bench: visible from the shoreline walk.
+      b.within({ x: start + 1.92, z: 0.64, ry: -0.28 }, (mail) => {
+        mail.cylinder(0.065, 0.085, 0.66, c.timber, { y: 0.32 }, 7);
+        mail.rbox(0.44, 0.34, 0.36, 0.07, night ? '#c17473' : '#bc5649', { y: 0.81 });
+        mail.box(0.25, 0.045, 0.025, '#493c44', { y: 0.86, z: 0.184 });
+        mail.box(0.16, 0.1, 0.025, '#f4d9ae', { y: 0.75, z: 0.184 });
+        mail.box(0.025, 0.24, 0.026, c.brass, { x: 0.23, y: 0.94 });
+        mail.box(0.13, 0.075, 0.028, '#f1b650', { x: 0.28, y: 1.05 });
+      });
       /* lantern post with a hanging lamp */
       const lx = start + 3.25,
         lz = 0.2;
@@ -1358,6 +1370,12 @@ function createScene(ctx) {
       land = buildLand(snap);
       world.add(land);
     }
+    const nextView = snap.view === 'walk' ? 'walk' : 'map';
+    if (nextView !== view || (nextView === 'walk' && previous?.destination !== snap.destination)) {
+      view = nextView;
+      const p = places[snap.destination];
+      setup = islandViewCamera(view, snap.destination, p, H(p.x, p.z), focusOf(snap.destination));
+    }
     const wanted = JSON.stringify([key, snap.garden]);
     if (wanted !== gardenKey) {
       if (garden) {
@@ -1375,13 +1393,14 @@ function createScene(ctx) {
         world.remove(companion.group);
         companion.dispose();
       }
-      companion = createPet3D(THREE, snap.pet, { materials, textures, reducedMotion });
+      // The map owns the animation clock. A stationary pet never receives a tick.
+      companion = createPet3D(THREE, snap.pet, { materials, textures, reducedMotion: false });
       companion.group.scale.setScalar(0.8);
       world.add(companion.group);
       if (at) companion.group.position.copy(at);
     }
     companion.setExpr(snap.pet.expr);
-    if (previous && previous.destination !== snap.destination && !reducedMotion) {
+    if (previous && previous.destination !== snap.destination && !reducedMotion && view === 'map') {
       // Stroll to the newly chosen place while the view glides after it (about 0.8s).
       const from = { x: companion.group.position.x, z: companion.group.position.z },
         to = visitSpot(snap.destination),
@@ -1409,7 +1428,9 @@ function createScene(ctx) {
   return {
     scene,
     camera,
-    cameraSetup: setup,
+    get cameraSetup() {
+      return setup;
+    },
     frame(width, height) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -1423,6 +1444,13 @@ function createScene(ctx) {
       };
     },
     update,
+    setReducedMotion(value) {
+      reducedMotion = value;
+      if (value) {
+        walk = glide = null;
+        layout();
+      }
+    },
     tick(dt) {
       clock += dt;
       for (const animate of animated) animate(clock);
@@ -1464,6 +1492,7 @@ function createScene(ctx) {
           }))
         : [],
     describe: () => ({
+      view,
       time: landKey,
       destination: snapshot ? snapshot.destination : null,
       garden: snapshot ? snapshot.garden : null,

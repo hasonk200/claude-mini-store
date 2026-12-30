@@ -22,13 +22,15 @@ function createLoop({ render, tick, busy, ambient, reducedMotion }) {
     lastStep = 0,
     averageFrame = 16,
     dirty = false,
-    running = false;
+    running = false,
+    inView = true;
 
-  const animating = () => !reducedMotion && !document.hidden && (busy() || ambient());
+  const suspended = () => !inView || document.hidden;
+  const animating = () => !reducedMotion && !suspended() && (busy() || ambient());
 
   function step(now) {
     frame = 0;
-    if (!running) return;
+    if (!running || suspended()) return;
     // Consecutive frames tell us how well the device is coping.
     if (lastStep && now - lastStep < 1000) averageFrame += (now - lastStep - averageFrame) * 0.2;
     lastStep = now;
@@ -41,17 +43,17 @@ function createLoop({ render, tick, busy, ambient, reducedMotion }) {
       lastDraw = now;
       dirty = false;
     }
-    if (animating()) frame = requestAnimationFrame(step);
+    if (running && !frame && animating()) frame = requestAnimationFrame(step);
     else last = lastStep = 0;
   }
 
   function requestRender() {
     dirty = true;
-    if (running && !frame) frame = requestAnimationFrame(step);
+    if (running && !frame && !suspended()) frame = requestAnimationFrame(step);
   }
 
   function onVisibility() {
-    if (document.hidden) {
+    if (suspended()) {
       cancelAnimationFrame(frame);
       frame = 0;
       last = lastStep = 0;
@@ -60,6 +62,18 @@ function createLoop({ render, tick, busy, ambient, reducedMotion }) {
 
   return {
     requestRender,
+    setReducedMotion(value) {
+      reducedMotion = value;
+      requestRender();
+    },
+    setInView(value) {
+      if (inView === value) return;
+      inView = value;
+      onVisibility();
+    },
+    get suspended() {
+      return suspended();
+    },
     start() {
       if (running) return;
       running = true;
