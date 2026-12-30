@@ -165,7 +165,8 @@ test('B4 合併匯入：同一筆用較新版本，一步復原返匯入前嘅�
 test('B4 合併匯入嘅掣：先留安全備份，提示有「復原」；字眼講清楚會用較新版本', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(src, /afterRecovery\(\(\) => \{ act\.importJSON\(text, 'merge'\); render\(\); toastUndo\(/);
+  const apply = src.slice(src.indexOf('function applyImport('), src.indexOf('let jobToDelete'));
+  assert.match(apply, /afterRecovery\(\(\) => \{\s*act\.importBackup\(incoming, mode\);[\s\S]*?toastUndo\(/);
   const html = settingsView({ data: emptyData(), ui: {} });
   assert.match(html, /合併：加入備份的紀錄；同一筆用較新的版本/);
   assert.doesNotMatch(html, /只加入新的紀錄/);
