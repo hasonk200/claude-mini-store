@@ -146,7 +146,20 @@
         let v;try{v=JSON.parse(this.st.getItem(k));}catch{fail('Journal not readable; no write','manual-invalid');}
         if(!v||typeof v.w!=='string'||unsafe(v.w)||!Number.isSafeInteger(v.n)||v.n<1||!v.p)fail('Invalid journal entry','manual-invalid');
         out.set(k,v);
-      }return [...out.entries()].sort((a,b)=>a[1].at-b[1].at||a[1].w.localeCompare(b[1].w)||a[1].n-b[1].n);
+      }
+      // Sequence numbers are authoritative within a writer. A clock correction
+      // can otherwise put n+1 before n, even in an already persisted journal.
+      // Clamp only the sorting key, preserving raw timestamps and interleaving
+      // independent writers as before when their clocks are monotonic.
+      const last=new Map();
+      return [...out.entries()].sort((a,b)=>a[1].n-b[1].n).map(entry=>{
+        const {w,at}=entry[1];
+        if(!Number.isFinite(at))fail('Invalid journal timestamp','manual-invalid');
+        const time=Math.max(last.get(w)??at,at);
+        last.set(w,time);
+        return {time,entry};
+      }).sort((a,b)=>a.time-b.time||a.entry[1].w.localeCompare(b.entry[1].w)||a.entry[1].n-b.entry[1].n)
+        .map(x=>x.entry);
     }
     ack(map){
       for(const [k,v] of this.entries())if((map[v.w]||0)>=v.n){this.volatile.delete(k);this.st.removeItem(k);}

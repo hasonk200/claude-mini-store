@@ -131,3 +131,30 @@ test('Duet history: a delete removes only that record; a first save reaches a fi
  const out=M.apply(old,first);assert.deepEqual(out.duetLogs,[rec('x',1,1)]);assert.deepEqual(out.trackers,old.trackers);
  assert.deepEqual(M.apply(out,first),out);
 });
+
+test('a backwards clock does not strand a complete journal on the next open',async()=>{
+ const s=seed(), st=new Storage(), j=new M.Journal(st,'browser','phone');
+ const next=clone(s);next.trackers[1].name='first';
+ j.put(M.diff(s,next));
+ j.put(intent(next,x=>x.trackers[1].name='second'));
+ // Simulate packets already on disk from an older app version.
+ for(const [k,v] of j.entries())st.setItem(k,JSON.stringify({...v,at:300-v.n*100}));
+ const recovered=new M.Journal(st,'browser','newtab'),pending=recovered.entries();
+ assert.deepEqual(pending.map(([,v])=>[v.n,v.at]),[[1,200],[2,100]]);
+ const [db,ref]=fake({json:JSON.stringify(s)});
+ const result=await M.commit(db,ref,s,pending,()=>1);
+ assert.equal(result.state.trackers[1].name,'second');
+ assert.deepEqual(result.acks,{phone:2});
+ await M.commit(db,ref,s,pending,()=>2);
+ assert.equal(db.writes,1);
+ recovered.ack(result.acks);assert.equal(st.length,0);
+});
+test('replay keeps unrelated writers interleaved, with deterministic ties and real gaps rejected',()=>{
+ const st=new Storage(),j=new M.Journal(st,'browser','tab');
+ const add=(w,n,at)=>st.setItem(j.prefix+w+':'+n,JSON.stringify({w,n,at,p:{fields:[],items:[]}}));
+ add('a',3,10);add('b',2,50);add('a',1,20);add('b',1,30);add('a',2,40);
+ assert.deepEqual(j.entries().map(([,v])=>v.w+v.n),['a1','b1','a2','a3','b2']);
+ assert.deepEqual(M.rebase(base(seed()),j.entries()).acks,{a:3,b:2});
+ st.removeItem(j.prefix+'a:2');
+ assert.throws(()=>M.rebase(base(seed()),j.entries()),{code:'manual-invalid'});
+});
