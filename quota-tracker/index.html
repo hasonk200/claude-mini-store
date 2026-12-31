@@ -847,6 +847,8 @@ function loadLocal(){try{const s=localStorage.getItem(LS_KEY);return s?JSON.pars
 function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
 function setSync(mode){
   const el=$('syncPill');
+  if(mode==='ownerChanged'){el.textContent='帳戶已切換，本機修改仍待處理。請先確認帳戶，再重新載入。';return;}
+  if(mode==='noBase'){el.textContent='找不到原有記錄，已保留待處理的修改。請先核對備份。';return;}
   el.textContent={cloud:'☁ 已同步到 Firebase，換部機登入同一 Google 帳戶就睇到',signin:'登入 Google 就可以跨裝置同步',local:'記錄存喺呢個瀏覽器入面',error:'暫時同步唔到，先存喺呢個瀏覽器',loading:'連緊 Firebase…',full:'雲端位滿咗，請匯出備份再清走舊記錄'}[mode]||'';
 }
 /* Manual writes are intent journals, not 600 ms whole-state snapshots. */
@@ -889,20 +891,36 @@ function localBase(h){
   const acks=JSON.parse(localStorage.getItem(window.QuotaRuntime.key('quota-manual-acks:')+h.scope)||'{}');
   return {state:raw?JSON.parse(raw):h.seed,acks};
 }
-async function localOperation(h,write){
+async function localOperation(h,write,recover=false){
   const work=()=>{
     if(hand!==h)return;
+    // Authentication or another tab may have changed the owner while we
+    // waited for the lock. Never replay guest edits onto a cloud cache.
+    const owner=lastManualOwner();
+    if(h.kind!=='local'||(owner&&owner!=='local:browser')){
+      setSync('ownerChanged');return;
+    }
+    if(recover&&!localStorage.getItem(LS_KEY)){setSync('noBase');return;}
     const base=localBase(h);
     const ps=h.journal.entries();const out=Manual.rebase(base,ps);
     if(write&&out.dirty){
       localStorage.setItem(LS_KEY,JSON.stringify(out.state));
       localStorage.setItem(window.QuotaRuntime.key('quota-manual-acks:')+h.scope,JSON.stringify(out.acks));
-      h.journal.ack(out.acks);
     }
+    if(write&&ps.length)h.journal.ack(out.acks);
     redrawManual(out.state);
   };
   // Both the manual and agent local mirrors use exactly this lock name.
   if(navigator.locks?.request)await navigator.locks.request(localLock,work);else work();
+}
+function resumeLocalEdits(){
+  // A tab can close after journal.put() but before the lock is granted.
+  // Wait for a confirmed local session; no new input or online event needed.
+  const h=hand;
+  if(h?.kind!=='local')return;
+  try{
+    if(h.journal.entries().length)localOperation(h,true,true).catch(()=>{if(hand===h)setSync('error');});
+  }catch{setSync('error');}
 }
 function scheduleFlush(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,600);}
 function persist(){
@@ -1002,7 +1020,7 @@ function firebaseDoc(){return fbDb.collection('users').doc(fbUser.uid).collectio
 let authGeneration=0;
 async function connectFirebase(){
   const firebase=window.QuotaRuntime.firebase();
-  if(!firebase){setSync('local');notifyIdentity('local',null,null);return;}
+  if(!firebase){setSync('local');resumeLocalEdits();notifyIdentity('local',null,null);return;}
   try{
     if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
     fbAuth=firebase.auth();fbDb=firebase.firestore();
@@ -1018,7 +1036,7 @@ async function connectFirebase(){
           rememberManualOwner('local:browser');
         }
         $('cloudBtn').hidden=false;$('cloudBtn').textContent='登入同步';
-        setSync('signin');notifyIdentity('local',null,null);return;
+        setSync('signin');resumeLocalEdits();notifyIdentity('local',null,null);return;
       }
       const h=selectOwner('firebase',user.uid);
       $('cloudBtn').hidden=false;$('cloudBtn').textContent='登出同步';setSync('loading');
@@ -1035,7 +1053,10 @@ async function connectFirebase(){
 function localChanged(){const h=hand;if(h?.kind==='local')localOperation(h,false).catch(()=>setSync('error'));}
 window.addEventListener('quota:local-write',localChanged);
 window.addEventListener('storage',e=>{if(e.key===LS_KEY)localChanged();});
-window.addEventListener('online',()=>{if(hand?.journal.entries().length)flush();});
+window.addEventListener('online',()=>{
+  if(hand?.kind==='local'){resumeLocalEdits();return;}
+  try{if(hand?.journal.entries().length)flush();}catch{setSync('error');}
+});
 async function cloudAction(){
   const firebase=window.QuotaRuntime.firebase();if(!firebase){toast('本機模式，未連接雲端');return;}
   if(!fbAuth){await connectFirebase();}
