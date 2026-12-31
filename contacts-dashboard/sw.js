@@ -1,6 +1,6 @@
 // Service Worker：快取 App 外殼同字體，冇網都開到。聯絡人資料存喺 IndexedDB，唔喺呢度。
 // 版本：改功能或者畫面升次版；只修錯字、註解升修訂版。呢個字串亦係快取名，改咗舊快取先會清走。
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `contacts-dashboard-${VERSION}`;
 const FONT_CACHE = 'contacts-dashboard-fonts';
 const SHELL = [

@@ -6,11 +6,22 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 export const attr = esc;
 
+// 頭像底色跟第一個群組（同聯絡圈外圍嗰粒色點一樣），名單一眼認到係邊圈人；冇群組就用墨水藍。
+const groupHue = new Map();
+export function setGroupColors(groups) {
+  groupHue.clear();
+  for (const g of groups) groupHue.set(g.id, g.color);
+}
+const hueStyle = (c) => {
+  const id = (c.groups || []).find((g) => groupHue.has(g));
+  return id == null ? '' : `;--gc:var(--g${groupHue.get(id)})`;
+};
+
 export function avatar(c, photos, size = 40, extra = '') {
   const url = c.photo && photos?.get(c.id);
   const s = `width:${size}px;height:${size}px;font-size:${Math.round(size * (avatarText(c.name).length > 1 ? 0.36 : 0.42))}px`;
   if (url && /^data:image\/(jpeg|png|webp|gif);base64,/.test(url)) return `<span class="av has-photo ${extra}" style="${s}"><img src="${attr(url)}" alt="" loading="lazy" decoding="async"></span>`;
-  return `<span class="av ${extra}" style="${s}" aria-hidden="true">${esc(avatarText(c.name))}</span>`;
+  return `<span class="av ${extra}" style="${s}${hueStyle(c)}" aria-hidden="true">${esc(avatarText(c.name))}</span>`;
 }
 
 export function groupDot(g, cls = '') {

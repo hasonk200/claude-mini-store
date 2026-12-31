@@ -3,7 +3,7 @@ import { store, load, subscribe, setSetting, flushOnHide, clearUndo } from './st
 import { live, emptyData } from './model.js';
 import { compareContacts, followLists, followState, upcomingBirthdays, dayKey, cadenceLabel } from './logic.js';
 import { sprite, icon } from './icons.js';
-import { initUI, toast, sheetKeys, sheetOpen, openMenu, closeMenu, confirmBox, copyText, esc, hideTip, focusKey } from './ui.js';
+import { initUI, toast, sheetKeys, sheetOpen, openMenu, closeMenu, confirmBox, copyText, esc, hideTip, focusKey, setGroupColors } from './ui.js';
 import * as A from './actions.js';
 import * as F from './forms.js';
 import * as Overview from './views/overview.js';
@@ -51,6 +51,7 @@ function derive() {
     const logs = live(d.logs).filter((l) => ids.has(l.cid));
     const groups = live(d.groups);
     const follow = followLists(contacts, logs, now);
+    setGroupColors(groups);
     cache = {
       rev: store.rev,
       day,
