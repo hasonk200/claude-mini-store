@@ -1,7 +1,7 @@
 // Service worker：快取 App 外殼、字體同相片，冇網都開到。食譜資料存喺 IndexedDB，唔喺呢度。
 // 版本：主.次.修。改功能或者畫面 → 升次版；只係修錯字或者微調 → 升修訂版。
 // 呢個字串都係快取名，改咗先會令舊快取失效，用家先拎到新檔。記得同 js/views/settings.js 嘅 APP_VERSION 一齊改。
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE = `recipe-book-${VERSION}`;
 const FONT_CACHE = 'recipe-book-fonts';
 const PHOTO_CACHE = 'recipe-book-photos';

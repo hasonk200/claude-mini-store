@@ -25,6 +25,7 @@
   --scrim: rgba(14, 22, 40, 0.48);
   --shadow: 0 14px 34px -14px rgba(26, 35, 56, 0.42), 0 3px 8px -3px rgba(26, 35, 56, 0.16);
   --shadow-sm: 0 6px 18px -10px rgba(26, 35, 56, 0.4);
+  --seg-on: #ffffff; /* 分段掣揀中嗰格：永遠比底色光，夜晚都係 */
 
   --font-ui: 'Chiron Hei HK', 'PingFang HK', 'PingFang TC', 'Noto Sans HK', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-title: 'Chiron Sung HK', 'Songti TC', 'Noto Serif HK', 'Noto Serif TC', 'PMingLiU', serif;
@@ -65,6 +66,7 @@
   --scrim: rgba(4, 8, 18, 0.62);
   --shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.7), 0 3px 8px -3px rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 6px 18px -10px rgba(0, 0, 0, 0.7);
+  --seg-on: #3a4c7c;
   color-scheme: dark;
 }
 
@@ -91,6 +93,7 @@
     --scrim: rgba(4, 8, 18, 0.62);
     --shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.7), 0 3px 8px -3px rgba(0, 0, 0, 0.5);
     --shadow-sm: 0 6px 18px -10px rgba(0, 0, 0, 0.7);
+    --seg-on: #3a4c7c;
     color-scheme: dark;
   }
 }
@@ -336,7 +339,7 @@ body.is-full .main > * {
   border-radius: 999px;
   background: var(--red);
   color: var(--red-ink);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   text-align: center;
   font-weight: 700;
@@ -410,7 +413,7 @@ body.is-full .main {
     height: 56px;
     padding: 0;
     justify-content: center;
-    border-radius: 18px;
+    border-radius: 20px;
   }
 
   .nav-new span {
@@ -459,7 +462,7 @@ body.is-full .main {
   .brand-name {
     display: inline;
     font-family: var(--font-title);
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.12em;
   }
@@ -536,7 +539,7 @@ body.is-full .main {
   background: var(--red);
   color: var(--red-ink);
   font-family: var(--font-title);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--red-ink) 30%, transparent);
@@ -572,7 +575,13 @@ body.is-full .main {
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  background: var(--surface-2);
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.btn:disabled .i {
+  color: inherit;
 }
 
 .btn-primary {
@@ -796,7 +805,7 @@ body.is-full .main {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -864,15 +873,39 @@ body.is-full .main {
 }
 
 .seg-btn.on {
-  background: var(--surface);
+  background: var(--seg-on);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(26, 35, 56, 0.14);
+}
+
+.set-row .seg {
+  max-width: 100%;
+}
+
+@media (max-width: 479.98px) {
+  .set-row .seg {
+    display: flex;
+    width: fit-content;
+  }
+
+  .set-row .seg-btn {
+    flex: 1 1 auto;
+    padding-inline: clamp(6px, 2.4vw, 16px);
+  }
+}
+
+@media (max-width: 349.98px) {
+  .set-row .seg-btn {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+
 }
 
 .seg-small .seg-btn {
   min-height: 32px;
   padding: 0 12px;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .search {
@@ -1101,11 +1134,11 @@ body.is-full .main {
   border-radius: var(--r-card);
   background: var(--surface);
   border: 1px solid var(--line-soft);
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: border-color 0.2s;
 }
 
 .card-photo .photo {
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 .card-body {
@@ -1144,7 +1177,7 @@ body.is-full .main {
 
 .card-summary {
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.55;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1164,8 +1197,11 @@ body.is-full .main {
 
 @media (hover: hover) {
   .card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow);
+    border-color: var(--line);
+  }
+
+  .card:hover img.photo {
+    filter: brightness(1.05);
   }
 }
 
@@ -1222,7 +1258,7 @@ body.is-full .main {
 }
 
 .mini-photo .photo {
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 .mini-title {
@@ -1273,7 +1309,7 @@ body.is-full .main {
 }
 
 .page-title {
-  font-size: 30px;
+  font-size: 32px;
   letter-spacing: 0.04em;
 }
 
@@ -1291,6 +1327,26 @@ body.is-full .main {
 
 .back-btn {
   margin-left: -8px;
+}
+
+@media (max-width: 719.98px) {
+  .guides > .page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .guides .page-head-text {
+    display: contents;
+  }
+
+  .guides .page-actions {
+    grid-area: 1 / 2;
+  }
+
+  .guides .page-sub {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (min-width: 1100px) {
@@ -1316,7 +1372,8 @@ body.is-full .main {
 }
 
 .block-more {
-  font-size: 14.5px;
+  position: relative;
+  font-size: 15px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -1324,6 +1381,12 @@ body.is-full .main {
 
 .block-more::after {
   content: ' ›';
+}
+
+.block-more::before {
+  content: '';
+  position: absolute;
+  inset: -11px -8px;
 }
 
 .empty {
@@ -1339,7 +1402,7 @@ body.is-full .main {
 
 .empty-title {
   font-family: var(--font-title);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 700;
 }
 
@@ -1431,7 +1494,7 @@ body.is-full .main {
 }
 
 .pick-photo .photo {
-  border-radius: 18px;
+  border-radius: 20px;
 }
 
 .pick-body {
@@ -1465,6 +1528,37 @@ body.is-full .main {
   margin-top: 6px;
 }
 
+.pick-actions .fav-pill {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+/* 手機：主要一粒佔成行，下面三粒等闊，唔會一長一短。 */
+@media (max-width: 719.98px) {
+  .pick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pick-actions > :first-child {
+    grid-column: 1 / -1;
+    min-height: 50px;
+    font-size: 16px;
+  }
+
+  .pick-actions > :not(:first-child) {
+    justify-content: center;
+    gap: 5px;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+
+  .pick-actions .i {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .turn-0 {
   animation: swapA 0.45s var(--ease);
 }
@@ -1489,14 +1583,19 @@ body.is-full .main {
 
 @media (min-width: 900px) {
   .pick {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
     align-items: center;
-    gap: 32px;
+    gap: 28px;
     padding: 12px 32px 12px 12px;
   }
 
+  .pick-actions .btn,
+  .pick-actions .fav-pill {
+    padding-inline: 14px;
+  }
+
   .pick-title {
-    font-size: 34px;
+    font-size: 36px;
   }
 }
 
@@ -1617,7 +1716,7 @@ a.plan-row-title:hover {
   width: 48px;
   height: 48px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--blue-soft);
   color: var(--blue);
 }
@@ -1651,13 +1750,35 @@ a.plan-row-title:hover {
   margin-left: auto;
 }
 
+/* 手機：兩粒篩選同「排序」一行過。 */
+@media (max-width: 719.98px) {
+  .filter-row {
+    gap: 6px;
+  }
+
+  .filter-row .chip {
+    padding-inline: 11px 12px;
+    gap: 5px;
+  }
+
+  .filter-row .sort select {
+    padding-inline: 13px 34px;
+  }
+}
+
+@media (max-width: 379.98px) {
+  .filter-row .chip .i {
+    display: none;
+  }
+}
+
 .sort select {
   height: 38px;
   padding: 0 38px 0 15px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -1695,7 +1816,7 @@ a.plan-row-title:hover {
 
 .fridge-help {
   margin: 4px 0 12px;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .fridge-match {
@@ -1783,7 +1904,7 @@ a.plan-row-title:hover {
 
 .recipe-summary {
   color: var(--muted);
-  font-size: 16.5px;
+  font-size: 17px;
 }
 
 .recipe-actions {
@@ -1869,7 +1990,7 @@ a.plan-row-title:hover {
   border-radius: 12px;
   background: var(--blue-soft);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .ing-list {
@@ -2043,7 +2164,7 @@ a.plan-row-title:hover {
 .tips {
   margin-top: 22px;
   padding: 16px 18px;
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--celadon-soft);
 }
 
@@ -2092,7 +2213,7 @@ a.plan-row-title:hover {
     gap: 4px;
     min-height: 68px;
     padding: 8px 4px;
-    border-radius: 18px;
+    border-radius: 20px;
     font-size: 13px;
     line-height: 1.25;
     white-space: normal;
@@ -2232,7 +2353,7 @@ a.plan-row-title:hover {
 }
 
 .cook-step-title {
-  font-size: 30px;
+  font-size: 32px;
   margin-bottom: 16px;
 }
 
@@ -2306,8 +2427,8 @@ a.plan-row-title:hover {
   width: 100%;
   min-height: 52px;
   padding: 8px 6px;
-  border-radius: 14px;
-  font-size: 16.5px;
+  border-radius: 16px;
+  font-size: 17px;
 }
 
 .tick-row:hover {
@@ -2319,7 +2440,7 @@ a.plan-row-title:hover {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 2px solid var(--line);
   color: transparent;
   transition: background 0.15s, border-color 0.15s;
@@ -2349,7 +2470,7 @@ a.plan-row-title:hover {
 
 .cook-checklist.big .tick-row {
   min-height: 60px;
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .cook-panel {
@@ -2572,7 +2693,7 @@ body.is-full .timers {
   min-width: 0;
   min-height: 44px;
   padding: 0 10px;
-  border-radius: 14px;
+  border-radius: 16px;
   color: inherit;
 }
 
@@ -2605,7 +2726,7 @@ body.is-full .timers {
   min-width: 44px;
   height: 44px;
   padding: 0 10px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--bg) 14%, transparent);
   color: inherit;
   font-weight: 700;
@@ -2690,7 +2811,7 @@ body.is-full .timers {
   align-items: center;
   gap: 6px;
   padding: 8px 8px 8px 18px;
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--ink);
   color: var(--bg);
   box-shadow: var(--shadow);
@@ -2820,7 +2941,7 @@ dialog {
   width: 40px;
   height: 4px;
   margin-left: -20px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--line);
 }
 
@@ -2887,12 +3008,12 @@ dialog {
 
 .sheet-recipe-photo .photo {
   aspect-ratio: 1;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 .sheet-recipe-title {
   font-family: var(--font-title);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   margin-bottom: 2px;
 }
@@ -2910,7 +3031,7 @@ dialog {
   width: 100%;
   min-height: 56px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: 16px;
   color: var(--ink);
   font-size: 16px;
   font-weight: 600;
@@ -3080,18 +3201,18 @@ dialog {
 .tpl {
   padding: 16px 18px;
   margin-bottom: 14px;
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--line);
 }
 
 .tpl-name {
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .tpl-note {
   margin: 2px 0 10px;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .tpl-days {
@@ -3099,7 +3220,7 @@ dialog {
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .tpl-days li {
@@ -3143,7 +3264,7 @@ dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -3157,7 +3278,7 @@ dialog {
 }
 
 .confirm-title {
-  font-size: 21px;
+  font-size: 22px;
 }
 
 .confirm-body {
@@ -3267,7 +3388,7 @@ dialog {
   background: var(--surface-2);
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 22px;
   text-align: center;
@@ -3301,7 +3422,7 @@ dialog {
   width: 46px;
   height: 46px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--blue-soft);
   color: var(--blue);
 }
@@ -3313,7 +3434,7 @@ dialog {
 
 .paste-toggle small {
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .paste-chev {
@@ -3342,6 +3463,7 @@ dialog {
 
 .editor-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
 }
 
@@ -3358,6 +3480,7 @@ dialog {
 }
 
 .photo-field-actions {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3400,6 +3523,7 @@ dialog {
 
 .glaze-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
 }
@@ -3474,7 +3598,7 @@ dialog {
 .preview-label {
   margin-bottom: 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.2em;
 }
@@ -3569,6 +3693,18 @@ dialog {
   }
 }
 
+@media (max-width: 349.98px) {
+  .photo-field {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .photo-field-actions .btn {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+
 @media (min-width: 720px) {
   .editor-bar {
     bottom: 0;
@@ -3653,7 +3789,7 @@ dialog {
   border-radius: 999px;
   background: var(--red-soft);
   color: var(--red);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3671,7 +3807,10 @@ dialog {
 
 .week {
   display: grid;
-  gap: 12px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
 }
 
 .week-cols,
@@ -3681,23 +3820,39 @@ dialog {
   display: none;
 }
 
+/* 一個星期係一張表：七日同一塊紙，用幼線分開；今日淡紅底加一條紅邊（同電腦版一樣）。 */
 .day {
-  padding: 14px 14px 8px;
-  border-radius: var(--r-card);
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
+  padding: 8px 10px 8px 18px;
+}
+
+/* 「＋ 加餸」永遠喺日子右邊，排咗餸都唔會跌落去第三行。 */
+@media (max-width: 1099.98px) {
+  .day,
+  .day.is-empty {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .day-meals {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-left: -6px;
+  }
+}
+
+.day + .day {
+  border-top: 1px solid var(--line-soft);
 }
 
 .day.is-today {
-  border-color: var(--red);
-  box-shadow: inset 0 0 0 1px var(--red);
+  background: color-mix(in srgb, var(--red-soft) 50%, transparent);
+  box-shadow: inset 4px 0 0 var(--red);
 }
 
 .day-head {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 6px;
   font-size: 18px;
 }
 
@@ -3740,7 +3895,7 @@ dialog {
   gap: 12px;
   width: 100%;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 16px;
   text-align: left;
 }
 
@@ -3769,7 +3924,7 @@ dialog {
 
 .entry-meal {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3786,7 +3941,7 @@ dialog {
   align-items: center;
   gap: 3px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .entry-meta .i {
@@ -3805,11 +3960,10 @@ dialog {
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  margin: 2px 0 4px -4px;
   padding: 0 12px;
   border-radius: 999px;
   color: var(--blue);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -3822,26 +3976,24 @@ dialog {
   height: 18px;
 }
 
-.day.is-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: 8px;
-}
-
-.day.is-empty .day-head {
-  margin: 0;
-}
-
 .day.is-empty .day-meals {
   display: none;
 }
 
+.plan-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 16px;
+}
+
 .plan-hint {
   display: flex;
+  flex: 1 1 20em;
   align-items: flex-start;
   gap: 8px;
-  margin-top: 16px;
   font-size: 14px;
 }
 
@@ -3852,20 +4004,12 @@ dialog {
 }
 
 @media (min-width: 1100px) {
-  .week {
-    gap: 0;
-    overflow: hidden;
-    border-radius: var(--r-card);
-    background: var(--surface);
-    border: 1px solid var(--line-soft);
-  }
-
   .week-cols {
     display: grid;
     grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
     background: var(--surface-2);
     color: var(--muted);
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.08em;
   }
@@ -3879,15 +4023,7 @@ dialog {
     display: grid;
     grid-template-columns: 116px minmax(0, 1fr);
     padding: 0;
-    border: 0;
     border-top: 1px solid var(--line-soft);
-    border-radius: 0;
-    background: none;
-  }
-
-  .day.is-today {
-    box-shadow: none;
-    background: color-mix(in srgb, var(--red-soft) 50%, transparent);
   }
 
   .day-head,
@@ -3923,7 +4059,7 @@ dialog {
     place-items: center;
     min-height: 32px;
     margin-top: auto;
-    border-radius: 10px;
+    border-radius: 12px;
     color: var(--muted);
     opacity: 0;
     transition: opacity 0.15s, background 0.15s;
@@ -3973,14 +4109,14 @@ dialog {
   }
 
   .entry-photo .photo {
-    border-radius: 9px;
+    border-radius: 8px;
   }
 
   .entry-title {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 1.4;
     white-space: normal;
   }
@@ -4051,12 +4187,12 @@ dialog {
 
   .picker-photo .photo {
     aspect-ratio: 1;
-    border-radius: 10px;
+    border-radius: 12px;
   }
 
   .picker-name {
     flex: 1;
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 600;
   }
 
@@ -4122,7 +4258,7 @@ dialog {
   background: var(--surface-2);
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 22px;
   text-align: center;
@@ -4153,7 +4289,7 @@ dialog {
   flex: 1;
   min-width: 0;
   padding: 12px 8px;
-  border-radius: 14px;
+  border-radius: 16px;
   text-align: left;
 }
 
@@ -4188,12 +4324,12 @@ dialog {
 
 .shop-en {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.02em;
 }
 
 .shop-note {
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .shop-src {
@@ -4201,7 +4337,7 @@ dialog {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .shop-src .i {
@@ -4286,13 +4422,38 @@ dialog {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
 }
 
+@media (max-width: 719.98px) {
+  .guide-grid.cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .guide-card {
+    padding: 8px;
+  }
+
+  .guide-card .card-body {
+    gap: 2px;
+    padding: 10px 4px 4px;
+  }
+
+  .guide-card .card-title {
+    font-size: 17px;
+  }
+
+  .guide-card .card-summary {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
+
 .guide-card .card-title {
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .guide-en {
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
   letter-spacing: 0.02em;
 }
 
@@ -4305,7 +4466,7 @@ dialog {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .guide-aliases span {
@@ -4313,7 +4474,7 @@ dialog {
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -4334,7 +4495,7 @@ dialog {
 
 .md {
   max-width: 46em;
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 1.85;
 }
 
@@ -4393,14 +4554,14 @@ dialog {
 .md-table {
   overflow-x: auto;
   margin: 14px 0;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--line);
 }
 
 .md table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -4446,7 +4607,7 @@ dialog {
     margin-bottom: 4px;
     padding: 0 10px;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.14em;
   }
@@ -4459,7 +4620,7 @@ dialog {
   .side-link {
     display: block;
     padding: 7px 10px;
-    border-radius: 10px;
+    border-radius: 12px;
     color: var(--ink);
     font-size: 15px;
     text-decoration: none;
@@ -4499,7 +4660,7 @@ dialog {
 
 .set-title {
   padding: 12px 0 6px;
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .set-row {
@@ -4527,7 +4688,7 @@ dialog {
 .set-help {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .set-control {
@@ -4652,7 +4813,7 @@ dialog {
   margin-top: 8px;
   padding-left: 1.2em;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .credits a {
@@ -4693,7 +4854,7 @@ dialog {
 }
 
 .share-photo .photo {
-  border-radius: 18px;
+  border-radius: 20px;
 }
 
 .share-info,
@@ -4750,7 +4911,7 @@ dialog {
 }
 
 .skel {
-  border-radius: 14px;
+  border-radius: 16px;
   background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2));
   background-size: 300% 100%;
   animation: shimmer 1.4s linear infinite;
@@ -4763,7 +4924,7 @@ dialog {
 
 .skel-photo {
   aspect-ratio: 4 / 3;
-  border-radius: 22px;
+  border-radius: 24px;
 }
 
 .skel-line {
@@ -4830,7 +4991,7 @@ dialog {
   }
 
   .hero-photo .photo {
-    border-radius: 10px;
+    border-radius: 12px;
   }
 
   .recipe-title {
@@ -4948,7 +5109,7 @@ dialog {
     width: 100%;
     min-height: 48px;
     padding: 0 16px;
-    border-radius: 14px;
+    border-radius: 16px;
     font-size: 15px;
   }
 
