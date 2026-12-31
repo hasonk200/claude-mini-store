@@ -138,7 +138,7 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 [data-view="overview"] .vtabs button{border-radius:0;color:var(--map-ink);min-height:42px}
 [data-view="overview"] .vtabs button[aria-pressed="true"]{background:var(--map-ink);color:var(--map-bg);box-shadow:none}
 .say{border-top:6px solid var(--map-ink);padding:18px 0 20px}
-.say h2{font-size:30px;font-weight:900;line-height:1.3;text-wrap:balance}
+.say h2{overflow-wrap:anywhere;font-size:30px;font-weight:900;line-height:1.3;text-wrap:balance}
 .say p{margin:4px 0 0;font-size:16px;color:var(--map-dim)}
 .map{--name:330px;position:relative}
 .axis{position:relative;height:30px;margin-left:var(--name);font-size:14px;color:var(--map-dim)}
@@ -205,6 +205,9 @@ select,input[type=text],input[type=number],input[type=time],input[type=datetime-
 .warnmark{position:absolute;z-index:2;top:0;bottom:0;width:0;border-left:2px dotted var(--danger);opacity:.75}
 .cell-labels{display:grid;margin-top:10px;font-size:13px;color:var(--muted);text-align:center;line-height:1.4}
 .cell-labels .on{color:var(--ink);font-weight:700}
+#sessionBlock .cell-labels{font-variant-numeric:tabular-nums}
+#sessionBlock .cell-labels>div{min-width:0;white-space:nowrap}
+#sessionBlock .cell-labels.sparse>div{text-align:left}
 /* what is left and when it comes back first, the two pace figures after */
 .stats{display:grid;grid-template-columns:1.2fr 1.4fr 1fr 1fr;margin-top:22px;padding-top:20px;border-top:1px solid var(--line-soft)}
 .stats>div{padding:0 18px;min-width:0}
@@ -409,6 +412,8 @@ dialog::backdrop{background:rgba(10,15,25,.5)}
   .line .btn{position:absolute;right:0;top:0;margin:0;padding:6px 12px}
   .track-l{height:92px;min-height:0}
   .when{font-size:13.5px}
+  #sessionBlock .session-top{flex-wrap:wrap;gap:10px}
+  #sessionBlock .session-msg{flex:1 1 145px}
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important}}
 </style>
@@ -1154,7 +1159,7 @@ function renderAlert(t,s){
   if(s.cur>=100)msgs.push('今個星期嘅額度用晒啦，仲要等 '+fmtDur(s.left)+'（'+fmtDT(s.we)+'）先重置。');
   else if(s.cur>=t.warnAt)msgs.push('每週用量已經去到 '+f1(s.cur)+'%，過咗你設嘅 '+t.warnAt+'% 警戒線，之後用慳啲啦。');
   if(s.sState==='active'&&s.sKnown){
-    if(s.sCur>=100)msgs.push(t.sessionHours+' 小時額度用爆咗，'+fmtDur(s.r-Date.now())+' 後（'+fmtTime(s.r)+'）先用得返。');
+    if(s.sCur>=100)msgs.push(t.sessionHours+' 小時額度已用完，'+whenTxt(s.r,Date.now())+' 重置。');
     else if(s.sCur>=t.warnAt)msgs.push(t.sessionHours+' 小時額度已經用咗 '+f1(s.sCur)+'%，就快到頂。');
   }
   const el=$('alert');
@@ -1221,26 +1226,32 @@ function renderSession(t,s,now){
     const diff=s.sCur-s.sPace;
     let msg,cls;
     if(!s.sKnown){msg='呢個窗口仲未有記錄。';cls='c-muted';}
-    else if(s.sCur>=100){msg='用爆咗，等 '+fmtDur(s.r-now)+' 先用得返。';cls='c-danger';}
+    else if(s.sCur>=100){msg='呢段時間嘅額度用晒喇。';cls='c-danger';}
     else if(diff<=-5){msg='好穩陣，比平均進度少 '+f1(-diff)+'%。';cls='c-ok';}
     else if(diff<5){msg='跟住進度用緊，啱啱好。';cls='c-ok';}
     else{msg='用快咗，比平均進度多 '+f1(diff)+'%。';cls=diff<15?'c-warn':'c-danger';}
+    // Keep one cell per hour, but avoid printing 24 times on a phone.
+    const step=Math.ceil(n/5),minSpan=Math.ceil(n/6);
     let cells='',labels='';
     for(let i=0;i<n;i++){
       const cs=s.winStart+i*H;
       cells+='<div class="cell'+(now>=cs&&now<cs+H?' today':'')+'"></div>';
-      labels+='<div>'+fmtTime(cs)+'</div>';
+      const span=Math.min(step,n-i);
+      if(i%step===0 && span>=minSpan){
+        labels+='<div style="grid-column:'+(i+1)+' / span '+span+'">'+fmtTime(cs)+'</div>';
+      }
     }
     const fillW=clamp(s.sCur,0,100);
-    body='<div class="session-top"><div class="mid '+(s.sCur>=t.warnAt?'c-danger':'')+'">'+f1(s.sCur)+'<span class="pct">%</span></div>'+
+    const reading=s.sKnown?f1(s.sCur)+'<span class="pct">%</span>':'—';
+    body='<div class="session-top"><div class="mid '+(s.sCur>=t.warnAt?'c-danger':'')+'">'+reading+'</div>'+
       '<div class="session-msg"><div class="'+cls+'" style="font-weight:500">'+esc(msg)+'</div>'+
       '<div class="c-muted">仲有 '+fmtDur(s.r-now)+' 重置（'+fmtTime(s.r)+'）</div></div></div>'+
-      '<div class="track thin" role="img" aria-label="'+n+' 小時用量 '+f1(s.sCur)+'%">'+
-        '<div class="cells" style="grid-template-columns:repeat('+n+',1fr)">'+(n<=12?cells:'')+'</div>'+
+      '<div class="track thin" role="img" aria-label="'+n+' 小時用量 '+(s.sKnown?f1(s.sCur)+'%':'未有記錄')+'">'+
+        '<div class="cells" style="grid-template-columns:repeat('+n+',1fr)">'+cells+'</div>'+
         '<div class="fill'+(fillW>=99.5?' full':'')+(s.sCur>=t.warnAt?' hot':'')+'" style="width:'+fillW+'%"></div>'+
         '<div class="needle" style="left:'+s.sPace+'%;--tx:'+needleLabelShift(s.sPace)+'"><span>應到 '+f1(s.sPace)+'%</span></div>'+
       '</div>'+
-      (n<=12?'<div class="cell-labels" style="grid-template-columns:repeat('+n+',1fr)">'+labels+'</div>':'');
+      '<div class="cell-labels'+(step>1?' sparse':'')+'" style="grid-template-columns:repeat('+n+',minmax(0,1fr))">'+labels+'</div>';
   }else if(s.sState==='reset'){
     body='<div class="session-top"><div class="mid c-ok">0<span class="pct">%</span></div>'+
       '<div class="session-msg"><div class="c-ok" style="font-weight:500">上一個窗口喺 '+fmtDT(s.r)+' 已經重置咗。</div>'+
@@ -1693,7 +1704,7 @@ function ovSession(s,now){
   if(s.sState==='active')return {val:s.sKnown?s.sCur:null,pace:s.sPace,rem:'仲有 '+fmtDur(s.r-now)+' 重置（'+fmtTime(s.r)+'）'};
   if(s.sState==='reset')return {val:0,pace:null,rem:'上個窗口已經重置'};
   if(s.sState==='noreset'&&s.sKnown)return {val:s.sCur,pace:null,rem:'唔知幾時重置'};
-  return {val:null,pace:null,rem:'未有 5 小時記錄'};
+  return {val:null,pace:null,rem:'未有記錄'};
 }
 /* ---------- main page: line map ---------- */
 // One colour a line. Names we know keep theirs; anything else takes the next free one.
@@ -1724,42 +1735,64 @@ function whenTxt(at,now){
   const d=new Date(at).toDateString();
   return (d===new Date(now).toDateString()?'今日':d===new Date(addDays(now,1)).toDateString()?'聽日':fmtDay(at))+' '+fmtTime(at);
 }
+// A weekly reset alone doesn't make an exhausted short window usable.
+// Keep a missing short reset unknown rather than guessing a release time.
+function availableAfter(x){
+  const weekly=x.week===0,short=x.short===0;
+  if((weekly&&!x.end)||(short&&!x.shortAt)||(!weekly&&!short))return null;
+  return Math.max(weekly?x.end:0,short?x.shortAt:0);
+}
 function sayNow(list,now){
   const live=list.filter(x=>usable(x)>=0),top=live[0];
-  if(!top)return ['仲未有記錄','撳入任何一條線，填低第一個數就開始。'];
+  if(!top){
+    const active=list.filter(x=>usable(x)!==-2&&(!x.duet||x.last));
+    if(!active.length)return ['追蹤項目已停訂','可以喺設定恢復追蹤。'];
+    const limited=active.find(x=>x.short===0);
+    if(limited)return [limited.name+' '+limited.label+'額度用晒喇',
+      (limited.shortAt?whenTxt(limited.shortAt,now)+' 重置。':'未有重置時間。')+'今個星期嘅用量仲未更新。'];
+    if(active.some(x=>x.last))return ['今個星期嘅用量仲未更新','填返每週用量，就可以比較各項剩低幾多額度。'];
+    return ['仲未有記錄','撳入任何一條線，填低第一個數就開始。'];
+  }
   const notes=[];
   let head;
   if(usable(top)<=0){
-    const next=live.map(x=>({x,at:x.week<=0?x.end:x.shortAt})).filter(y=>y.at).sort((a,b)=>a.at-b.at)[0];
-    head='暫時全部用晒'+(next?'，最快 '+next.x.name+'，'+whenTxt(next.at,now)+' 回返':'');
+    const known=live.map(x=>({x,at:availableAfter(x)})).filter(y=>y.at>now).sort((a,b)=>a.at-b.at);
+    const next=known[0];
+    if(!next)return ['額度用晒喇，未有重置時間','填返短期額度幾時重置，就可以估計幾時用得返。'];
+    const date=new Date(next.at);
+    head=next.x.name+' 預計 '+(date.getMonth()+1)+'月'+date.getDate()+'日 '+fmtTime(next.at)+' 用得返';
+    if(next.x.week===0&&next.x.short===0)
+      notes.push('每週同 '+next.x.label+'額度都用晒，要等兩邊重置。');
+    if(known.length<live.length)notes.push('部分項目未有重置時間。');
   }else{
     const byShort=top.short!==null&&top.short<top.week;
     head='而家用 '+top.name+'，'+(byShort?top.label+'剩 '+f1(top.short)+'%':'每週剩 '+f1(top.week)+'%');
   }
   for(const x of live)if(x.out)notes.push(x.name+' 照而家速度，'+whenTxt(x.out,now)+' 會用晒');
-  for(const x of live)if(x!==top&&x.week>0&&x.short!==null&&x.short<=10)notes.push(x.name+' '+x.label+(x.short<=0?'用晒':'得返 '+f1(x.short)+'%')+(x.shortAt?'，'+whenTxt(x.shortAt,now)+' 回返':''));
+  for(const x of live)if(usable(top)>0&&x!==top&&x.week>0&&x.short!==null&&x.short<=10)notes.push(x.name+' '+x.label+(x.short<=0?'用晒':'得返 '+f1(x.short)+'%')+(x.shortAt?'，'+whenTxt(x.shortAt,now)+' 回返':''));
   return [head,notes.slice(0,2).join('；')];
 }
 function lineRow(x,now,colour){
   const SPAN=7*D,P=at=>clamp((at-now)/SPAN*100,0,100),end=P(x.end);
-  const tx=p=>p<16?'0':p>84?'-100%':'-50%',edge=p=>p<16?'calc('+p+'% - 18px)':p>84?'calc('+p+'% + 18px)':p+'%';
+  const tx=p=>p<16?'0':p>84?'-100%':'-50%',edge=p=>p<16?'calc('+p+'% - 18px)':p>84?'min(100%, '+p+'% + 18px)':p+'%';
   const label=(p,txt,cls)=>'<span class="when'+(cls||'')+'" style="left:'+(p<4?'8px':edge(p))+';--tx:'+tx(p)+'">'+esc(txt)+'</span>';
-  const off=(x.stopped||x.t?.stopped),none=x.week===null,shortGone=x.short!==null&&x.short<=0&&x.shortAt,stop=none||x.week<=0?0:x.out?P(x.out):end,from=shortGone?P(x.shortAt):0;
+  const off=(x.stopped||x.t?.stopped),none=x.week===null,shortGone=x.short===0,stop=none||x.week<=0?0:x.out?P(x.out):end;
+  const from=shortGone?(x.shortAt?Math.min(end,P(x.shortAt)):end):0;
   let track='';
   if(from>0)track+='<i class="void" style="left:0;width:'+from+'%"></i>';
   if(stop>from)track+='<i class="rail" style="left:'+from+'%;width:'+(stop-from)+'%"></i>';
-  if(stop<end)track+='<i class="void" style="left:'+Math.max(stop,from)+'%;width:'+(end-Math.max(stop,from))+'%"></i>';
+  if(Math.max(stop,from)<end)track+='<i class="void" style="left:'+Math.max(stop,from)+'%;width:'+(end-Math.max(stop,from))+'%"></i>';
   const outP=x.out?P(x.out):null;
-  // With the week used up, the short window no longer decides anything; its time then stays in the text.
+  // If both are exhausted the short reset still appears in the text.
   const shortStop=x.shortAt&&!none&&x.week>0,shortSaid=shortStop&&(outP===null||outP>60);
   if(shortStop){
     const sp=P(x.shortAt);
     if(end-sp>3)track+='<i class="stn mini" style="left:max(12px,'+sp+'%)"></i>';
-    if(shortSaid)track+='<span class="when up" style="left:8px;--tx:0">'+esc(x.label)+'額度 '+esc(fmtTime(x.shortAt))+' 重置</span>';
+    if(shortSaid)track+='<span class="when up" style="left:8px;--tx:0">'+esc(x.label)+'額度 '+esc(whenTxt(x.shortAt,now))+' 重置</span>';
   }
   if(outP!==null)track+='<i class="stn out" style="left:'+outP+'%"></i>'+label(outP,whenTxt(x.out,now)+' 會用晒',' up bad');
   if(!none&&x.week<=0)track+=label(0,'每週用晒',' up bad');
-  track+='<i class="stn" style="left:max(18px,'+end+'%)"></i>'+label(end,whenTxt(x.end,now)+' 重置');
+  track+='<i class="stn" style="left:clamp(18px,'+end+'%,100% - 18px)"></i>'+label(end,whenTxt(x.end,now)+' 重置');
   let facts='';
   if(x.money&&!off)facts+='<p class="fact duet-money-fact">'+esc(x.money)+'</p>';
   if(off)facts+='<p class="fact">已停訂</p>';
@@ -1786,7 +1819,7 @@ function renderOverview(now){
     // The first midnight can sit right beside "now", and the last one at the edge: draw the tick, leave out the word.
     if(p>11&&p<90)axis+='<span style="left:'+p+'%">'+fmtDay(at)+'</span>';
   }
-  $('ovBody').innerHTML='<div class="say"><h2>'+esc(head)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>'+
+  $('ovBody').innerHTML='<div class="say"><h2>'+esc(head).replace(/(\d{1,2}月\d{1,2}日 \d{2}:\d{2})/g,'<span style="white-space:nowrap">$1</span>')+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>'+
     '<div class="map"><div class="grid" aria-hidden="true">'+grid+'</div><div class="axis" aria-hidden="true">'+axis+'</div>'+
     list.map(x=>lineRow(x,now,x.duet?['#FF5A36','#1B0B06']:colours.get(x.t.id))).join('')+'</div>';
   const nStop=state.trackers.filter(x=>x.stopped).length+(state.duet?.stopped?1:0);
@@ -2029,7 +2062,7 @@ function duetTop(v,s,now){
   const msgs=[];
   if(s.cur>=100)msgs.push('今個星期嘅額度用晒啦，仲要等 '+fmtDur(s.left)+'（'+fmtDT(s.we)+'）先重置。');
   else if(s.cur>=DUET_WARN)msgs.push('每週用量已經去到 '+f1(s.cur)+'%，之後用慳啲啦。');
-  if(v.day!==null&&v.dayPct>=100)msgs.push('24 小時額度用晒咗'+(v.dayResetAt?'，'+whenTxt(v.dayResetAt,now)+' 先用得返。':'。'));
+  if(v.day!==null&&v.dayPct>=100)msgs.push('24 小時額度用晒咗'+(v.dayResetAt?'，'+whenTxt(v.dayResetAt,now)+' 重置。':'。'));
   else if(v.day!==null&&v.dayPct>=DUET_WARN)msgs.push('24 小時額度已經用咗 '+f1(v.dayPct)+'%，就快到頂。');
   $('uAlert').hidden=!msgs.length;$('uAlert').innerHTML=msgs.map(m=>'<p>'+esc(m)+'</p>').join('');
   let cls='c-muted',status;
